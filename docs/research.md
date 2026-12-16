@@ -1,4 +1,76 @@
-# CartRemedy 源码研究与复用依据
+# CartRemedy 技术研究与源码依据
+
+## 当前优先研究结论（2026-12-17）
+
+固定 CartRemedy 基线 [168d86b](https://github.com/JingleiCui/CartRemedy/commit/168d86b2ddadca5fe8096805d00bce2a4449066f)。研究以单项机制质量、实际公开证据及本地9B适配性为准，不把模型排行榜等同于 Harness 质量，不把官方产品行为推断为闭源内部算法。以下是实施选择，不是新功能已实现的声明。原有 ED-R 源码与历史研究保留在下方。全部采用设计借鉴或现有合法依赖，不复制未审查许可证的源码；没有要求 Coding Agent 再查整个上游仓库。
+
+| 模块 | 核心参考 | 采用机制 | 不采用 |
+|---|---|---|---|
+| Intent | Codex、Claude Code、Anthropic Commerce | 目标/成功条件与路径分离，用户 steering、只读调查与结构化澄清、真实业务约束 | 不依赖旗舰闭源模型；不声称其内部意图算法已知 |
+| Context | Codex、Claude、Pi、Oh My Pi、OpenHands | 请求前统一投影、按需检索、保序压缩、历史引用、原始事件与可见视图分离 | 不复制整个 TS/Rust Runtime，不每轮摘要 |
+| Planning | Magentic-One、Codex、Claude | 双账本、停滞检测、局部重规划、目标与计划分离 | 不引入多 Agent 组织、不固定每轮额外 LLM |
+| Lab | LangSmith/AgentEvals、Langfuse、Phoenix、Inspect AI | 轨迹评测、数据集/实验版本、调试与独立 scorer、失败转回归 | 不部署云平台，不支付 API，保留自研 Lab |
+| 补充 | DeepSeek Harness、Hermes、OpenClaw、Antigravity | 事件来源、结构化提问、Skill 恢复、可审阅计划等针对性参考 | 不做整体仿制；无需为每个项目强行找功能 |
+
+## HR-R01 Codex：Goal、Steering 与长任务
+
+**官方公开产品机制**：[Using Goals in Codex](https://developers.openai.com/cookbook/examples/codex/using_goals_in_codex)、[Run long horizon tasks with Codex](https://developers.openai.com/blog/run-long-horizon-tasks-with-codex)。目标以结果、成功条件、验证方式及停止条件描述；计划可调整，用户干预不必抹掉已有效的进展。采用目标契约、revision、独立完成谓词、局部 steering。源码压缩部分见 ED-R02（固定 commit `d073668a`）。不将这些公开行为冒充 Goal 内部源码的完整分析。CartRemedy 落点 `runtime/state.py`、`api.py`、`worker.py`、`verification.py`；plan §5.2–5.3。
+
+## HR-R02 Claude Code：上下文工程与只读规划
+
+**官方工程文章及文档**：[Effective context engineering for AI agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)、[Effective harnesses for long-running agents](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents)、[How Claude Code works](https://code.claude.com/docs/en/how-claude-code-works)。核心是上下文资源有限，保留高价值信息、按需检索、紧凑工具返回、长期任务通过结构化进展恢复。Plan Mode 可先调查再执行。采用业务 evidence refs、分段预算、任务状态保护和按复杂度选择规划；结合现有工具审批强制治理。闭源内部实现不可据此断言。落点 context.py、runtime/loop.py、worker.py、planner.py；plan §5。
+
+## HR-R03 Microsoft Magentic-One：双账本和停滞恢复
+
+**固定源码已读**：Microsoft Agent Framework 的 Magentic 实现 commit `3a3e3137b454fbf08c73897dc1b23f67b40e0ca9`，[`_magentic.py` L108–247](https://github.com/microsoft/agent-framework/blob/3a3e3137b454fbf08c73897dc1b23f67b40e0ca9/python/packages/orchestrations/agent_framework_orchestrations/_magentic.py#L108-L247)，定位 `ORCHESTRATOR_TASK_LEDGER_FACTS_PROMPT`、`ORCHESTRATOR_TASK_LEDGER_PLAN_PROMPT`、`ORCHESTRATOR_PROGRESS_LEDGER_PROMPT`、facts/plan update prompt；L274 `_MagenticTaskLedger`。上游把任务事实和计划与执行进展判断区分开；采用同一 TaskState 的双账本投影、停滞/局部修订，不搬运多 Agent team 或原 prompt。CartRemedy planner.py、governance.py、worker.py；plan §5.5。确定性资源与依赖门禁是本项目自己的业务适配。
+
+## HR-R04 OpenHands：Event Log 到 Model View
+
+**固定源码已读**：`OpenHands/software-agent-sdk` commit `90a8a717588c938855183e1583d4f2c7fdef4935`。
+
+- [`event/base.py` L76–157](https://github.com/OpenHands/software-agent-sdk/blob/90a8a717588c938855183e1583d4f2c7fdef4935/openhands-sdk/openhands/sdk/event/base.py#L76-L157)：`LLMConvertibleEvent`、`events_to_messages`，将可转换事件组合为模型消息，处理同一响应的多个动作。采用可追溯消息分组。
+- [`context/condenser/base.py` L16–181](https://github.com/OpenHands/software-agent-sdk/blob/90a8a717588c938855183e1583d4f2c7fdef4935/openhands-sdk/openhands/sdk/context/condenser/base.py#L16-L181)：`CondenserBase.condense/acondense`、`RollingCondenser.condensation_requirement/get_condensation`；区分可延迟的软压缩和硬要求。采用统一 compiler hook、软/硬预算、事件不删与视图替换；不搬运 SDK。落点 context.py、runtime/loop.py、lab.py；plan §5.4。
+
+## HR-R05 Oh My Pi：分层压缩和会话记录
+
+**固定版本设计文档已读**：`can1357/oh-my-pi` commit `c94a106bd29bdacaab03c7b7b76c84c250f0e2aa`，[compaction.md](https://github.com/can1357/oh-my-pi/blob/c94a106bd29bdacaab03c7b7b76c84c250f0e2aa/docs/compaction.md)（L68 起触发、L253 起工具结果清理、L280 起边界与 split-turn、L331 起摘要），[session.md](https://github.com/can1357/oh-my-pi/blob/c94a106bd29bdacaab03c7b7b76c84c250f0e2aa/docs/session.md)（L125 entry taxonomy、L372 compaction、L396 branch_summary）。借鉴先裁剪低价值结果、按完整回合边界压缩及单独记录摘要来源。当前核实的是固定版本设计说明，不声称逐函数阅读全部 TS 实现。CartRemedy 不实现通用会话树，只记录历史起点分支和策略对比。Pi 基础 Loop 与 hook 见 ED-R01。
+
+## HR-R06 DeepSeek Harness：特定机制的补充来源
+
+**固定版本设计文档已读**：`deepseek-ai/deepseek-harness` commit `d87fa15ef2c744cab21b4684eb7bd3d882c36a39`。[compaction.md L9–40](https://github.com/deepseek-ai/deepseek-harness/blob/d87fa15ef2c744cab21b4684eb7bd3d882c36a39/docs/subsystems/compaction.md#L9-L40) 区分 log-only 事件和模型可见替换事件，并记录来源范围；[plan.md L9–31](https://github.com/deepseek-ai/deepseek-harness/blob/d87fa15ef2c744cab21b4684eb7bd3d882c36a39/docs/subsystems/plan.md#L9-L31) 记录规划模式状态与恢复；[user-questions.md L66–106](https://github.com/deepseek-ai/deepseek-harness/blob/d87fa15ef2c744cab21b4684eb7bd3d882c36a39/docs/subsystems/user-questions.md#L66-L106) 定义问题、请求与回答。只取来源事件、结构化提问、持久交互的补充设计；优先沿用 Codex/Claude 的目标与上下文原则。不引入完整插件架构或宣称整体模型排名。
+
+## HR-R07 LangSmith 与 AgentEvals：轨迹和实验
+
+**官方文档**：[Evaluation types](https://docs.langchain.com/langsmith/evaluation-types)。**固定源码已读**：
+
+- `langchain-ai/agentevals` commit `946ad15b9f2ce9bc9843edd2bb773bd07d78ca7e`，[`python/agentevals/trajectory/match.py` L24–112](https://github.com/langchain-ai/agentevals/blob/946ad15b9f2ce9bc9843edd2bb773bd07d78ca7e/python/agentevals/trajectory/match.py#L24-L112)：`create_trajectory_match_evaluator`、自定义参数 matcher、async 入口。采用可组合的轨迹规则；业务必需偏序/参数/禁止动作要严格，合法替代路径不应被固定序列误杀。
+- `langchain-ai/langsmith-sdk` commit `290f06a628dffb2ca690e389dc48b629f5623312`，[`python/langsmith/evaluation/_runner.py` L96–137](https://github.com/langchain-ai/langsmith-sdk/blob/290f06a628dffb2ca690e389dc48b629f5623312/python/langsmith/evaluation/_runner.py#L96-L137) `evaluate`，[L545–629](https://github.com/langchain-ai/langsmith-sdk/blob/290f06a628dffb2ca690e389dc48b629f5623312/python/langsmith/evaluation/_runner.py#L545-L629) `ExperimentResultRow`/`ExperimentResults`。借鉴逐 case 结果与实验 ID；本地自研 runner/数据契约不上传数据，不使用云 SDK。CartRemedy lab.py、evaluation/probes、现有 UI；plan §8.3。
+
+## HR-R08 Langfuse：版本化 Dataset、Experiment 与 Score
+
+**官方文档**：[Experiments Data Model](https://langfuse.com/docs/evaluation/experiments/data-model)、[Compare experiments](https://langfuse.com/docs/evaluation/experiments/compare-experiments)。数据集、策略配置、每个 item run、评分和实验对照分离；同一 case 对齐后展示差异。采用本地 dataset digest、strategy digest、逐样本 paired result、失败标签和人工注释；不引入 Langfuse 服务。文档核对，非全仓源码分析。
+
+## HR-R09 Phoenix：调试工作台
+
+**官方资料**：[Phoenix docs](https://arize.com/docs/phoenix/)、[Phoenix](https://arize.com/phoenix/)；Trace、Prompt Playground、Experiment 的交互形态。采用时间线/模型调用详情/用量/并排实验 UI，现有 OpenTelemetry 和 PG 事件足够；不部署 Phoenix，不对闭源 UI 内部机制做推断。Context Inspector 是 CartRemedy 针对自己 compiler 的额外设计，不声称 Phoenix 已实现相同字段。
+
+## HR-R10 Inspect AI：独立评测契约
+
+**官方文档**：[Tasks](https://inspect.aisi.org.uk/tasks.html)、[Scoring](https://inspect.aisi.org.uk/scoring.html)、[Eval Logs](https://inspect.aisi.org.uk/eval-logs.html)。Dataset、Solver、Scorer 分离，日志保留实际尝试。采用 evaluator 独立 oracle、固定 case/策略/预算、失败样本保留、模型与 scorer 分离；不必接入 Inspect runtime。CartRemedy 现有 τ-bench 和产品 probes 是执行基础，不混用两个分数。
+
+## 最新 CartRemedy 证据与定位（168d86b）
+
+| 机制 | 现状与差距 | 当前实施入口 |
+|---|---|---|
+| Intent/Planning | build_plan 仍是关键词模板；check_dependencies 与 advance_step_on_read 对明确目标不匹配有回退；真实计划推进证据只表明 gather_candidates 完成 | [planner.py](https://github.com/JingleiCui/CartRemedy/blob/168d86b2ddadca5fe8096805d00bce2a4449066f/src/cartremedy/planner.py)、api.py 190–255、runtime/state.py、worker.py execute_turn_runtime |
+| Context | 首轮 assemble_context、近期消息选择、_compact_history；没有逐请求来源 manifest 的完整证据 | [runtime/loop.py](https://github.com/JingleiCui/CartRemedy/blob/168d86b2ddadca5fe8096805d00bce2a4449066f/src/cartremedy/runtime/loop.py)、context.py assemble_context、worker.py |
+| Worker | 正常 PG API 已投递真实 job；heartbeat 失败仅 break，record/checkpoint/stage 不全受 job fence；取消 job 不等于取消实际执行 | [worker.py](https://github.com/JingleiCui/CartRemedy/blob/168d86b2ddadca5fe8096805d00bce2a4449066f/src/cartremedy/worker.py)、durable.py 274–297、governance.py 137–176/268–330 |
+| Medusa | operation_intent 已持久化，正常远端异常 readback 存在；新 Worker 恢复 intent 无 receipt 路径仍需证明 | [governance.py L341–539](https://github.com/JingleiCui/CartRemedy/blob/168d86b2ddadca5fe8096805d00bce2a4449066f/src/cartremedy/governance.py#L341-L539)、adapters/medusa.py |
+| Lab | 已支持 turn_started 业务快照隔离重跑；不是任意中间 checkpoint；真实探针未实际断言 fork 返回的库存，fork_status 字段取错 | [lab.py L138–290](https://github.com/JingleiCui/CartRemedy/blob/168d86b2ddadca5fe8096805d00bce2a4449066f/src/cartremedy/lab.py#L138-L290)、probes/t28_t29_affected_regression.py、[证据](evidence/T28/final-affected-regression.json) |
+| 发布 | LICENSE 已有，NOTICES 与实际 commerce manifest 不一致；start-ui 前需准备/构建前端 | upstream/manifest.toml、THIRD_PARTY_NOTICES.md、apps/web.sh、scripts/run-local.sh |
+
+上述参考分为固定源码、固定设计文档、官方产品说明三类；没有证据表明复制任何一项就能使 CartRemedy 达到旗舰整体表现。实际策略收益由本轮新评测证明。既有上游研究记录如下，旧 CartRemedy 基线描述只作历史。
+
 
 本文件为完整可直接替换稿；研究证据与实际实现分开。本节的 commit、文件路径、行号来自本轮 GitHub 实际读取；为研究快照而非安装版本。只摘取机制，不复制长源码。下列行号绑定指定 commit，不随 main 漂移。本轮已读取 CartRemedy 固定 commit 328f4e2 的关键实现；下文末尾记录实际差距。采用代码前核对 LICENSE、NOTICE、子目录许可、资产与依赖；记录复制文件/修改与来源。代码借鉴不能冒充自研。非逐行源码审计，不承诺上游所有机制都适用。
 

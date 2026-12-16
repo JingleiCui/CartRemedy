@@ -94,21 +94,40 @@ class LeaseManager:
 
 
 def reconcile_and_recover(storage) -> dict:
-    """Scan non-terminal tasks after restart: preserve committed receipts as partial (never claim succeeded without independent verification), pause waiting tasks, and requeue expired PG jobs."""
+    """Scan non-terminal tasks after restart without disturbing active PG leases: preserve committed receipts as partial, pause waiting tasks, requeue expired PG jobs, and fail retry-exhausted jobs."""
     reconciled_receipts: list[str] = []
     interrupted_to_partial: list[str] = []
     paused_waiting: list[str] = []
     requeued_jobs: list[str] = []
+    exhausted_jobs: list[str] = []
+    active_skipped: list[str] = []
+    is_pg = getattr(storage, "dialect", "sqlite") == "postgresql"
+
+    if is_pg:
+        queue = PgJobQueue(storage)
+        requeued_jobs = queue.requeue_expired_running()
+        exhausted_jobs = queue.fail_exhausted_running()
 
     with storage.connection(write=True) as conn:
+        active_pg_tasks: set[str] = set()
+        if is_pg:
+            # Never disturb tasks with a live, unexpired PG worker lease or a ready job waiting for a worker
+            live_rows = conn.execute(
+                "SELECT DISTINCT task_id FROM task_jobs "
+                "WHERE (status = 'running' AND lease_until > NOW()) OR status = 'ready'"
+            ).fetchall()
+            active_pg_tasks = {str(r["task_id"]) for r in live_rows}
+
         rows = conn.execute(
             "SELECT id, session_id, revision, status, state FROM tasks "
             "WHERE status IN ('running', 'verifying', 'waiting_approval', 'waiting_user')"
         ).fetchall()
         for row in rows:
             task = TaskState.model_validate_json(row["state"])
+            if task.id in active_pg_tasks:
+                active_skipped.append(task.id)
+                continue
             if row["status"] in ("waiting_approval", "waiting_user"):
-                # Never auto-execute tasks waiting for human approval/input; release any stale lease.
                 conn.execute("DELETE FROM task_leases WHERE task_id = ?", (task.id,))
                 paused_waiting.append(task.id)
                 continue
@@ -120,7 +139,6 @@ def reconcile_and_recover(storage) -> dict:
             ).fetchall()
             if receipts:
                 completed = list(dict.fromkeys([*task.completed_steps, *(r["proposal_id"] for r in receipts)]))
-                # Never mark succeeded purely from receipts/plan; require independent verification or continuation.
                 new_status = "partial"
                 updated = task.model_copy(update={
                     "status": new_status,
@@ -141,19 +159,18 @@ def reconcile_and_recover(storage) -> dict:
                 updated = task.model_copy(update={"status": "partial"})
                 storage._checkpoint(
                     conn, row, updated, uuid4().hex, "task_interrupted",
-                    {"reason": "process_restarted", "recoverable": True},
+                    {"reason": "process_restarted_or_orphan", "recoverable": True},
                 )
                 conn.execute("DELETE FROM task_leases WHERE task_id = ?", (task.id,))
                 interrupted_to_partial.append(task.id)
-
-    if getattr(storage, "dialect", "sqlite") == "postgresql":
-        requeued_jobs = PgJobQueue(storage).requeue_expired_running()
 
     return {
         "reconciled_receipts": reconciled_receipts,
         "interrupted_to_partial": interrupted_to_partial,
         "paused_waiting": paused_waiting,
         "requeued_jobs": requeued_jobs,
+        "exhausted_jobs": exhausted_jobs,
+        "active_skipped": active_skipped,
     }
 
 
@@ -356,3 +373,29 @@ class PgJobQueue:
                 "RETURNING id"
             ).fetchall()
         return [str(r["id"]) for r in rows]
+
+    def fail_exhausted_running(self) -> list[str]:
+        """Mark expired running jobs that exhausted max_attempts as failed so they reach an explicit terminal state."""
+        with self.storage.connection(write=True) as conn:
+            rows = conn.execute(
+                "UPDATE task_jobs SET status = 'failed', lease_owner = NULL, lease_until = NULL, updated_at = NOW() "
+                "WHERE status = 'running' AND lease_until <= NOW() AND attempt_count >= max_attempts "
+                "RETURNING id"
+            ).fetchall()
+        return [str(r["id"]) for r in rows]
+
+    def fenced_append_event(self, job: ClaimedJob, principal, event_id: str, kind: str, payload: dict) -> None:
+        with self.storage.connection(write=True) as conn:
+            self.verify_fence(conn, job)
+            row = self.storage._task(conn, job.task_id, principal)
+            if row is None:
+                raise Conflict("task_missing")
+            self.storage._append(conn, row, event_id, kind, payload, allow_duplicate=False)
+
+    def fenced_checkpoint(self, job: ClaimedJob, task: TaskState, principal, event_id: str, kind: str, payload: dict) -> TaskState:
+        with self.storage.connection(write=True) as conn:
+            self.verify_fence(conn, job)
+            row = self.storage._task(conn, job.task_id, principal)
+            if row is None:
+                raise Conflict("task_missing")
+            return self.storage._checkpoint(conn, row, task, event_id, kind, payload)

@@ -20,8 +20,13 @@
   - 真实浏览器（1280×900，0 控制台错误）在 PG 17 + 独立 Worker + Next.js 16.4.6 双端下实测通过，截图如下：
     - Shopping Storefront（`:20831`，87 商品目录 + AGPL 页脚）：[shopping-pg.png](screenshots/shopping-pg.png)
     - Merchant Overview（`:20832`，门店指标 + AGPL 页脚）：[merchant-pg.png](screenshots/merchant-pg.png)
-    - Agent Lab（`:20832`，Trace 活动与离线 Replay 面板）：[lab-pg.png](screenshots/lab-pg.png)
-- **离线回归与锁文件验证**：`uv lock` 与 `uv run --locked pytest -q` 全部通过（**81 passed, 0 failed**）；干净 Python 3.12 离线安装与迁移日志见 [clean-environment-pg.log](clean-environment-pg.log)。
+    - Agent Lab 基础面板（`:20832`）：[lab-pg.png](screenshots/lab-pg.png)
+    - Agent Lab Experiments（`:20832`，真实 `legacy_full` vs `harness_v2` 配对对照）：[lab-experiments-pg.png](screenshots/lab-experiments-pg.png)
+    - Agent Lab Context Inspector（`:20832`，真实 `ContextManifest` 估算与 provider usage）：[lab-context-inspector-pg.png](screenshots/lab-context-inspector-pg.png)
+- **核心 Harness 深化与同窗口策略对照（A1/A2 → B → C → D → E → F）**：
+  - 同窗口（16K）正式 PG 17 + 独立 Worker + Qwen3.5:9b 配对对照（[harness-v2-comparison.json](../T29/harness-v2-comparison.json)）：`legacy_full` **4/4**（9,260 in / 455 out, 24.75s）vs `harness_v2` **4/4**（10,282 in / 471 out, 25.61s，`ContextManifest` 全记录，歧义澄清 0 模型 token，0 元 API 成本）；
+  - 第三方归属已按 `upstream/manifest.toml` 核对更新（`anthropics/commerce-agents` commit `fdb88e34` / Apache-2.0，`tau2-bench` commit `d9222900` / MIT，Medusa v2.18.0 / MIT）。
+- **离线回归与锁文件验证**：`uv lock` 与 `uv run --locked pytest -q` 全部通过（**86 passed, 0 failed**）；干净 Python 3.12 离线安装与迁移日志见 [clean-environment-pg.log](clean-environment-pg.log)。
 
 ## 唯一剩余阻塞（非技术项）
 

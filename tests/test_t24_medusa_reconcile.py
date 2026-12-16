@@ -102,3 +102,54 @@ def test_medusa_remote_write_unconfirmed_stops_at_effect_unknown(tmp_path):
     assert storage.get_task(task.id, MERCHANT).status == "partial"
     events = [e.type for e in storage.trace(task.id, MERCHANT)]
     assert "operation_intent" in events and "effect_unknown" in events
+
+
+def test_medusa_prior_intent_recovery_reconciles_without_re_sending_http_or_duplicate_approval(tmp_path):
+    """A2: When a prior operation_intent exists without a receipt, recovery must ONLY reconcile via readback and NEVER re-send POST or duplicate approval."""
+    state = {"stocked_quantity": 20, "post_calls": 0, "get_calls": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET" and request.url.path == "/admin/inventory-items/iitem_rec":
+            state["get_calls"] += 1
+            return httpx.Response(200, json={
+                "inventory_item": {
+                    "id": "iitem_rec",
+                    "location_levels": [{"location_id": "sloc_1", "stocked_quantity": state["stocked_quantity"]}],
+                }
+            })
+        if request.method == "POST":
+            state["post_calls"] += 1
+            return httpx.Response(200, json={"ok": True})
+        return httpx.Response(404)
+
+    adapter = MedusaAdapter(
+        "http://127.0.0.1:9000", publishable_key="pk_test", admin_token="adm_test",
+        location_id="sloc_1", transport=httpx.MockTransport(handler),
+    )
+    storage = Storage(tmp_path / "medusa_a2.db")
+    session = storage.create_session(MERCHANT, profile="full")
+    task = storage.create_task(session.id, MERCHANT)
+    task = storage.checkpoint(task.model_copy(update={"status": "running"}), MERCHANT, uuid4().hex, "turn_started")
+
+    # Stage while stocked_quantity was 20, targeting 20 (simulating remote commit already landed before crash)
+    ctrl = Controller(storage, adapter.registry(), MERCHANT, task.id)
+    staged = asyncio.run(ctrl.invoke(
+        ToolCall(call_id="c-a2", name="medusa_update_inventory",
+                 arguments={"inventory_item_id": "iitem_rec", "stocked_quantity": 20},
+                 task_id=task.id, revision=task.revision),
+        publish_for_host=True,
+    ))
+    # Simulate prior worker wrote approval + operation_intent and crashed before writing receipt
+    storage.append_event(
+        task.id, MERCHANT, uuid4().hex, "operation_intent",
+        {"proposal_id": staged["proposal_id"], "tool": "medusa_update_inventory", "digest": staged["digest"]},
+    )
+    with storage.connection(write=True) as conn:
+        conn.execute("INSERT INTO approvals VALUES (?, 'approved', '2026-12-17T00:00:00+00:00')", (staged["proposal_id"],))
+
+    # Recovery decide() must NOT call POST and must NOT fail on duplicate approval
+    receipt = ctrl.decide(staged["proposal_id"], staged["digest"], True)
+    assert receipt["status"] == "applied"
+    assert receipt["reconciled"] is True
+    assert state["post_calls"] == 0
+    assert state["get_calls"] >= 2

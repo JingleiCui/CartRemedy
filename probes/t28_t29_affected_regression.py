@@ -91,6 +91,9 @@ def main() -> int:
             fork_body = fork_resp.json()
             assert fork_body["snapshot_mode"] == "historical_checkpoint_isolated"
             assert fork_body["isolated_sandbox"] is True
+            assert fork_body["forked"]["status"] is not None
+            fork_tools_json = json.dumps(fork_body.get("fork_tool_results", []), ensure_ascii=False)
+            assert "3" in fork_tools_json or "3" in str(fork_body.get("answer", "")), fork_body
             with storage.connection() as conn:
                 live_stock = json.loads(
                     conn.execute("SELECT body FROM retail_state WHERE kind='inventory' AND id='AR-1002'").fetchone()["body"]
@@ -133,7 +136,8 @@ def main() -> int:
                 "state_a_stock": 3,
                 "state_b_live_pg_stock": live_stock,
                 "snapshot_mode": fork_body["snapshot_mode"],
-                "fork_status": fork_body.get("fork_summary", {}).get("status"),
+                "fork_status": fork_body["forked"]["status"],
+                "fork_tool_results_count": len(fork_body.get("fork_tool_results", [])),
                 "otel_spans_recorded": fork_body["otel_spans_recorded"],
             },
             "offline_replay_status": replay_resp.json()["status"],

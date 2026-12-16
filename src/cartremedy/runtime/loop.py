@@ -56,6 +56,7 @@ async def run_turn(
     context_window: int | None = None,
     max_parse_retries: int = 2,
     nudge_unverified: bool = False,
+    compile_context: Callable[[list[dict], str, str, int], tuple[list[dict], dict]] | None = None,
 ) -> TurnResult:
     history = [*(prior_messages or []), {"role": "user", "content": user_text}]
     if image:
@@ -83,21 +84,40 @@ async def run_turn(
                 remaining_tokens = budget.max_output_tokens - budget.output_tokens
                 if remaining_tokens <= 0:
                     return finish("budget_exhausted", "output_token_limit")
-                # Count UTF-8 bytes conservatively for English and CJK text. Image bytes are kept out
-                # of the textual estimate; the request reserves a separate context allowance.
-                budget_limit = 21000 if image else 26000
-                textual = [{key: value for key, value in message.items() if key != "images"} for message in history]
-                size = len(json.dumps([textual, tools.schemas], ensure_ascii=False).encode())
-                if size > budget_limit:
-                    history = _compact_history(history, budget_limit, tools.schemas)
+                request_id = f"{task_id}:{revision}:{budget.rounds + 1}"
+                max_out = min(1024, remaining_tokens)
+                manifest_payload = None
+                if compile_context is not None:
+                    schema_digest = ModelRequest(messages=[], tools=tools.schemas, max_output=max_out, request_id=request_id).schema_digest()
+                    try:
+                        history, manifest_payload = compile_context(history, request_id, schema_digest, max_out)
+                    except ValueError:
+                        return finish("budget_exhausted", "context_budget")
+                    manifest_event = dict(manifest_payload)
+                    if history and history[0].get("role") == "system":
+                        manifest_event["compiled_system_prompt"] = history[0]["content"]
+                    emit("context_compiled", manifest_event)
+                    if manifest_payload.get("compaction_stage", "C0") != "C0":
+                        emit("context_compacted", {
+                            "request_id": request_id,
+                            "stage": manifest_payload["compaction_stage"],
+                            "archived_tool_messages": manifest_payload.get("archived_tool_messages", 0),
+                            "estimated_input_tokens": manifest_payload.get("estimated_input_tokens", 0),
+                        })
+                else:
+                    # Legacy byte-budget path (preserved for basic and legacy_full comparison)
+                    budget_limit = 21000 if image else 26000
                     textual = [{key: value for key, value in message.items() if key != "images"} for message in history]
                     size = len(json.dumps([textual, tools.schemas], ensure_ascii=False).encode())
                     if size > budget_limit:
-                        return finish("budget_exhausted", "context_budget")
-                request_id = f"{task_id}:{revision}:{budget.rounds + 1}"
+                        history = _compact_history(history, budget_limit, tools.schemas)
+                        textual = [{key: value for key, value in message.items() if key != "images"} for message in history]
+                        size = len(json.dumps([textual, tools.schemas], ensure_ascii=False).encode())
+                        if size > budget_limit:
+                            return finish("budget_exhausted", "context_budget")
                 request = ModelRequest(
                     messages=history, tools=tools.schemas, request_id=request_id,
-                    max_output=min(1024, remaining_tokens),
+                    max_output=max_out,
                     retry_attempt=parse_retries, context_window=context_window,
                 )
                 budget = budget.model_copy(update={"rounds": budget.rounds + 1})
@@ -124,6 +144,14 @@ async def run_turn(
                 })
                 emit("model_response", {"request_id": request_id, "elapsed_ms": round((time.monotonic() - started) * 1000),
                                         **response.model_dump(mode="json")})
+                if manifest_payload is not None:
+                    emit("context_usage", {
+                        "request_id": request_id,
+                        "estimated_input_tokens": manifest_payload.get("estimated_input_tokens"),
+                        "actual_input_tokens": response.input_tokens,
+                        "actual_output_tokens": response.output_tokens,
+                        "compaction_stage": manifest_payload.get("compaction_stage", "C0"),
+                    })
                 history.append(_assistant_message(response))
                 if not response.calls:
                     if response.stop_reason == "length":

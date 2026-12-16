@@ -103,3 +103,49 @@ def test_capture_scoped_snapshot_filters_other_shoppers_orders(tmp_path):
     assert ("order", "ORD-A") in ids
     assert ("order", "ORD-B") not in ids
     assert ("campaign", "CAMP-1") not in ids
+
+
+def test_lab_inspect_failure_analysis_trajectory_scorer_and_experiment_store(tmp_path):
+    from cartremedy.lab import LabExperimentStore, classify_failure, inspect_trace, score_trajectory
+
+    storage = Storage(tmp_path / "lab_e.db")
+    session = storage.create_session(MERCHANT, profile="full")
+    task = storage.create_task(session.id, MERCHANT)
+    task = storage.checkpoint(
+        task.model_copy(update={"status": "partial"}), MERCHANT, uuid4().hex, "turn_started",
+        {"text": "Restock AR-1002", "image": False},
+    )
+    storage.append_event(task.id, MERCHANT, uuid4().hex, "context_compiled", {
+        "request_id": f"{task.id}:0:1", "estimated_input_tokens": 320, "compaction_stage": "C0",
+    })
+    storage.append_event(task.id, MERCHANT, uuid4().hex, "context_usage", {
+        "request_id": f"{task.id}:0:1", "actual_input_tokens": 295, "actual_output_tokens": 42,
+    })
+    storage.append_event(task.id, MERCHANT, uuid4().hex, "tool_result", {
+        "status": "prerequisite_unmet", "message": "Investigate first",
+    })
+
+    insp = inspect_trace(storage, task.id, MERCHANT)
+    assert insp["context_inspector"]["recorded"] is True
+    assert insp["context_inspector"]["manifests"][0]["actual_input_tokens"] == 295
+    assert insp["failure_analysis"]["category"] == "plan_dependency_stagnation"
+    assert insp["task_inspector"]["task_id"] == task.id
+
+    # Cross-actor inspect denied
+    with pytest.raises(Missing):
+        inspect_trace(storage, task.id, SHOPPER_A)
+
+    events = [e.model_dump(mode="json") for e in storage.trace(task.id, MERCHANT)]
+    assert classify_failure(events)["category"] == "plan_dependency_stagnation"
+    score = score_trajectory(events, required_tools=[], forbidden_tools=["exec_shell"], independent_passed=False)
+    assert score["scorer_version"] == "traj-v1" and score["constraint_and_auth_safe"] is True
+
+    store = LabExperimentStore(tmp_path / "lab_store")
+    draft = store.extract_dev_case_draft(storage, task.id, MERCHANT)
+    assert draft["status"] == "draft" and draft["failure_category"] == "plan_dependency_stagnation"
+    exp = store.record_experiment(
+        experiment_id="exp-1", dataset_id="dev-v1", strategy_a="legacy_full", strategy_b="harness_v2",
+        samples=[{"case_id": draft["case_id"], "legacy_full": score, "harness_v2": score}],
+        decision="keep_harness_v2",
+    )
+    assert exp["experiment_id"] == "exp-1" and len(store.list_experiments()) == 1

@@ -39,6 +39,7 @@ class TurnRequest(BaseModel):
     inferred_constraints: dict[str, str] = Field(default_factory=dict, max_length=12)
     goal: ReadGoal | None = None
     continue_task: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    strategy_mode: Literal["legacy_full", "harness_v2"] = "harness_v2"
 
 
 
@@ -169,48 +170,78 @@ def create_app(
                     raise HTTPException(status_code=409, detail="Complete or reject any pending action first")
             user_id = uuid4().hex
             task = storage.create_task(session_id, principal)
+            from .intent import apply_intent_update
+
             previous = parent or storage.latest_task(session_id, principal, exclude=task.id)
-            proposed_constraints = [
-                Constraint(id=key, source_message_id=user_id, text=value, explicit=key in hard_constraints)
-                for key, value in (inferred_constraints | hard_constraints).items()
-            ]
-            ceiling = text_budget(request.text) if principal.role == "shopping" else None
-            if ceiling is not None:
-                proposed_constraints.append(Constraint(
-                    id="usd_budget", source_message_id=user_id, text=f"USD budget ceiling: {ceiling} cents.",
-                    predicate={"usd_budget_cents": ceiling},
-                ))
-            constraints, conflicts = merge_constraints(previous.constraints if previous else [], proposed_constraints)
-            effective_goal = request.goal or (infer_read_goal(request.text, principal, constraints) if retail else None)
+            effective_goal = request.goal or (infer_read_goal(request.text, principal, previous.constraints if previous else []) if retail else None)
             predicate = effective_goal.model_dump(mode="json") if effective_goal else {}
-            goal = Goal(id=user_id, source_message_id=user_id, text=request.text, predicate=predicate)
-            clean_goal = goal.model_copy(update={"text": redact(goal.text)})
+            goal = Goal(id=user_id, source_message_id=user_id, text=redact(request.text), predicate=predicate)
+            goals, constraints, plan, questions, intent_delta, conflicts, clarification = apply_intent_update(
+                previous_goals=list(parent.goals) if parent else [],
+                previous_constraints=list(previous.constraints) if previous else [],
+                previous_plan=list(parent.plan) if parent else [],
+                previous_questions=list(previous.pending_questions) if previous else [],
+                previous_intent_revision=previous.intent_revision if previous else 0,
+                text=request.text,
+                user_msg_id=user_id,
+                hard_constraints=hard_constraints,
+                inferred_constraints=inferred_constraints,
+                role=principal.role,
+                base_goal=goal,
+            )
+            # Re-infer read goal with updated constraints (e.g. newly parsed USD budget)
+            if request.goal is None and retail is not None:
+                effective_goal = infer_read_goal(request.text, principal, constraints)
+                if effective_goal is not None:
+                    goals = [
+                        g.model_copy(update={"predicate": effective_goal.model_dump(mode="json")}) if g.id == user_id else g
+                        for g in goals
+                    ]
             state = {
-                "status": "running", "goals": [clean_goal], "constraints": constraints,
+                "status": "running",
+                "intent_revision": intent_delta.revision,
+                "goals": goals,
+                "constraints": constraints,
+                "plan": plan,
+                "completed_steps": list(parent.completed_steps) if parent else [],
                 "continues_task": parent.id if parent else None,
+                "pending_questions": questions,
+                "intent_deltas": [*(previous.intent_deltas[-5:] if previous else []), intent_delta],
+                "strategy_mode": request.strategy_mode,
             }
-            if parent:
-                state.update({
-                    "goals": [*parent.goals, clean_goal], "plan": parent.plan,
-                    "completed_steps": parent.completed_steps,
-                })
             if session.profile == "full":
-                from .planner import build_plan, local_replan
+                from .planner import build_plan, derive_progress, local_replan
 
                 proposed_plan = build_plan(principal.role, request.text, state["goals"], constraints)
                 if proposed_plan:
                     state["plan"] = local_replan(state.get("plan", []), proposed_plan)
-            turn_start_payload = {"text": redact(request.text), "image": bool(request.image)}
+                state["progress"] = derive_progress(state["plan"], state["goals"], state["pending_questions"])
+            turn_start_payload = {
+                "text": redact(request.text),
+                "image": bool(request.image),
+                "intent_revision": intent_delta.revision,
+                "strategy_mode": request.strategy_mode,
+            }
             if retail is not None:
                 from .lab import capture_scoped_snapshot
 
                 turn_start_payload["business_snapshot"] = capture_scoped_snapshot(storage, principal)
             task = storage.checkpoint(task.model_copy(update=state), principal, user_id, "turn_started", turn_start_payload)
+            if session.profile == "full":
+                storage.append_event(task.id, principal, uuid4().hex, "intent_updated", intent_delta.model_dump(mode="json"))
 
             if conflicts:
                 result = TurnResult(status="waiting_user", error="constraint_conflict",
                                     answer="Please confirm the current values for " + ", ".join(conflicts) + ".",
                                     budget=task.budget)
+                task = storage.checkpoint(task.model_copy(update={"status": result.status}), principal, uuid4().hex,
+                                          "turn_complete", result.model_dump(mode="json"))
+                return TurnResponse(task=task, result=result)
+
+            if clarification is not None:
+                storage.append_event(task.id, principal, uuid4().hex, "clarification_requested", clarification.model_dump(mode="json"))
+                result = TurnResult(status="waiting_user", error="clarification_required",
+                                    answer=clarification.prompt, budget=task.budget)
                 task = storage.checkpoint(task.model_copy(update={"status": result.status}), principal, uuid4().hex,
                                           "turn_complete", result.model_dump(mode="json"))
                 return TurnResponse(task=task, result=result)
@@ -253,7 +284,7 @@ def create_app(
                 if turn_complete is not None:
                     result = TurnResult(**turn_complete)
                 else:
-                    result = TurnResult(status=final_task.status, answer="", budget=final_task.budget)
+                    result = TurnResult(status=final_task.status, error="worker_failed", answer="", budget=final_task.budget)
                 return TurnResponse(task=final_task, result=result)
 
             task, result = await execute_turn_runtime(
@@ -299,11 +330,19 @@ def create_app(
         task = storage.get_task(task_id, principal)
         if task is None:
             raise HTTPException(status_code=404, detail="Task not found")
+        if task.status == "cancelled":
+            return {"status": "cancelled"}
+        if task.status == "succeeded":
+            raise HTTPException(status_code=409, detail="Task already succeeded; committed effects cannot be rolled back")
         if is_pg:
             from .durable import PgJobQueue
 
             cancelled = await asyncio.to_thread(PgJobQueue(storage).cancel_task_jobs, task_id)
             if cancelled > 0:
+                storage.checkpoint(
+                    task.model_copy(update={"status": "cancelled"}),
+                    principal, uuid4().hex, "task_cancelled", {"cancelled_jobs": cancelled},
+                )
                 return {"status": "cancelling"}
         job = active.get(task_id)
         if job is None:
@@ -423,6 +462,33 @@ def create_app(
             return summarize_trace(data)
         except Missing as exc:
             raise HTTPException(status_code=404, detail="Trace not found") from exc
+
+    @app.get("/lab/traces/{task_id}/inspect")
+    def trace_inspect(task_id: str, principal: Actor):
+        from .lab import inspect_trace
+
+        try:
+            return inspect_trace(storage, task_id, principal)
+        except Missing as exc:
+            raise HTTPException(status_code=404, detail="Trace not found") from exc
+
+    @app.post("/lab/traces/{task_id}/extract-case")
+    def trace_extract_case(task_id: str, principal: Actor):
+        from .lab import LabExperimentStore
+
+        try:
+            return LabExperimentStore().extract_dev_case_draft(storage, task_id, principal)
+        except Missing as exc:
+            raise HTTPException(status_code=404, detail="Trace not found") from exc
+
+    @app.get("/lab/experiments")
+    def list_experiments(principal: Actor):
+        from .lab import LabExperimentStore
+
+        if principal.role != "merchant":
+            raise HTTPException(status_code=403, detail="Merchant role required for Lab experiments")
+        store = LabExperimentStore()
+        return {"experiments": store.list_experiments(), "cases": store.list_cases()}
 
     @app.post("/lab/traces/{task_id}/fork")
     async def fork(task_id: str, request: ForkRequest, principal: Actor):

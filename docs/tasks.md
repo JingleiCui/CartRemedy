@@ -37,6 +37,86 @@
 | T29 | Full | 全量场景质量、安全与成本评测 | T19,T26,T28 | Completed |
 | T30 | Full | 完整项目交付、文档与可复现演示 | T29 | Blocked |
 
+## 本轮执行门：核心 Harness 深化与最终可靠性交付（基线 168d86b）
+
+当前任务状态以本文件顶部表格和本节子门为准。下方“上一轮最终交付补强清单”和全部历史任务、证据仅供溯源；不要求重新执行。当前仓库 [168d86b](https://github.com/JingleiCui/CartRemedy/commit/168d86b2ddadca5fe8096805d00bce2a4449066f) 的 81 项离线回归、PG/Retail 15/15、六旗舰6/6、Medusa 双端、PG 多进程、产品保留集4/4（Enhanced prompt token -15.2%）、τ-bench 1/5 均为既往实测；保留原始结果，不当作本轮新增验收。用户已选择 AGPL-3.0-only，LICENSE 已有，用户已自行推送该提交；正式公开 Release 与实际仓库可见性待用户管理，Coding Agent 不执行任何 commit/push/release。技术验收独立完成，不因 Git 停止。
+
+**实施说明**：阅读 AGENTS、constitution 与本节；对每个子门只读取对应 plan/evaluation/research 段及相关源文件。按 A→B→C→D→E→F→G 推进；A 的两个独立子项可并行；B 后 C/D 共享契约，建议先 C 后 D。子门是原 T01–T30 的验收细化，不新增产品版本、并行任务表或 T31。历史基础依赖已经通过，当前 A 不等待 T22 的新增强；F/G 等本轮新门，避免循环等待。保持唯一状态入口。不要重跑全部历史任务、不要求 Coding Agent 研究新上游、写审计报告或从零设计模块。未见新证据的重复试验停止该路径；普通本地调试无固定次数上限，单任务运行预算及正式评测冻结保留。
+
+| 子门 | 对应原任务 | 当前状态 | 前置 | 唯一证据目录 |
+|---|---|---|---|---|
+| A1 Worker/取消/Fencing 可靠性 | T23/T25-B/T25 | Completed | 已验收 PG | evidence/T25/ |
+| A2 Medusa intent 恢复 | T24 | Completed | 已有真实 Medusa | evidence/T24/ |
+| B Intent 与统一契约 | T22 | Completed | A1 | evidence/T22/ |
+| C Context Engine | T22 | Completed | B | evidence/T22/ |
+| D Planning / Progress | T22 | Completed | B,C | evidence/T22/ |
+| E Agent Lab 与本地实验 | T26 | Completed | A1,A2,B,C,D | evidence/T26/ |
+| F 受影响集成与独立评测 | T28/T29 | Completed | A1,A2,B,C,D,E | evidence/T28/、evidence/T29/ |
+| G 可复现交付与许可证核对 | T15/T30 | Completed（技术就绪；发布待用户操作） | F（许可证核对可提前） | evidence/T30/ |
+
+### A1（T23/T25-B）：把持有权贯穿真实运行链路
+
+**依据**：plan §6.5、research 最新定位、原 T25 真实三进程证据。当前 worker.py heartbeat 失败仅停止心跳；governance.py `_stage`、`_advance_plan_on_read` 和 worker.py `record/checkpoint` 尚未都携带 fence，取消 job 不等于停止模型。`reconcile_and_recover` 可处理活跃任务，API checkpoint 与 enqueue 有崩溃间隙。
+
+**改动**：复用 PgJobQueue.verify_fence、Controller、Storage、AgentWorker、API；建立统一 job execution context，状态/提案/进展/有效事件及终态更新在真实短事务检查 owner/epoch/expiry 和 task revision；对取消/心跳失败立即停止下一步，取消在途可取消推理；保证已发生效果与回执不被抹除。按 plan §6.5 补齐活跃任务启动恢复、孤立任务安全补投、重试耗尽和单 job 异常。不要重做 PG 数据层，不持锁等待模型。
+
+**验收**：确定性反例 + 两个独立 PG Worker，从真实 API 提交任务，旧 Worker 停顿、租约失效后恢复，拒绝旧提案/状态/有效事件和业务效果；正常取消后迟到模型响应不产生有效提案；重复取消、活跃 Worker 并存重启、enqueue 中断有明确恢复或终态。已有真实审批、重复回执、SSE、隔离保持。记录实际 PID/job/epoch/状态/业务前后值。推荐沿用 `probes/t23_t25b_real_worker_e2e.py` 与 `tests/test_t23_durable.py`，增加最小测试而非再造 probe 系统。
+
+### A2（T24）：远端效果未知恢复
+
+**依据**：plan §7.1、research 最新定位。governance.py `Controller.decide` 已落盘 operation_intent，当前重领 intent 无 receipt 的路径可能重新插入审批或发送远端请求；`_mark_effect_unknown` 需持有权保护。
+
+**改动**：在所有远端执行前识别既有 intent；独立 readback 确认该次效果才写 receipt，否则 effect_unknown/manual_action_required；不盲重试、不重复 approval。短事务内持有权和授权检查，远端 HTTP 在事务外，已发出请求不可保证撤回。保持真实 Medusa v2.18.0 Adapter/本地独立库/沙箱支付，不扩展售后。
+
+**验收**：`tests/test_t24_medusa_reconcile.py` 增加中断恢复、未知和旧 Worker 反例；真实本地 Medusa 写后回执前中断/响应丢失，合法接管只对账或安全停止；独立核验效果次数，重复审批不增效果。正常购物或库存路径一条受影响复测。保留真实日志、明确不支持自动恢复的外部操作。
+
+### B（T22）：统一 TaskState 与语义 Intent
+
+**依据**：plan §5.1–5.3，research HR-R01/02/06、ED-R05。定位 `runtime/state.py`、`context.py` merge_constraints/text_budget、`api.py` turn/continue、`worker.py` execute_turn_runtime。现有 Goal/Constraint/PlanStep 为权威，禁止另造第二套任务系统。
+
+**改动步骤**：补齐 revision、typed hard/soft constraint、来源、资源/指代、待澄清与差量记录；现有 API/worker 绑定 intent revision 与事件。在复杂或歧义任务启用实际模型结构化意图候选，程序校验，不单靠关键词；简单路径不增固定模型调用。用户修改只失效受影响的未执行计划、证据及 proposal；已执行效果保留，旧审批拒绝。用现有输入/继续流程实现安全 steering（执行中在安全边界处理，或先暂停后续接）、持久澄清、错误与未知状态。遵守 A1 fence 和预算。迁移最小、PG/lite 兼容。
+
+**验收**：H-INT 开发集：非模板中文/英文组合意图、同类不同资源、后续改预算/删目标保留其他约束、歧义资源真实询问并恢复。正常 API+真实本地模型，检查 TaskState 差量/来源、约束、旧 proposal 被拒、真实结果和无额外未授权效果；确定性测试覆盖指代冲突、非法字段/单位、越权、旧 revision。不能只写 JSON schema 或用脚本直接填正确 intent。
+
+### C（T22）：逐请求 Context Compiler
+
+**依据**：plan §5.4、research ED-R01/02、HR-R02/04/05/06。定位 `runtime/loop.py` run_turn/`_compact_history`、`context.py` assemble_context、worker.py、governance.py、skills.py。保留现有 Loop、Provider、RAG、技能和分页机制。
+
+**改动步骤**：模型请求前统一 hook，由 task 最新 revision、证据/回执、有效 Skills、合法工具和相关事件构建视图；工具结果/计划进展后下一轮重新投影。分段预算、保守 token 估算与 provider 实际 usage 分离；按 C1–C4 渐进裁剪，保留来源与完整工具组，必要时按引用重查；保护状态超预算安全停止。真实 Context Manifest 关联每次请求，并保留旧 full 作为同窗口对照；simple/basic 无新增额外固定 LLM 调用。禁止删原始审计事件、每轮摘要或重复塞完整商品目录。
+
+**验收**：H-CTX：长历史+大/重复结果、用户约束更新、失效业务证据、原生多工具配对、权限与恢复；实际发送的模型请求中约束与最新状态完整、已归档结果有引用、可授权重查、manifest 与真实请求/usage 一致。至少一次实际模型触发压缩；开发同窗口对照旧 full，保存所有结果，不要求虚构 token 改善。增加确定性边界反例及 replay 兼容验证。
+
+### D（T22）：动态 DAG 与双账本推进
+
+**依据**：plan §5.5，research HR-R01/02/03。定位 `planner.py` build_plan/ready_steps/check_dependencies/advance_step_on_read/local_replan、governance.py Controller、verification.py、worker.py。现有模板与 DAG 是先验，不是完整动态语义规划。
+
+**改动步骤**：复杂任务通过真实模型生成 typed plan candidate，程序验证依赖/权限/目标/资源/条件；保留简单路径。Task Ledger/Progress Ledger 从同一 TaskState 和事件派生；每次 tool result/业务变更/澄清更新进展。明确资源不匹配不能 fallback 到其他 step；read/effect/receipt 对应真实 step，staged 不算完成，高风险未匹配计划先合法补计划或澄清，不能绕开前置。对停滞、证据失效、用户修改按受影响范围局部 replan，保留已验证回执，不无限调用规划器。真实业务 oracle 最终判定目标，不凭 plan 无待办或模型文本成功。
+
+**验收**：H-PLAN：真实模型非关键词模板多资源组合任务，实际 DAG 从候选到 tool/step/receipt；尝试前置未满足写入被拦截；A 读取不能完成 B；用户修改/业务变化触发局部修订、保留未受影响回执；重复无进展受控结束。测试图环、缺依赖、条件分支、错误资源、未知 tool、错误完成；至少一条实际成功复杂任务与一条停滞/变更轨迹。不得把脚本预先生成正确 plan 当模型自主决策。B/C/D 均真实通过后 T22 才 Completed。
+
+### E（T26）：Agent Lab 与独立实验闭环
+
+**依据**：plan §8，research HR-R07/08/09/10、HR-R04/05。定位 lab.py、api.py Lab routes、现有 OTel、apps/overlay/workspace.tsx、现有 probes/evidence。不要接入云服务，不新建独立前端框架。
+
+**改动**：Trace Explorer、Context Inspector、Task Inspector 直接读取 B/C/D 事件；展示 trace/run/attempt/model/tool/step、约束差量与来源、分段预算及真实 usage；失败有证据，缺数据 N/A。Replay 零模型、当前快照、历史任务起点重跑明确区分；修复 `probes/t28_t29_affected_regression.py` 实际断言隔离读到3、原 PG 为17并记录 `forked.status`，不声称任意 checkpoint。Dataset version、case、strategy、experiment、score/annotation 轻量版本化，复用独立 evaluator 和沙箱；从真实失败提取开发 case、人工审核、同配置配对、逐项比较与脱敏导出。至少一条完整反馈闭环，不自动修改生产策略。
+
+**验收**：真实复杂任务的事件从 UI 可逐条追溯，实际 Inspector/实验对照/失败定位/空状态浏览器检查，0 未处理异常；隔离 fork 的实际工具返回、源状态不变、Replay 零模型；跨主体反例、脱敏、旧 trace N/A；至少一个真实失败→开发 case→旧 full/候选独立重跑→对照与人工决策。证据链接实际 UI、实验配置和逐样本结果，不要求所有实验成功。必要时复用 `tests/test_t26_historical_fork.py`。
+
+### F（T28/T29）：集成和新策略证据
+
+**依据**：evaluation.md 本轮协议、plan §10/11。先 `uv run --locked pytest -q`，再 PG 实际路径，避免不必要真模型批次。重点 F2/F3/F6 与一条只读、跨端或多目标开发场景，依据改动影响面补其他关键场景；正常 API/真实模型、独立业务读回、真实 host 交互。历史 15/15 保留并标配置，不用受影响子集冒称新策略15/15。Medusa 异常测试归 A2；正式 PG/lite、SSE、Worker、RAG/Skills 关键回归。
+
+按 evaluation H-INT/H-CTX/H-PLAN/H-LAB 冻结开发与独立集合，固定同窗口同模型旧 full vs 候选，记录成功、安全、错误完成、Token、延迟、触发条件、成本，保留失败。T19/P1–P4/H1–H5 不参与调参或重跑刷分；若新独立集合客观无法取得，明确 Blocked/限制，不伪造。候选无充分收益或退化时保留已验证旧默认，候选可显式选择但安全门不可关闭；不能将整套变化归因单模块。报告新旧结果独立、真实模型与确定性分离。无需生成长篇研究报告。
+
+### G（T15/T30）：完成可复现交付，不执行 Git
+
+核对 `upstream/manifest.toml` 与 `THIRD_PARTY_NOTICES.md`：当前锁定 `anthropics/commerce-agents` commit fdb88e34、Apache-2.0，而非错误仓库名/MIT；其他许可按实际依赖版本核对，保留 AGPL-3.0-only、自有/第三方边界与模型素材许可。完善干净隔离启动：Docker PG readiness、迁移、Retail 固定 checkout、Node/npm build、Ollama、API/独立 Worker/双端 UI、Medusa 独立启动、lite；实际验证一条审批写入、SSE、RAG、Lab/三端浏览器。记录真实命令、版本、日志、截图，避免暴露密钥、真实个人信息、绝对本机路径，禁止清除用户数据或改 Git 历史。更新 architecture.md 为实际架构，清理 SQLite/API 内执行的历史措辞，README 保留正确启动命令，展示文案及学习/面试手册由 ChatGPT 负责。技术通过后写明技术准备完成；T15/T30 如仍存在实际发布待用户操作，准确列明，不要求 Coding Agent 获取 Git 授权或自行提交。全部本轮门通过即停止扩展。
+
+
+---
+
+## 上一轮历史交付规则与补强（原始记录；不作为当前执行指令）
+
 ## 最终交付规则（2026-12-17；审查基线 61877c7）
 
 - 功能范围冻结：保留 T01–T30 与 T25-A/B，不新建任务编号、不增加新技术栈。用户已授权本地零付费的既定范围修复、验证与许可证落地；公开发布、commit、push、release 尚未另行授权。所有开发记录和原始实验结果保留。正式评测配置冻结；不对历史独立题调参、不为了提升数字重跑。
@@ -100,7 +180,7 @@
 
 ## 历史任务与实测记录
 
-以下保留原始范围、既往验收及上一轮实现要求，旧状态、旧环境和旧阻塞描述为历史记录；当前执行以顶部任务表和最终交付补强清单为准。
+以下保留原始范围、既往验收及上一轮实现要求，旧状态、旧环境和旧阻塞描述为历史记录；当前执行以顶部任务表和本轮执行门为准。
 
 ## T01 上游 Retail（FR-01/04/07, R01/R02/R05）
 范围 upstream manifest、隔离探针与测试，不重写商城。核对许可证/NOTICE/assets、commit SHA、锁文件、业务 read、购物车、商家 staging、双端共享 catalog、持久化、订单/售后缺口及 UI schema，明确可脱离 Claude 的接口。验收：无付费调用的业务读与变更测试证据；记录复用文件、实际接口、最小增量；无法满足关键需求则 Blocked 并给替代路径。验证：上游指定测试/独立 smoke，保存命令和 stdout。实际：`bash probes/retail.sh` 含 40 项上游测试和独立无网 smoke。已确认共享 catalog、会话隔离及持久化/售后/鉴权缺口和 UI 合同。证据：[T01](evidence/T01/README.md)。

@@ -38,10 +38,13 @@ class Goal(Record):
     status: Literal["open", "satisfied", "rejected"] = "open"
     revision: int = Field(default=0, ge=0)
     explicit: bool = True
+    target_ref: str | None = None
+    priority: int = 0
 
 
 class Constraint(Goal):
-    pass
+    kind: Literal["hard", "preference"] = "hard"
+    active: bool = True
 
 
 class PlanStep(Record):
@@ -49,9 +52,61 @@ class PlanStep(Record):
     goal_ids: list[str] = Field(default_factory=list)
     dependency_ids: list[str] = Field(default_factory=list)
     action_type: str
+    target_ref: str | None = None
     condition: dict[str, JsonValue] = Field(default_factory=dict)
     status: Literal["pending", "running", "completed", "failed", "skipped"] = "pending"
     receipt_id: str | None = None
+    evidence_id: str | None = None
+    version: int = Field(default=0, ge=0)
+
+
+class ClarificationQuestion(Record):
+    id: str
+    intent_revision: int = Field(default=0, ge=0)
+    missing_field: str
+    prompt: str
+    options: list[str] = Field(default_factory=list)
+    status: Literal["open", "answered", "dismissed"] = "open"
+    answer: str | None = None
+
+
+class IntentDelta(Record):
+    revision: int = Field(default=0, ge=0)
+    added_goals: list[str] = Field(default_factory=list)
+    removed_goals: list[str] = Field(default_factory=list)
+    updated_constraints: list[str] = Field(default_factory=list)
+    target_refs: list[str] = Field(default_factory=list)
+    clarification_needed: str | None = None
+    source: Literal["deterministic", "model_structured"] = "deterministic"
+
+
+class ProgressLedger(Record):
+    verified_facts: list[str] = Field(default_factory=list)
+    open_questions: list[str] = Field(default_factory=list)
+    stagnation_count: int = Field(default=0, ge=0)
+    ready_step_ids: list[str] = Field(default_factory=list)
+    blocked_step_ids: list[str] = Field(default_factory=list)
+    completed_receipts: list[str] = Field(default_factory=list)
+    last_reason: str | None = None
+
+
+class ContextManifest(Record):
+    request_id: str
+    task_revision: int = Field(default=0, ge=0)
+    intent_revision: int = Field(default=0, ge=0)
+    strategy_version: str = "harness-v2"
+    context_window: int = Field(default=16384, ge=1024)
+    estimator: str = "conservative_utf8_char_v1"
+    estimated_input_tokens: int = Field(default=0, ge=0)
+    soft_limit_tokens: int = Field(default=0, ge=0)
+    hard_limit_tokens: int = Field(default=0, ge=0)
+    compaction_stage: str = "C0"
+    schema_digest: str = ""
+    preserved_constraints: int = Field(default=0, ge=0)
+    archived_tool_messages: int = Field(default=0, ge=0)
+    segments: dict[str, int] = Field(default_factory=dict)
+    actual_input_tokens: int | None = None
+    actual_output_tokens: int | None = None
 
 
 class Budget(Record):
@@ -69,6 +124,7 @@ class TaskState(Record):
     id: str
     session_id: str
     revision: int = Field(default=0, ge=0)
+    intent_revision: int = Field(default=0, ge=0)
     status: Status = "created"
     goals: list[Goal] = Field(default_factory=list)
     constraints: list[Constraint] = Field(default_factory=list)
@@ -76,6 +132,10 @@ class TaskState(Record):
     completed_steps: list[str] = Field(default_factory=list)
     pending_approval: str | None = None
     continues_task: str | None = None
+    pending_questions: list[ClarificationQuestion] = Field(default_factory=list)
+    intent_deltas: list[IntentDelta] = Field(default_factory=list)
+    progress: ProgressLedger = Field(default_factory=ProgressLedger)
+    strategy_mode: Literal["legacy_full", "harness_v2"] = "harness_v2"
     budget: Budget = Field(default_factory=Budget)
 
 

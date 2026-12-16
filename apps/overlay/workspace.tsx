@@ -262,22 +262,9 @@ export default function Workspace({ role, productVisual }: { role: Session["prin
           {tab === "Listings" && <Listings call={call} reload={reload} />}
           {tab === "Operations" && <Operations stage={stage} />}
           {tab === "Incidents" && <Incidents call={call} reload={reload} stage={stage} />}
-          {tab === "Agent Lab" && <Panel title="Trace activity">
-            <form className="cr-actions" onSubmit={e => {
-              e.preventDefault(); void perform(async () => setTrace(await call<Trace[]>(`/lab/traces/${traceId}`)));
-            }}><input aria-label="Trace ID" value={traceId} onChange={e => setTraceId(e.target.value)} required />
-              <button>Load trace</button></form>
-            <div className="cr-actions">
-              <button onClick={() => perform(sseReplay)}>Reconnect to events</button>
-              <button disabled={!traceId} onClick={() => perform(async () => {
-                const result = await call<{ status: string }>(`/lab/traces/${traceId}/replay`, { method: "POST" });
-                setReplay(`Replay completed · ${result.status}`);
-              })}>Replay offline</button>
-            </div>
-            {replay && <p role="status">{replay}</p>}
-            <div className="cr-logs">{(trace.length ? trace : live).map(item => <details key={item.seq}><summary>#{item.seq} {item.type.replaceAll("_", " ")}</summary>
-              <pre>{JSON.stringify(item.payload, null, 2)}</pre></details>)}</div>
-          </Panel>}
+          {tab === "Agent Lab" && <LabPanel call={call} role={role} traceId={traceId} setTraceId={setTraceId}
+            trace={trace} setTrace={setTrace} live={live} replay={replay} setReplay={setReplay}
+            sseReplay={sseReplay} perform={perform} />}
         </section>
         <aside className="cr-assistant" aria-label="Agent">
           <Panel title="CartRemedy assistant">
@@ -555,4 +542,63 @@ function Incidents({ call, stage, reload }: { call: Call; stage: (tool: string, 
       }] })}>Review restock</button>}
     </div>
   </Panel>}</>;
+}
+
+function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, replay, setReplay, sseReplay, perform }: {
+  call: Call; role: "shopping" | "merchant"; traceId: string; setTraceId: (v: string) => void;
+  trace: Trace[]; setTrace: (v: Trace[]) => void; live: Trace[];
+  replay: string; setReplay: (v: string) => void;
+  sseReplay: () => Promise<void>; perform: (fn: () => Promise<void>) => void;
+}) {
+  const [view, setView] = useState<"trace" | "context" | "task" | "experiments">("trace");
+  const [inspection, setInspection] = useState<Record<string, unknown> | null>(null);
+  const [experiments, setExperiments] = useState<{ experiments: Record<string, unknown>[]; cases: Record<string, unknown>[] } | null>(null);
+
+  const loadAll = async () => {
+    const [raw, insp] = await Promise.all([
+      call<Trace[]>(`/lab/traces/${traceId}`),
+      call<Record<string, unknown>>(`/lab/traces/${traceId}/inspect`),
+    ]);
+    setTrace(raw);
+    setInspection(insp);
+  };
+
+  return <Panel title="Agent Lab · Trace, Context, Task & Experiments">
+    <form className="cr-actions" onSubmit={e => { e.preventDefault(); void perform(loadAll); }}>
+      <input aria-label="Trace ID" value={traceId} onChange={e => setTraceId(e.target.value)} required placeholder="Enter task / trace ID" />
+      <button>Load trace &amp; inspect</button>
+    </form>
+    <div className="cr-actions">
+      <button aria-pressed={view === "trace"} onClick={() => setView("trace")}>Trace Explorer</button>
+      <button aria-pressed={view === "context"} onClick={() => setView("context")}>Context Inspector</button>
+      <button aria-pressed={view === "task"} onClick={() => setView("task")}>Task Inspector</button>
+      {role === "merchant" && <button aria-pressed={view === "experiments"} onClick={() => {
+        setView("experiments");
+        void perform(async () => setExperiments(await call(`/lab/experiments`)));
+      }}>Experiments</button>}
+      <button onClick={() => perform(sseReplay)}>Reconnect SSE</button>
+      <button disabled={!traceId} onClick={() => perform(async () => {
+        const result = await call<{ status: string }>(`/lab/traces/${traceId}/replay`, { method: "POST" });
+        setReplay(`Offline replay (0 model calls) · ${result.status}`);
+      })}>Replay offline</button>
+    </div>
+    {replay && <p role="status">{replay}</p>}
+    {view === "trace" && <>
+      {inspection && <details open><summary>Failure Analysis</summary>
+        <pre>{JSON.stringify(inspection.failure_analysis, null, 2)}</pre></details>}
+      <div className="cr-logs">{(trace.length ? trace : live).map(item => <details key={item.seq}>
+        <summary>#{item.seq} {item.type.replaceAll("_", " ")}</summary>
+        <pre>{JSON.stringify(item.payload, null, 2)}</pre></details>)}</div>
+      {trace.length === 0 && live.length === 0 && <p>No trace events loaded yet. Enter a Trace ID or run an assistant turn.</p>}
+    </>}
+    {view === "context" && (inspection
+      ? <pre>{JSON.stringify(inspection.context_inspector, null, 2)}</pre>
+      : <p>No context manifest loaded. Load a trace to inspect per-request token budgets and compaction.</p>)}
+    {view === "task" && (inspection
+      ? <pre>{JSON.stringify(inspection.task_inspector, null, 2)}</pre>
+      : <p>No task state loaded. Load a trace to inspect intent revisions, constraints, DAG steps, and receipts.</p>)}
+    {view === "experiments" && (experiments
+      ? <pre>{JSON.stringify(experiments, null, 2)}</pre>
+      : <p>No local experiments recorded yet.</p>)}
+  </Panel>;
 }

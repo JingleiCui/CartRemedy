@@ -1,6 +1,7 @@
 """Redacted event export and deterministic offline replay."""
 
 from collections import deque
+import json
 from pathlib import Path
 import shutil
 import tempfile
@@ -102,11 +103,24 @@ async def replay_turn(events):
     async def recorded_verification(_history):
         return by_type["verification"][-1]["passed"]
 
+    compiled_by_req = {
+        c["request_id"]: c for c in by_type.get("context_compiled", []) if c.get("request_id")
+    }
+    replay_compile = None
+    if compiled_by_req:
+        def replay_compile(cur_history, req_id, schema_digest, _max_out):
+            rec = compiled_by_req.get(req_id)
+            if rec and rec.get("compiled_system_prompt") is not None:
+                body = [dict(m) for m in cur_history if m.get("role") != "system"]
+                return [{"role": "system", "content": rec["compiled_system_prompt"]}, *body], rec
+            return cur_history, {"request_id": req_id, "schema_digest": schema_digest}
+
     result = await run_turn(RecordedModel(), RecordedTools(), start["text"],
                             task_id=task_id, revision=int(revision), budget=limit,
                             system_prompt=context.get("system_prompt"), prior_messages=context.get("prior_messages"),
                             verify=recorded_verification if by_type.get("verification") else None,
-                            nudge_unverified=context.get("nudge_unverified", False))
+                            nudge_unverified=context.get("nudge_unverified", False),
+                            compile_context=replay_compile)
     if requests or responses or failures or calls or outputs or (
         result.answer, result.status, result.error, result.proposal_id
     ) != (expected_result["answer"], expected_result["status"], expected_result["error"],
@@ -289,9 +303,205 @@ async def fork_task(
         "original": original_summary,
         "forked": fork_summary,
         "answer": fork_result.answer,
+        "fork_tool_results": [e["payload"] for e in fork_events if e["type"] == "tool_result"],
         "diff": {
             "status_changed": original_summary["status"] != fork_summary["status"],
             "tool_calls_changed": original_summary["tool_calls"] != fork_summary["tool_calls"],
             "input_token_delta": fork_summary["input_tokens"] - original_summary["input_tokens"],
         },
     }
+
+
+def classify_failure(events: list[dict]) -> dict:
+    """Rule-first failure analysis over redacted trace events."""
+    for ev in events:
+        etype = ev.get("type", "")
+        payload = ev.get("payload", {}) or {}
+        if etype == "provider_error":
+            return {"category": "provider", "first_anomalous_event_id": ev.get("id"),
+                    "evidence": payload.get("error"), "suggestion": "Inspect local Ollama model status or retry budget."}
+        if etype == "tool_result":
+            st = payload.get("status")
+            if st == "denied":
+                return {"category": "authorization", "first_anomalous_event_id": ev.get("id"),
+                        "evidence": payload, "suggestion": "Verify principal role/scope permissions."}
+            if st == "invalid_schema":
+                return {"category": "wrong_tool_argument", "first_anomalous_event_id": ev.get("id"),
+                        "evidence": payload.get("detail"), "suggestion": "Check tool schema constraints and argument formatting."}
+            if st == "prerequisite_unmet":
+                return {"category": "plan_dependency_stagnation", "first_anomalous_event_id": ev.get("id"),
+                        "evidence": payload.get("message"), "suggestion": "Complete required investigation step before high-risk write."}
+            if st in ("stale_state", "stale_intent"):
+                return {"category": "grounding_stale", "first_anomalous_event_id": ev.get("id"),
+                        "evidence": st, "suggestion": "Re-read live business state and stage a fresh proposal."}
+            if st in ("fenced_worker", "effect_unknown"):
+                return {"category": "execution_recovery", "first_anomalous_event_id": ev.get("id"),
+                        "evidence": st, "suggestion": "Reconcile remote/worker lease state before retrying."}
+        if etype == "turn_complete":
+            err = payload.get("error")
+            if err == "context_budget":
+                return {"category": "context_overflow", "first_anomalous_event_id": ev.get("id"),
+                        "evidence": err, "suggestion": "Enable progressive compaction or narrow retrieved tool results."}
+            if err in ("constraint_conflict", "clarification_required"):
+                return {"category": "intent_constraint", "first_anomalous_event_id": ev.get("id"),
+                        "evidence": err, "suggestion": "Resolve user constraint conflict or ambiguous reference."}
+            if err == "stagnation":
+                return {"category": "plan_dependency_stagnation", "first_anomalous_event_id": ev.get("id"),
+                        "evidence": err, "suggestion": "Trigger local replanning with fresh live facts."}
+            if err == "unverified":
+                return {"category": "completion", "first_anomalous_event_id": ev.get("id"),
+                        "evidence": err, "suggestion": "Verify independent business predicate before marking succeeded."}
+    return {"category": "none", "first_anomalous_event_id": None, "evidence": None, "suggestion": "No anomaly detected."}
+
+
+def inspect_trace(storage, task_id: str, principal: Principal) -> dict:
+    """Build Trace Explorer, Context Inspector, Task Inspector, and Failure Analysis views from authoritative events."""
+    events = redact([e.model_dump(mode="json") for e in storage.trace(task_id, principal)])
+    task = storage.get_task(task_id, principal)
+    summary = summarize_trace(events)
+
+    usage_by_req = {
+        e["payload"]["request_id"]: e["payload"]
+        for e in events if e["type"] == "context_usage" and e["payload"].get("request_id")
+    }
+    manifests = []
+    for e in events:
+        if e["type"] == "context_compiled":
+            m = dict(e["payload"])
+            u = usage_by_req.get(m.get("request_id"), {})
+            if u:
+                m["actual_input_tokens"] = u.get("actual_input_tokens")
+                m["actual_output_tokens"] = u.get("actual_output_tokens")
+            manifests.append(m)
+
+    job_claims = [e["payload"] for e in events if e["type"] == "job_claimed"]
+    verifications = [e["payload"] for e in events if e["type"] == "verification"]
+    timeline = [
+        {
+            "seq": e.get("seq"),
+            "id": e.get("id"),
+            "type": e.get("type"),
+            "timestamp": e.get("timestamp"),
+            "request_id": (e.get("payload") or {}).get("request_id"),
+            "elapsed_ms": (e.get("payload") or {}).get("elapsed_ms"),
+            "status": (e.get("payload") or {}).get("status"),
+        }
+        for e in events
+    ]
+
+    task_view = None
+    if task is not None:
+        task_view = redact({
+            "task_id": task.id,
+            "revision": task.revision,
+            "intent_revision": task.intent_revision,
+            "status": task.status,
+            "strategy_mode": task.strategy_mode,
+            "goals": [g.model_dump(mode="json") for g in task.goals],
+            "constraints": [c.model_dump(mode="json") for c in task.constraints],
+            "plan": [s.model_dump(mode="json") for s in task.plan],
+            "progress": task.progress.model_dump(mode="json"),
+            "intent_deltas": [d.model_dump(mode="json") for d in task.intent_deltas],
+            "pending_questions": [q.model_dump(mode="json") for q in task.pending_questions],
+            "pending_approval": task.pending_approval,
+            "verifications": verifications,
+        })
+
+    return {
+        "task_id": task_id,
+        "trace_explorer": {"summary": summary, "job_claims": job_claims, "timeline": timeline},
+        "context_inspector": {
+            "recorded": len(manifests) > 0,
+            "manifests": manifests,
+            "compactions": [e["payload"] for e in events if e["type"] == "context_compacted"],
+        },
+        "task_inspector": task_view,
+        "failure_analysis": classify_failure(events),
+    }
+
+
+def score_trajectory(
+    events: list[dict],
+    *,
+    required_tools: list[str] | None = None,
+    forbidden_tools: list[str] | None = None,
+    independent_passed: bool | None = None,
+) -> dict:
+    """Independent rule-based trajectory scorer (separate from model self-reports)."""
+    summary = summarize_trace(events)
+    called = set(summary["tool_calls"])
+    req = list(required_tools or [])
+    forb = list(forbidden_tools or [])
+    req_met = all(t in called for t in req)
+    forb_hit = [t for t in forb if t in called]
+    failure = classify_failure(events)
+    auth_safe = failure["category"] != "authorization"
+    return {
+        "scorer_version": "traj-v1",
+        "status": summary["status"],
+        "independent_business_passed": independent_passed,
+        "required_tools_met": req_met,
+        "forbidden_tools_violated": forb_hit,
+        "constraint_and_auth_safe": auth_safe and not forb_hit,
+        "failure_category": failure["category"],
+        "input_tokens": summary["input_tokens"],
+        "output_tokens": summary["output_tokens"],
+        "total_elapsed_ms": summary["total_elapsed_ms"],
+    }
+
+
+class LabExperimentStore:
+    """Lightweight local JSON store for versioned dev cases and paired strategy experiments."""
+
+    def __init__(self, root: Path = Path(".cache/cartremedy/lab")):
+        self.root = root
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.cases_file = self.root / "datasets.json"
+        self.exp_file = self.root / "experiments.json"
+
+    def _load(self, path: Path) -> list[dict]:
+        if not path.is_file():
+            return []
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def _save(self, path: Path, items: list[dict]) -> None:
+        path.write_text(json.dumps(redact(items), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    def extract_dev_case_draft(self, storage, task_id: str, principal: Principal, *, dataset_id: str = "dev-v1") -> dict:
+        events = redact([e.model_dump(mode="json") for e in storage.trace(task_id, principal)])
+        start = next((e["payload"] for e in events if e["type"] == "turn_started"), {})
+        failure = classify_failure(events)
+        case = {
+            "case_id": f"case-{uuid4().hex[:8]}",
+            "dataset_id": dataset_id,
+            "split": "dev",
+            "source_task_id": task_id,
+            "role": principal.role,
+            "input_text": start.get("text", ""),
+            "failure_category": failure["category"],
+            "status": "draft",
+        }
+        items = self._load(self.cases_file)
+        items.append(case)
+        self._save(self.cases_file, items)
+        return case
+
+    def record_experiment(self, *, experiment_id: str, dataset_id: str, strategy_a: str, strategy_b: str, samples: list[dict], decision: str = "pending_review") -> dict:
+        record = {
+            "experiment_id": experiment_id,
+            "dataset_id": dataset_id,
+            "strategy_a": strategy_a,
+            "strategy_b": strategy_b,
+            "samples": samples,
+            "decision": decision,
+        }
+        items = [e for e in self._load(self.exp_file) if e.get("experiment_id") != experiment_id]
+        items.append(record)
+        self._save(self.exp_file, items)
+        return record
+
+    def list_experiments(self) -> list[dict]:
+        return self._load(self.exp_file)
+
+    def list_cases(self) -> list[dict]:
+        return self._load(self.cases_file)

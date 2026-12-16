@@ -2,7 +2,53 @@
 
 import re
 
-from .runtime.state import Constraint, Goal, PlanStep
+from .runtime.state import ClarificationQuestion, Constraint, Goal, PlanStep, ProgressLedger
+
+
+def derive_progress(
+    steps: list[PlanStep],
+    goals: list[Goal],
+    questions: list[ClarificationQuestion] | None = None,
+    *,
+    verified_facts: list[str] | None = None,
+    stagnation_count: int = 0,
+    last_reason: str | None = None,
+) -> ProgressLedger:
+    """Derive ProgressLedger directly from authoritative TaskState without duplicating business DB truth."""
+    completed = {s.id for s in steps if s.status == "completed"}
+    ready_ids = [s.id for s in steps if s.status == "pending" and all(d in completed for d in s.dependency_ids)]
+    blocked_ids = [s.id for s in steps if s.status == "pending" and any(d not in completed for d in s.dependency_ids)]
+    receipts = [s.receipt_id for s in steps if s.receipt_id]
+    open_qs = [q.prompt for q in (questions or []) if q.status == "open"]
+    return ProgressLedger(
+        verified_facts=list(verified_facts or []),
+        open_questions=open_qs,
+        stagnation_count=stagnation_count,
+        ready_step_ids=ready_ids,
+        blocked_step_ids=blocked_ids,
+        completed_receipts=receipts,
+        last_reason=last_reason,
+    )
+
+
+def validate_plan_candidate(candidate_steps: list[dict], allowed_tools: set[str], goal_ids: list[str]) -> list[PlanStep]:
+    """Validate a model-proposed typed plan candidate against DAG rules, tool permissions, and resource bindings."""
+    parsed: list[PlanStep] = []
+    for raw in candidate_steps:
+        action = str(raw.get("action_type", "")).strip()
+        if not action or action not in allowed_tools:
+            raise ValueError(f"disallowed_plan_action:{action}")
+        step = PlanStep(
+            id=str(raw["id"]),
+            goal_ids=list(raw.get("goal_ids") or goal_ids),
+            dependency_ids=list(raw.get("dependency_ids") or []),
+            action_type=action,
+            target_ref=str(raw["target_ref"]).upper() if raw.get("target_ref") else None,
+            condition=dict(raw.get("condition") or {}),
+        )
+        parsed.append(step)
+    validate_dag(parsed)
+    return parsed
 
 
 def validate_dag(steps: list[PlanStep]) -> None:
@@ -49,33 +95,52 @@ def _arg_target(arguments: dict | None) -> str:
     return ""
 
 
-def _step_key(step: PlanStep) -> tuple[str, str]:
-    target = str(
-        step.condition.get("target")
+def _step_target(step: PlanStep) -> str:
+    val = (
+        step.target_ref
+        or step.condition.get("target")
         or step.condition.get("listing_id")
         or step.condition.get("product_id")
         or step.condition.get("sku")
         or step.condition.get("order_id")
         or ""
     )
-    return (step.action_type, target)
+    return str(val).upper()
+
+
+def _step_key(step: PlanStep) -> tuple[str, str]:
+    return (step.action_type, _step_target(step))
 
 
 def check_dependencies(steps: list[PlanStep], tool_name: str, arguments: dict | None = None) -> dict | None:
-    """Enforce DAG prerequisites before executing a high-risk action tool."""
+    """Enforce resource-strict DAG prerequisites before executing a high-risk action tool."""
     if not steps:
         return None
     by_id = {step.id: step for step in steps}
     completed = {step.id for step in steps if step.status == "completed"}
-    arg_target = _arg_target(arguments)
+    arg_target = _arg_target(arguments).upper()
     candidates = [s for s in steps if s.status == "pending" and s.action_type == tool_name]
     if not candidates:
         return None
     matched = None
     if arg_target:
-        matched = next((s for s in candidates if _step_key(s)[1] == arg_target), None)
-    if matched is None:
-        matched = next((s for s in candidates if not _step_key(s)[1]), candidates[0])
+        # Resource-strict: if steps carry bound target_refs, NEVER fall back to a step bound to a DIFFERENT resource!
+        matched = next((s for s in candidates if _step_target(s) == arg_target), None)
+        if matched is None:
+            unbound = [s for s in candidates if not _step_target(s)]
+            if unbound:
+                matched = unbound[0]
+            else:
+                return {
+                    "status": "prerequisite_unmet",
+                    "step_id": None,
+                    "action_type": tool_name,
+                    "missing_dependencies": [],
+                    "required_actions": [],
+                    "message": f"Target {arg_target} does not match any planned {tool_name} step; investigate or replan first.",
+                }
+    else:
+        matched = next((s for s in candidates if not _step_target(s)), candidates[0])
     missing = [dep for dep in matched.dependency_ids if dep not in completed]
     if not missing:
         return None
@@ -91,18 +156,29 @@ def check_dependencies(steps: list[PlanStep], tool_name: str, arguments: dict | 
 
 
 def advance_step_on_read(steps: list[PlanStep], tool_name: str, arguments: dict | None, result: dict) -> tuple[list[PlanStep], str | None]:
-    """Advance a matching ready read step to completed only on successful live read results."""
+    """Advance a matching ready read step ONLY when action and bound resource match (reading A cannot complete B)."""
     if not steps or result.get("status") != "ok":
         return steps, None
     completed = {step.id for step in steps if step.status == "completed"}
-    arg_target = _arg_target(arguments)
+    arg_target = _arg_target(arguments).upper()
     ready_matches = [
         s for s in steps
         if s.status == "pending" and s.action_type == tool_name and all(d in completed for d in s.dependency_ids)
     ]
     if not ready_matches:
         return steps, None
-    chosen = next((s for s in ready_matches if arg_target and _step_key(s)[1] == arg_target), ready_matches[0])
+    if arg_target:
+        chosen = next((s for s in ready_matches if _step_target(s) == arg_target), None)
+        if chosen is None:
+            # Allow matching an unbound step, but NEVER advance a step bound to a different target!
+            chosen = next((s for s in ready_matches if not _step_target(s)), None)
+        if chosen is None:
+            return steps, None
+    else:
+        # Unscoped read (e.g. get_listings without target) only advances unbound steps
+        chosen = next((s for s in ready_matches if not _step_target(s)), None)
+        if chosen is None:
+            return steps, None
     updated = [
         s.model_copy(update={"status": "completed"}) if s.id == chosen.id else s
         for s in steps
@@ -173,6 +249,15 @@ def build_plan(role: str, text: str, goals: list[Goal], constraints: list[Constr
         return []
 
     if role == "merchant":
+        distinct_skus = list(dict.fromkeys([g.target_ref for g in goals if g.status == "open" and g.target_ref and g.target_ref.startswith("AR-")]))
+        if len(distinct_skus) >= 2 and any(k in low for k in ("补货", "restock", "库存", "inventory")):
+            steps: list[PlanStep] = []
+            for sku in distinct_skus:
+                read_id = f"check_{sku}"
+                write_id = f"restock_{sku}"
+                steps.append(PlanStep(id=read_id, goal_ids=goal_ids, action_type="get_listings", target_ref=sku, condition={"target": sku}))
+                steps.append(PlanStep(id=write_id, goal_ids=goal_ids, dependency_ids=[read_id], action_type="manage_inventory", target_ref=sku, condition={"target": sku}))
+            return steps
         if any(k in low for k in ("短缺", "shortage", "incident", "异常")) and any(k in low for k in ("补货", "restock", "方案")):
             return [
                 PlanStep(id="investigate", goal_ids=goal_ids, action_type="investigate_incident"),

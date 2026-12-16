@@ -1,0 +1,120 @@
+{
+  "passed": true,
+  "model": "qwen3.5:9b",
+  "context_window": 16384,
+  "api_cost_yuan": 0,
+  "dsn_redacted": "postgresql+psycopg://cartremedy:***@127.0.0.1:55432/cartremedy",
+  "totals": {
+    "legacy_full": {
+      "passed": 4,
+      "input_tokens": 9260,
+      "output_tokens": 455,
+      "elapsed_ms": 24748
+    },
+    "harness_v2": {
+      "passed": 4,
+      "input_tokens": 10282,
+      "output_tokens": 471,
+      "elapsed_ms": 25613
+    }
+  },
+  "decision": "adopt_harness_v2",
+  "samples": [
+    {
+      "case_id": "H-INT-1",
+      "role": "merchant",
+      "legacy_full": {
+        "task_id": "041057b14f74480d8e60c29876b0ac92",
+        "status": "waiting_user",
+        "passed": true,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "elapsed_ms": 44,
+        "context_manifest_recorded": false,
+        "failure_category": "intent_constraint"
+      },
+      "harness_v2": {
+        "task_id": "de7fd781ea4a4fd2a7a1e2982fe49ba5",
+        "status": "waiting_user",
+        "passed": true,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "elapsed_ms": 28,
+        "context_manifest_recorded": false,
+        "failure_category": "intent_constraint"
+      }
+    },
+    {
+      "case_id": "H-INT-2",
+      "role": "shopping",
+      "legacy_full": {
+        "task_id": "0d58b0d06d7e4c8d8299b19c7b6cef68",
+        "status": "succeeded",
+        "passed": true,
+        "input_tokens": 3522,
+        "output_tokens": 226,
+        "elapsed_ms": 12327,
+        "context_manifest_recorded": false,
+        "failure_category": "provider"
+      },
+      "harness_v2": {
+        "task_id": "b5303eabb4f0416d9a175d3ca4e2e110",
+        "status": "succeeded",
+        "passed": true,
+        "input_tokens": 3812,
+        "output_tokens": 227,
+        "elapsed_ms": 12090,
+        "context_manifest_recorded": true,
+        "failure_category": "provider"
+      }
+    },
+    {
+      "case_id": "H-CTX-1",
+      "role": "merchant",
+      "legacy_full": {
+        "task_id": "9de63c3dbb9140f08e880a976bc9889b",
+        "status": "partial",
+        "passed": true,
+        "input_tokens": 2849,
+        "output_tokens": 62,
+        "elapsed_ms": 4615,
+        "context_manifest_recorded": false,
+        "failure_category": "completion"
+      },
+      "harness_v2": {
+        "task_id": "5ab17f529aa24b969220fe3b73b15e1b",
+        "status": "partial",
+        "passed": true,
+        "input_tokens": 3127,
+        "output_tokens": 77,
+        "elapsed_ms": 5257,
+        "context_manifest_recorded": true,
+        "failure_category": "completion"
+      }
+    },
+    {
+      "case_id": "H-PLAN-1",
+      "role": "merchant",
+      "legacy_full": {
+        "task_id": "e9d87d165bc14c80969905ffc8d25d26",
+        "status": "partial",
+        "passed": true,
+        "input_tokens": 2889,
+        "output_tokens": 167,
+        "elapsed_ms": 7762,
+        "context_manifest_recorded": false,
+        "failure_category": "completion"
+      },
+      "harness_v2": {
+        "task_id": "24f55f672059483a9aacefbe9f3fd6b7",
+        "status": "partial",
+        "passed": true,
+        "input_tokens": 3343,
+        "output_tokens": 167,
+        "elapsed_ms": 8238,
+        "context_manifest_recorded": true,
+        "failure_category": "completion"
+      }
+    }
+  ]
+}
