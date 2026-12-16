@@ -1,0 +1,20 @@
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/semantic_catalog.py", line 32, in <module>
+    asyncio.run(main())
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py", line 194, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/base_events.py", line 684, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/semantic_catalog.py", line 16, in main
+    retail = Retail(Path(".cache/upstream/commerce"))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/src/cartremedy/adapters/commerce.py", line 61, in __init__
+    from retail.api.mock_merchant import MockRetailMerchant
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/retail.py", line 14, in <module>
+    from retail.api.mock_merchant import MockRetailMerchant
+ModuleNotFoundError: No module named 'retail.api'; 'retail' is not a package

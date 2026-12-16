@@ -1,0 +1,16 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_proposal_staged_before_readiness_cannot_apply ______________
+
+setup = (<cartremedy.storage.Storage object at 0x107a89280>, TaskState(id='0780f4a69aa142739ca1eafb0ee69c01', session_id='2ddb...ds=600, rounds=0, tools=0, input_tokens=0, output_tokens=0)), <cartremedy.governance.Controller object at 0x107a8b530>)
+
+    def test_proposal_staged_before_readiness_cannot_apply(setup):
+        store, task, controller = setup
+        staged = call(controller, task, "restock", {"quantity": 5}, ready=False)
+>       with pytest.raises(Rejected, match="proposal_not_ready"):
+E       Failed: DID NOT RAISE Rejected
+
+tests/test_governance.py:102: Failed
+=========================== short test summary info ============================
+FAILED tests/test_governance.py::test_proposal_staged_before_readiness_cannot_apply
+1 failed, 3 deselected in 0.15s

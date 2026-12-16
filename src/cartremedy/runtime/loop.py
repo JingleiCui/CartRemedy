@@ -1,0 +1,152 @@
+"""Bounded, provider-independent ReAct loop."""
+
+import asyncio
+import json
+import time
+from typing import Awaitable, Callable, Protocol
+
+from pydantic import JsonValue
+
+from cartremedy.ollama import ProviderError
+from .provider import ModelRequest, ModelResponse, Provider
+from .state import Budget, Record, Status
+
+
+class ToolCall(Record):
+    call_id: str
+    name: str
+    arguments: dict[str, JsonValue]
+    task_id: str
+    revision: int
+
+
+class Tools(Protocol):
+    schemas: list[dict[str, JsonValue]]
+
+    async def invoke(self, call: ToolCall) -> dict[str, JsonValue]: ...
+
+
+class TurnResult(Record):
+    status: Status
+    error: str | None
+    answer: str
+    budget: Budget
+    proposal_id: str | None = None
+
+
+def _assistant_message(response: ModelResponse) -> dict:
+    message = {"role": "assistant", "content": response.content}
+    if response.calls:
+        message["tool_calls"] = [
+            {"type": "function", "function": {"name": call.name, "arguments": call.arguments},
+             **({"id": call.provider_id} if call.provider_id is not None else {})}
+            for call in response.calls
+        ]
+    return message
+
+
+async def run_turn(
+    provider: Provider, tools: Tools, user_text: str, *, task_id: str, budget: Budget,
+    verify: Callable[[list[dict]], Awaitable[bool]] | None = None,
+    record: Callable[[str, dict], None] | None = None,
+    system_prompt: str | None = None,
+    revision: int = 0,
+    image: str | None = None,
+    prior_messages: list[dict] | None = None,
+) -> TurnResult:
+    history = [*(prior_messages or []), {"role": "user", "content": user_text}]
+    if image:
+        history[-1]["images"] = [image]
+    if system_prompt:
+        history.insert(0, {"role": "system", "content": system_prompt})
+    response_text = ""
+    last_batch = None
+
+    def finish(status, error=None):
+        return TurnResult(status=status, error=error, answer=response_text, budget=budget)
+
+    def emit(kind, payload):
+        if record is not None:
+            record(kind, payload)
+
+    emit("turn_context", {"system_prompt": system_prompt, "prior_messages": prior_messages or []})
+    request_id = None
+    try:
+        async with asyncio.timeout(budget.max_seconds):
+            while budget.rounds < budget.max_rounds:
+                remaining_tokens = budget.max_output_tokens - budget.output_tokens
+                if remaining_tokens <= 0:
+                    return finish("budget_exhausted", "output_token_limit")
+                # Count UTF-8 bytes conservatively for English and CJK text. Image bytes are kept out
+                # of the textual estimate; the request reserves a separate context allowance.
+                textual = [{key: value for key, value in message.items() if key != "images"} for message in history]
+                size = len(json.dumps([textual, tools.schemas], ensure_ascii=False).encode())
+                if size > (21000 if image else 26000):
+                    return finish("budget_exhausted", "context_budget")
+                request_id = f"{task_id}:{revision}:{budget.rounds + 1}"
+                request = ModelRequest(messages=history, tools=tools.schemas, request_id=request_id,
+                                       max_output=min(1024, remaining_tokens))
+                budget = budget.model_copy(update={"rounds": budget.rounds + 1})
+                emit("model_request", {"request_id": request_id, "schemas": tools.schemas,
+                                       "schema_digest": request.schema_digest(), "context_digest": request.context_digest(),
+                                       "max_output": request.max_output})
+                started = time.monotonic()
+                response = await provider.complete(request)
+                if not (response.content or response.calls):
+                    return finish("failed", "provider_empty")
+                response_text = response.content
+                budget = budget.model_copy(update={
+                    "input_tokens": budget.input_tokens + (response.input_tokens or 0),
+                    "output_tokens": budget.output_tokens + (response.output_tokens or 0),
+                })
+                emit("model_response", {"request_id": request_id, "elapsed_ms": round((time.monotonic() - started) * 1000),
+                                        **response.model_dump(mode="json")})
+                history.append(_assistant_message(response))
+                if not response.calls:
+                    if response.stop_reason == "length":
+                        return finish("budget_exhausted", "output_token_limit")
+                    completed = verify is not None and await verify(history)
+                    return finish("succeeded" if completed else "partial", None if completed else "unverified")
+                if budget.rounds == budget.max_rounds:
+                    return finish("budget_exhausted", "round_limit")
+                if len(response.calls) > budget.max_tools - budget.tools:
+                    return finish("budget_exhausted", "tool_limit")
+                if budget.output_tokens >= budget.max_output_tokens:
+                    return finish("budget_exhausted", "output_token_limit")
+
+                fingerprint = json.dumps([call.model_dump(exclude={"provider_id"}) for call in response.calls],
+                                         sort_keys=True, ensure_ascii=False)
+                if fingerprint == last_batch:
+                    return finish("partial", "stagnation")
+                last_batch = fingerprint
+                invocations = [
+                    ToolCall(call_id=f"{request_id}:{index}", name=call.name, arguments=call.arguments,
+                             task_id=task_id, revision=revision)
+                    for index, call in enumerate(response.calls)
+                ]
+                batch = getattr(tools, "invoke_read_batch", None)
+                parallel_results = await batch(invocations) if batch is not None else None
+                for index, (call, invocation) in enumerate(zip(response.calls, invocations)):
+                    budget = budget.model_copy(update={"tools": budget.tools + 1})
+                    emit("tool_call", invocation.model_dump(mode="json"))
+                    result = parallel_results[index] if parallel_results is not None else await tools.invoke(invocation)
+                    emit("tool_result", {"call_id": invocation.call_id, **result})
+                    if result.get("status") == "unknown_tool" and hasattr(tools, "expand") and tools.expand():
+                        emit("tool_candidates_expanded", {"reason": "unknown_tool"})
+                    if result.get("status") == "waiting_approval":
+                        return finish("waiting_approval").model_copy(update={"proposal_id": result.get("proposal_id")})
+                    content = json.dumps(result, ensure_ascii=False, allow_nan=False)
+                    if len(content.encode()) > 6500:
+                        content = json.dumps({"status": result.get("status"), "ref": invocation.call_id,
+                                              "message": "Result retained in trace. Repeat with a narrower query.",
+                                              "preview": content[:1600]}, ensure_ascii=False)
+                    message = {"role": "tool", "tool_name": call.name, "content": content}
+                    if call.provider_id is not None:
+                        message["tool_call_id"] = call.provider_id
+                    history.append(message)
+            return finish("budget_exhausted", "round_limit")
+    except ProviderError as exc:
+        emit("provider_error", {"request_id": request_id, "error": exc.code})
+        return finish("failed", exc.code)
+    except TimeoutError:
+        return finish("budget_exhausted", "deadline")

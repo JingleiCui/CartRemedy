@@ -1,0 +1,28 @@
+{"server_pid": 40390, "port": 20830}
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/browser.py", line 179, in <module>
+    main()
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/browser.py", line 151, in main
+    shopper_aftercare(shopping_page, api, buyer, merchant)
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/browser.py", line 98, in shopper_aftercare
+    page.get_by_label("Action", exact=True).select_option("refund")
+  File "/Users/cuijinglei/.cache/uv/archive-v0/wp37tJamPBZqnYJt/lib/python3.12/site-packages/playwright/sync_api/_generated.py", line 19592, in select_option
+    self._sync(
+  File "/Users/cuijinglei/.cache/uv/archive-v0/wp37tJamPBZqnYJt/lib/python3.12/site-packages/playwright/_impl/_sync_base.py", line 115, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "/Users/cuijinglei/.cache/uv/archive-v0/wp37tJamPBZqnYJt/lib/python3.12/site-packages/playwright/_impl/_locator.py", line 628, in select_option
+    return await self._frame.select_option(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/cuijinglei/.cache/uv/archive-v0/wp37tJamPBZqnYJt/lib/python3.12/site-packages/playwright/_impl/_frame.py", line 786, in select_option
+    return await self._channel.send("selectOption", self._timeout, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/cuijinglei/.cache/uv/archive-v0/wp37tJamPBZqnYJt/lib/python3.12/site-packages/playwright/_impl/_connection.py", line 69, in send
+    return await self._connection.wrap_api_call(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/cuijinglei/.cache/uv/archive-v0/wp37tJamPBZqnYJt/lib/python3.12/site-packages/playwright/_impl/_connection.py", line 559, in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+playwright._impl._errors.TimeoutError: Locator.select_option: Timeout 30000ms exceeded.
+Call log:
+  - waiting for get_by_label("Action", exact=True)
+

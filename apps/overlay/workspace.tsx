@@ -1,0 +1,554 @@
+"use client";
+
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { DiffRows, GenCard, GenCardHeader, OrderStatusPill, Sparkline, formatMoney } from "web-shared";
+
+const API = process.env.NEXT_PUBLIC_CARTREMEDY_API ?? "http://127.0.0.1:20830";
+
+export type Product = {
+  product_id: string; title: string; price: number; currency: string; in_stock: boolean;
+  category?: string; image_url?: string | null; short_description?: string | null;
+  options?: Record<string, string[]>; variants?: Product[];
+};
+type Listing = { listing_id: string; title: string; price: number; stock: number; status: string };
+type Order = { order_id: string; status: string; total: number; currency: string; items: { product_id: string; title: string }[] };
+type Cart = { items: { product_id: string; quantity: number; title: string; price: number }[]; subtotal_cents: number; currency: string };
+type Session = { id: string; principal: { role: "shopping" | "merchant" } };
+type ChangeItem = Parameters<typeof DiffRows>[0]["items"][number];
+type Proposal = {
+  proposal_id: string; digest: string; task_id?: string;
+  proposal: { task_id: string; expires_at: string; tool: string; arguments: Record<string, unknown>; expected_versions: { quote?: Quote };
+    preview?: { items?: { status: string; reason?: string; change?: { summary: string; items: ChangeItem[] } }[] } };
+};
+type Quote = { total_cents?: number; amount_cents?: number; currency?: string; action?: string;
+  order_id?: string; product_id?: string; quantity?: number; replacement_id?: string | null;
+  lines?: { product_id: string; quantity: number; line_total_cents: number }[] };
+type Incident = { id: string; product_id: string; stock: number; recommended_restock: number;
+  affected_orders: { order_id: string; status: string; demand: number }[] };
+type Trace = { seq: number; task_id: string; type: string; payload: Record<string, unknown> };
+type Turn = { task: { id: string }; result: { status: string; answer: string; error: string | null } };
+type Alert = { id: string; product_id: string; active?: number; condition?: string };
+type Analysis = { columns: string[]; rows: (string | number | null)[][]; snapshot_version: number };
+type Overview = { trends: Record<string, { value: number }[]> };
+type Source = { id?: string; policy_id?: string; source: string; version: string };
+type DisplayProduct = (product: Product) => React.ReactNode;
+type Call = <T>(path: string, options?: RequestInit) => Promise<T>;
+
+const json = (body: unknown) => JSON.stringify(body);
+const message = (error: unknown) => error instanceof Error ? error.message : "The request could not be completed.";
+const money = (cents: number, currency = "USD") => formatMoney(cents / 100, currency);
+
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return <GenCard className="cr-panel"><GenCardHeader title={title} /><div className="cr-panel-body">{children}</div></GenCard>;
+}
+
+function ProposalPanel({ value, decide }: { value: Proposal; decide: (approved: boolean) => void }) {
+  const info = value.proposal;
+  const quote = info.expected_versions.quote;
+  return <Panel title="Review proposed action">
+    <p>{info.tool.replaceAll("_", " ")} · Expires {new Date(info.expires_at).toLocaleTimeString()}</p>
+    {quote?.action && <p>{quote.action} · Order {quote.order_id} · {quote.product_id} × {quote.quantity}</p>}
+    {quote?.replacement_id && <p>Replacement {quote.replacement_id}</p>}
+    {info.tool === "draft_campaign" && <dl>
+      {Object.entries(info.arguments).map(([key, value]) => <div key={key}><dt>{key.replaceAll("_", " ")}</dt>
+        <dd>{String(value)}</dd></div>)}
+    </dl>}
+    {quote?.lines?.map(line => <div key={line.product_id} className="cr-line">
+      <span>{line.product_id} × {line.quantity}</span><b>{money(line.line_total_cents, quote.currency)}</b>
+    </div>)}
+    {quote?.total_cents !== undefined && <p className="cr-total">Total {money(quote.total_cents, quote.currency)}</p>}
+    {quote?.amount_cents !== undefined && <p className="cr-total">Amount {money(quote.amount_cents, quote.currency)}</p>}
+    {info.preview?.items?.map((item, index) => <div key={index}>
+      {item.change && <><p>{item.change.summary}</p><DiffRows items={item.change.items} /></>}
+      {item.reason && <p className="cr-error">{item.reason}</p>}
+    </div>)}
+    <div className="cr-actions"><button className="cr-primary" onClick={() => decide(true)}>Approve proposal</button>
+      <button onClick={() => decide(false)}>Reject proposal</button></div>
+  </Panel>;
+}
+
+export default function Workspace({ role, productVisual }: { role: Session["principal"]["role"]; productVisual?: DisplayProduct }) {
+  const [token, setToken] = useState("");
+  const [session, setSession] = useState<Session | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [tab, setTab] = useState(role === "shopping" ? "Catalog" : "Overview");
+  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [receipt, setReceipt] = useState("");
+  const [query, setQuery] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [image, setImage] = useState("");
+  const [trace, setTrace] = useState<Trace[]>([]);
+  const [activity, setActivity] = useState("");
+  const cursorRef = useRef(0);
+  const [live, setLive] = useState<Trace[]>([]);
+  const [traceId, setTraceId] = useState("");
+  const [replay, setReplay] = useState("");
+  const [reload, setReload] = useState(0);
+  const [recommendations, setRecommendations] = useState<Product[] | null>(null);
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [sources, setSources] = useState<Source[]>([]);
+
+  useEffect(() => {
+    if (!session) return;
+    const cancel = new AbortController();
+    async function follow() {
+      while (!cancel.signal.aborted) {
+        try {
+          const response = await fetch(API + `/sessions/${session?.id}/events?follow=true`, {
+            headers: { Authorization: "Bearer " + token, Accept: "text/event-stream",
+              "Last-Event-ID": String(cursorRef.current) },
+            signal: cancel.signal,
+          });
+          if (!response.ok || !response.body) throw new Error("Event stream unavailable");
+          const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+          try {
+            let pending = "";
+            for (;;) {
+              const chunk = await reader.read();
+              if (chunk.done) break;
+              pending += chunk.value;
+              const frames = pending.split("\n\n");
+              pending = frames.pop() ?? "";
+              for (const frame of frames) {
+                const value = frame.split("\n").find(line => line.startsWith("data: "));
+                if (!value) continue;
+                const event = JSON.parse(value.slice(6)) as Trace;
+                if (event.seq <= cursorRef.current) continue;
+                cursorRef.current = event.seq;
+                setLive(current => [...current.slice(-199), event]);
+                if (event.type === "tool_call")
+                  setActivity(String(event.payload.name ?? "Looking up information").replaceAll("_", " "));
+                if (event.type === "turn_complete") setActivity("");
+              }
+            }
+          } finally {
+            reader.releaseLock();
+          }
+        } catch {
+          if (!cancel.signal.aborted) await new Promise(resolve => window.setTimeout(resolve, 750));
+        }
+      }
+    }
+    void follow();
+    return () => cancel.abort();
+  }, [session, token]);
+
+  const call: Call = async <T,>(path: string, options?: RequestInit) => {
+    const response = await fetch(API + path, { ...options, headers: {
+      Authorization: "Bearer " + token, ...(options?.body ? { "Content-Type": "application/json" } : {}), ...options?.headers,
+    } });
+    const data = await response.json();
+    if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail.replaceAll("_", " ") : "Check the submitted fields.");
+    return data as T;
+  };
+
+  const perform = async (operation: () => Promise<void>) => {
+    setError("");
+    setBusy(true);
+    try { await operation(); } catch (problem) { setError(message(problem)); }
+    finally { setBusy(false); }
+  };
+
+  const refresh = () => setReload(value => value + 1);
+  const stage = (tool: string, arguments_: object) => perform(async () => {
+    if (!session) return;
+    const next = await call<Proposal>(`/sessions/${session.id}/proposals`, {
+      method: "POST", body: json({ tool, arguments: arguments_ }),
+    });
+    setProposal(next); setTraceId(next.proposal.task_id); setReceipt("");
+  });
+
+  const decide = (approved: boolean) => perform(async () => {
+    if (!proposal) return;
+    const result = await call<{ status: string; receipt_id?: string; data?: { status?: string } }>(
+      `/proposals/${proposal.proposal_id}/${approved ? "approve" : "reject"}`,
+      { method: "POST", body: json({ digest: proposal.digest }) },
+    );
+    setReceipt(result.receipt_id ?
+      `${result.data?.status === "partial" ? "Partially applied" : "Applied"} · Receipt ${result.receipt_id}` :
+      "Proposal rejected");
+    setProposal(null);
+    refresh();
+  });
+
+  const signIn = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    return perform(async () => {
+      const result = await call<Session>("/sessions", { method: "POST", body: json({ profile: "full" }) });
+      if (result.principal.role !== role) throw new Error("Use the token for this workspace.");
+      setSession(result);
+    });
+  };
+
+  const send = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!session || !query.trim()) return;
+    return perform(async () => {
+      setAnswer("");
+      setSources([]);
+      const result = await call<Turn>(`/sessions/${session.id}/turns`, {
+        method: "POST", body: json({ text: query, image: image || null }),
+      });
+      setQuery(""); setImage("");
+      setAnswer(result.result.answer || result.result.status.replaceAll("_", " "));
+      if (result.result.error && result.result.error !== "unverified") setError(result.result.error.replaceAll("_", " "));
+      setTraceId(result.task.id);
+      const recorded = await call<Trace[]>(`/lab/traces/${result.task.id}`);
+      setTrace(recorded);
+      for (const entry of recorded) {
+        if (entry.type !== "tool_result") continue;
+        const data = entry.payload.data as { policies?: Source[]; products?: Product[]; columns?: string[]; rows?: Analysis["rows"]; snapshot_version?: number } | undefined;
+        if (data?.products) setRecommendations(data.products);
+        if (data?.policies) setSources(data.policies);
+        if (data?.columns && data?.rows) setAnalysis({ columns: data.columns, rows: data.rows, snapshot_version: data.snapshot_version ?? 0 });
+        if (entry.payload.status === "waiting_approval") setProposal(entry.payload as unknown as Proposal);
+      }
+    });
+  };
+
+  const tabs = role === "shopping" ? ["Catalog", "Cart", "Orders", "Preferences", "Notifications", "Agent Lab"] :
+    ["Overview", "Listings", "Operations", "Incidents", "Agent Lab"];
+
+  const sseReplay = async () => {
+    if (!session) return;
+    const after = trace.at(-1)?.seq ?? 0;
+    const response = await fetch(API + `/sessions/${session.id}/events?after=${after}`, {
+      headers: { Authorization: "Bearer " + token, Accept: "text/event-stream" },
+    });
+    if (!response.ok) throw new Error("Could not reconnect to session events.");
+    const rows = (await response.text()).split("\n").filter(line => line.startsWith("data: "))
+      .map(line => JSON.parse(line.slice(6)) as Trace);
+    setTrace(current => [...new Map([...current, ...rows].map(row => [row.seq, row])).values()]);
+    setReplay(`Received ${rows.length} new events after #${after}`);
+  };
+
+  return <div className="cr-app">
+    <header className="cr-header"><a className="cr-wordmark" href="/">CartRemedy</a>
+      <span>{role === "shopping" ? "Shopping" : "Merchant"}</span>
+      {session && <button className="cr-signout" onClick={() => window.location.reload()}>Sign out</button>}
+    </header>
+    {!session ? <section className="cr-login">
+      <h1>{role === "shopping" ? "Shop the Retail sandbox" : "Manage the Retail sandbox"}</h1>
+      <form onSubmit={signIn}>
+        <label htmlFor="token">Workspace token</label>
+        <div className="cr-actions"><input id="token" type="password" required value={token} autoComplete="off" onChange={e => setToken(e.target.value)} />
+          <button className="cr-primary" disabled={busy}>Open workspace</button></div>
+      </form>{error && <p className="cr-error" role="alert">{error}</p>}
+    </section> : <>
+      <nav className="cr-nav" aria-label="Workspace">
+        {tabs.map(item => <button key={item} aria-current={tab === item ? "page" : undefined} onClick={() => setTab(item)}>{item}</button>)}
+      </nav>
+      <main className="cr-layout">
+        <section className="cr-main">
+          <h1>{tab}</h1>
+          {tab === "Catalog" && <Catalog call={call} reload={reload} recommendations={recommendations} visual={productVisual}
+            change={(sku, quantity) => perform(async () => {
+              await call(`/retail/cart/${sku}`, { method: "PUT", body: json({ quantity }) }); setReceipt("Cart updated"); refresh();
+            })} />}
+          {tab === "Cart" && <CartView call={call} reload={reload} checkout={cents => stage("checkout", { max_total_cents: cents })}
+            change={(sku, quantity) => perform(async () => {
+              await call(`/retail/cart/${sku}`, { method: "PUT", body: json({ quantity }) }); refresh();
+            })} />}
+          {tab === "Orders" && <Orders call={call} reload={reload} aftercare={args => stage("aftercare", args)} />}
+          {tab === "Preferences" && <Preferences call={call} reload={reload} onSave={(key, value) => perform(async () => {
+            await call(`/retail/memory/${encodeURIComponent(key)}`, value ?
+              { method: "PUT", body: json({ value, confirmed: true }) } : { method: "DELETE" }); refresh();
+          })} />}
+          {tab === "Notifications" && <Notifications call={call} reload={reload} update={(path, options) => perform(async () => {
+            await call(path, options); refresh();
+          })} />}
+          {tab === "Overview" && <MerchantOverview call={call} reload={reload} analysis={analysis} />}
+          {tab === "Listings" && <Listings call={call} reload={reload} />}
+          {tab === "Operations" && <Operations stage={stage} />}
+          {tab === "Incidents" && <Incidents call={call} reload={reload} stage={stage} />}
+          {tab === "Agent Lab" && <Panel title="Trace activity">
+            <form className="cr-actions" onSubmit={e => {
+              e.preventDefault(); void perform(async () => setTrace(await call<Trace[]>(`/lab/traces/${traceId}`)));
+            }}><input aria-label="Trace ID" value={traceId} onChange={e => setTraceId(e.target.value)} required />
+              <button>Load trace</button></form>
+            <div className="cr-actions">
+              <button onClick={() => perform(sseReplay)}>Reconnect to events</button>
+              <button disabled={!traceId} onClick={() => perform(async () => {
+                const result = await call<{ status: string }>(`/lab/traces/${traceId}/replay`, { method: "POST" });
+                setReplay(`Replay completed · ${result.status}`);
+              })}>Replay offline</button>
+            </div>
+            {replay && <p role="status">{replay}</p>}
+            <div className="cr-logs">{(trace.length ? trace : live).map(item => <details key={item.seq}><summary>#{item.seq} {item.type.replaceAll("_", " ")}</summary>
+              <pre>{JSON.stringify(item.payload, null, 2)}</pre></details>)}</div>
+          </Panel>}
+        </section>
+        <aside className="cr-assistant" aria-label="Agent">
+          <Panel title="CartRemedy assistant">
+            <form onSubmit={send}><label htmlFor="agent-query">What would you like to do?</label>
+              <textarea id="agent-query" value={query} onChange={e => setQuery(e.target.value)} required rows={4} />
+              {role === "shopping" && <label className="cr-attachment">Add product photo
+                <input type="file" accept="image/png,image/jpeg" onChange={event => {
+                  const file = event.target.files?.[0];
+                  if (!file) return;
+                  if (file.size > 1_000_000) { setError("Choose a photo under 1 MB."); return; }
+                  const reader = new FileReader();
+                  reader.onload = () => setImage(String(reader.result).split(",", 2)[1] ?? "");
+                  reader.readAsDataURL(file);
+                }} /></label>}
+              <button className="cr-primary" disabled={busy}>{busy ? "Working…" : "Send to assistant"}</button>
+            </form>
+            {activity && <p role="status">Running {activity}</p>}
+            {answer && <p className="cr-answer" role="status">{answer}</p>}
+            {sources.length > 0 && <details className="cr-sources"><summary>Policy sources</summary><ul>
+              {sources.map(source => <li key={source.source}>{source.id ?? source.policy_id} · version {source.version.slice(0, 12)}</li>)}
+            </ul></details>}
+            {error && <p className="cr-error" role="alert">{error}</p>}
+          </Panel>
+          {proposal && <ProposalPanel value={proposal} decide={decide} />}
+          {receipt && <p className="cr-receipt" role="status">{receipt}</p>}
+        </aside>
+      </main>
+    </>}
+  </div>;
+}
+
+function useData<T>(call: Call, path: string, reload: number, initial: T) {
+  const [value, setValue] = useState(initial);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let mounted = true;
+    call<T>(path).then(data => { if (mounted) { setValue(data); setError(""); } },
+      problem => { if (mounted) setError(message(problem)); });
+    return () => { mounted = false; };
+    // Fetch again when the caller changes resource or refresh revision.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, reload]);
+  return { value, error };
+}
+
+function Catalog({ call, reload, recommendations, visual, change }: {
+  call: Call; reload: number; recommendations: Product[] | null; visual?: DisplayProduct;
+  change: (sku: string, quantity: number) => void;
+}) {
+  const { value: catalog, error } = useData<Product[]>(call, "/retail/catalog", reload, []);
+  const [search, setSearch] = useState("");
+  const [comparison, setComparison] = useState<Product[]>([]);
+  const [selected, setSelected] = useState<Product | null>(null);
+  const products = (recommendations ?? catalog).filter(product =>
+    (product.title + " " + product.product_id).toLowerCase().includes(search.toLowerCase()));
+  const choose = async (product: Product) => setSelected(await call<Product>(`/retail/catalog/${product.product_id}`));
+  return <>
+    <label className="cr-filter">Find by name or SKU<input value={search} onChange={e => setSearch(e.target.value)} /></label>
+    {error && <p className="cr-error">{error}</p>}
+    {comparison.length > 0 && <Panel title="Compare products"><div className="cr-grid">
+      {comparison.map(product => <article key={product.product_id}>
+        <h3>{product.title}</h3><b>{formatMoney(product.price, product.currency)}</b>
+        <p>{product.in_stock ? "In stock" : "Out of stock"}</p><p>{product.short_description}</p>
+        <button onClick={() => setComparison(comparison.filter(item => item.product_id !== product.product_id))}>Remove from comparison</button>
+      </article>)}
+    </div></Panel>}
+    {selected && <Panel title={selected.title}><div className="cr-actions">
+      {selected.variants?.map(variant => <button key={variant.product_id} disabled={!variant.in_stock}
+        onClick={() => change(variant.product_id, 1)}>{variant.title} · {variant.product_id}</button>)}
+      <button onClick={() => setSelected(null)}>Close options</button>
+    </div></Panel>}
+    <div className="cr-grid">{products.map(product => <article className="cr-product" key={product.product_id}>
+      {visual?.(product)}
+      <div className="cr-product-copy"><h3>{product.title}</h3><small>{product.product_id}</small>
+        <div className="cr-line"><b>{formatMoney(product.price, product.currency)}</b>
+          <small>{product.in_stock ? "In stock" : "Out of stock"}</small></div>
+        <div className="cr-actions">
+          <button disabled={!product.in_stock} onClick={() => Object.keys(product.options ?? {}).length
+            ? void choose(product) : change(product.product_id, 1)}>
+            {Object.keys(product.options ?? {}).length ? "Choose options" : "Add to cart"}</button>
+          <button disabled={comparison.length === 3 || comparison.some(item => item.product_id === product.product_id)}
+            onClick={() => setComparison([...comparison, product])}>Compare</button>
+        </div>
+      </div>
+    </article>)}</div>
+  </>;
+}
+
+function CartView({ call, reload, checkout, change }: {
+  call: Call; reload: number; checkout: (cents: number) => void; change: (sku: string, quantity: number) => void;
+}) {
+  const { value: cart, error } = useData<Cart>(call, "/retail/cart", reload, { items: [], subtotal_cents: 0, currency: "USD" });
+  const [limit, setLimit] = useState(30000);
+  return <Panel title="Your cart">
+    {error && <p className="cr-error">{error}</p>}
+    {!cart.items.length && <p>Your cart is empty.</p>}
+    {cart.items.map(line => <div className="cr-line" key={line.product_id}>
+      <div>{line.title}<br /><small>{formatMoney(line.price, cart.currency)} each</small></div>
+      <div className="cr-actions"><button onClick={() => change(line.product_id, line.quantity - 1)} aria-label={`Decrease ${line.title}`}>−</button>
+        {line.quantity}<button onClick={() => change(line.product_id, line.quantity + 1)} aria-label={`Increase ${line.title}`}>+</button></div>
+    </div>)}
+    {cart.items.length > 0 && <>
+      <p className="cr-total">Subtotal {money(cart.subtotal_cents, cart.currency)}</p>
+      <form onSubmit={e => { e.preventDefault(); checkout(limit); }}>
+        <label>Maximum total in cents<input type="number" min="1" value={limit} onChange={e => setLimit(Number(e.target.value))} required /></label>
+        <button className="cr-primary">Review demo checkout</button>
+      </form>
+    </>}
+  </Panel>;
+}
+
+function Orders({ call, reload, aftercare }: { call: Call; reload: number; aftercare: (args: object) => void }) {
+  const { value: orders, error } = useData<Order[]>(call, "/retail/orders", reload, []);
+  const [selected, setSelected] = useState<Order | null>(null);
+  return <><Panel title="Order history">
+    {error && <p className="cr-error">{error}</p>}
+    {orders.map(order => <div className="cr-line" key={order.order_id}>
+      <button onClick={() => setSelected(order)}>{order.order_id}</button>
+      <OrderStatusPill status={order.status} /><b>{formatMoney(order.total, order.currency)}</b>
+    </div>)}
+  </Panel>{selected && <Panel title={`After-sales · ${selected.order_id}`}>
+    <form onSubmit={e => {
+      e.preventDefault();
+      const data = new FormData(e.currentTarget);
+      const replacement = String(data.get("replacement") || "");
+      aftercare({ order_id: selected.order_id, product_id: data.get("item"), action: data.get("action"),
+        original_condition: data.has("condition"), refund_if_unavailable: data.has("fallback"),
+        ...(replacement && { replacement_id: replacement }) });
+    }}>
+      <label>Item<select name="item">{selected.items.map(item => <option key={item.product_id} value={item.product_id}>{item.title}</option>)}</select></label>
+      <label htmlFor="aftercare-action">Action</label><select id="aftercare-action" name="action">{["cancel", "return", "exchange", "refund"].map(text => <option key={text}>{text}</option>)}</select>
+      <label>Replacement SKU<input name="replacement" /></label>
+      <label className="cr-check"><input type="checkbox" name="condition" /> Item is in original condition</label>
+      <label className="cr-check"><input type="checkbox" name="fallback" /> Refund if exchange is unavailable</label>
+      <button className="cr-primary">Review after-sales action</button>
+    </form>
+  </Panel>}</>;
+}
+
+function Preferences({ call, reload, onSave }: { call: Call; reload: number; onSave: (key: string, value: string) => void }) {
+  const { value, error } = useData<Record<string, string>>(call, "/retail/memory", reload, {});
+  return <Panel title="Saved shopping preferences">
+    {error && <p className="cr-error">{error}</p>}
+    {Object.entries(value).map(([key, preference]) => <div className="cr-line" key={key}>
+      <span>{key}: {preference}</span><button onClick={() => onSave(key, "")}>Delete</button>
+    </div>)}
+    <form onSubmit={e => {
+      e.preventDefault(); const form = new FormData(e.currentTarget); onSave(String(form.get("key")), String(form.get("value")));
+    }}>
+      <label>Preference name<input name="key" required /></label>
+      <label>Preference value<input name="value" required /></label>
+      <button className="cr-primary">Save preference</button>
+    </form>
+  </Panel>;
+}
+
+function Notifications({ call, reload, update }: { call: Call; reload: number; update: (path: string, options: RequestInit) => void }) {
+  const { value: notifications } = useData<Alert[]>(call, "/retail/notifications", reload, []);
+  const { value: subscriptions } = useData<Alert[]>(call, "/retail/subscriptions", reload, []);
+  return <><Panel title="Recent notifications">
+    {notifications.length === 0 && <p>No notifications yet.</p>}
+    {notifications.map(alert => <p key={alert.id}>{alert.product_id} met your alert condition.</p>)}
+  </Panel><Panel title="Product alerts">
+    {subscriptions.filter(value => value.active).map(value => <div key={value.id} className="cr-line">
+      <span>{value.product_id} · {value.condition}</span>
+      <button onClick={() => update(`/retail/subscriptions/${value.id}`, { method: "DELETE" })}>Cancel alert</button>
+    </div>)}
+    <form onSubmit={e => {
+      e.preventDefault(); const data = new FormData(e.currentTarget);
+      update("/retail/subscriptions", { method: "POST", body: json({ product_id: data.get("sku"),
+        condition: data.get("condition"), max_cents: data.get("price") ? Number(data.get("price")) : null }) });
+    }}>
+      <label>Product SKU<input name="sku" required /></label>
+      <label>Alert condition<select name="condition"><option value="stock">Back in stock</option><option value="price">At or below a price</option></select></label>
+      <label>Price threshold in cents<input name="price" type="number" min="0" /></label>
+      <button className="cr-primary">Create alert</button>
+    </form>
+  </Panel></>;
+}
+
+function MerchantOverview({ call, reload, analysis }: { call: Call; reload: number; analysis: Analysis | null }) {
+  const { value, error } = useData<Overview>(call, "/merchant/overview", reload, { trends: {} });
+  return <><Panel title="Store performance">
+    {error && <p className="cr-error">{error}</p>}
+    <div className="cr-grid">{Object.entries(value.trends).map(([metric, points]) => <section key={metric} className="cr-metric">
+      <h3>{metric.replaceAll("_", " ")}</h3><p>{points.at(-1)?.value.toLocaleString()}</p>
+      {points.length > 1 && <Sparkline points={points.map(point => point.value)} height={42} label={metric} />}
+    </section>)}</div>
+  </Panel>{analysis && <Panel title="Analysis results">
+    <p>Retail snapshot #{analysis.snapshot_version}</p>
+    {analysis.rows.length > 1 && analysis.rows.every(row => typeof row.at(-1) === "number") &&
+      <Sparkline points={analysis.rows.map(row => Number(row.at(-1)))} height={100} label={analysis.columns.at(-1) ?? "Query result"} />}
+    <table><thead><tr>{analysis.columns.map((column, index) => <th key={index}>{column}</th>)}</tr></thead>
+      <tbody>{analysis.rows.map((row, index) => <tr key={index}>{row.map((value, cell) => <td key={cell}>{value ?? "—"}</td>)}</tr>)}</tbody></table>
+  </Panel>}</>;
+}
+
+function Listings({ call, reload }: { call: Call; reload: number }) {
+  const { value, error } = useData<{ listings: Listing[] }>(call, "/merchant/listings", reload, { listings: [] });
+  return <Panel title="Live listings">
+    {error && <p className="cr-error">{error}</p>}
+    <table><thead><tr><th>SKU</th><th>Product</th><th>Price</th><th>Stock</th><th>Status</th></tr></thead>
+      <tbody>{value.listings.map(item => <tr key={item.listing_id}>
+        <td>{item.listing_id}</td><td>{item.title}</td><td>{formatMoney(item.price, "USD")}</td><td>{item.stock}</td><td>{item.status}</td>
+      </tr>)}</tbody></table>
+  </Panel>;
+}
+
+function Operations({ stage }: { stage: (tool: string, arguments_: object) => void }) {
+  const [operation, setOperation] = useState("manage_inventory");
+  return <Panel title="Prepare a change">
+    <form onSubmit={e => {
+      e.preventDefault(); const form = new FormData(e.currentTarget);
+      const listing_id = String(form.get("sku") ?? "");
+      const name = String(form.get("name") ?? "");
+      if (operation === "draft_campaign") stage(operation, {
+        name, copy_text: form.get("copy"),
+        listing_ids: String(form.get("products") || "").split(",").map(value => value.trim()).filter(Boolean),
+      });
+      else {
+        const item = operation === "manage_inventory" ? { listing_id, action: "restock", quantity: Number(form.get("quantity")) } :
+          operation === "manage_pricing" ? { listing_id, new_price_cents: Number(form.get("cents")) } :
+          operation === "update_listing" ? { listing_id, changes: { short_description: form.get("copy") } } :
+          { name, listing_ids: [listing_id], discount_pct: Number(form.get("percent")), starts: form.get("starts"), ends: form.get("ends") };
+        stage(operation, { items: [item] });
+      }
+    }}>
+      <label htmlFor="merchant-operation">Operation</label><select id="merchant-operation" value={operation} onChange={e => setOperation(e.target.value)}>
+        <option value="manage_inventory">Restock</option><option value="manage_pricing">Change price</option>
+        <option value="update_listing">Edit listing summary</option><option value="manage_promotion">Create promotion</option>
+        <option value="draft_campaign">Save campaign draft</option>
+      </select>
+      {operation !== "draft_campaign" && <label>Listing SKU<input name="sku" required /></label>}
+      {operation === "manage_inventory" && <label>Units to add<input type="number" name="quantity" min="1" defaultValue="5" required /></label>}
+      {operation === "manage_pricing" && <label>New price in cents<input type="number" name="cents" min="1" required /></label>}
+      {["draft_campaign", "manage_promotion"].includes(operation) && <label>Name<input name="name" required /></label>}
+      {operation === "draft_campaign" && <label>Product SKUs, separated by commas<input name="products" /></label>}
+      {["draft_campaign", "update_listing"].includes(operation) && <label>Copy<textarea name="copy" required /></label>}
+      {operation === "manage_promotion" && <>
+        <label>Discount percentage<input name="percent" type="number" min="1" max="90" required /></label>
+        <label>Starts<input name="starts" type="date" required /></label><label>Ends<input name="ends" type="date" required /></label>
+      </>}
+      <button className="cr-primary">Review change</button>
+    </form>
+  </Panel>;
+}
+
+function Incidents({ call, stage, reload }: { call: Call; stage: (tool: string, args: object) => void; reload: number }) {
+  const [incident, setIncident] = useState<Incident | null>(null);
+  const [error, setError] = useState("");
+  const { value: list } = useData<{ id: string; product_id: string }[]>(call, "/merchant/incidents", reload, []);
+  const investigate = (id: string) => call<Incident>(`/merchant/incidents/${id}`).then(setIncident, problem => setError(message(problem)));
+  return <><Panel title="Fulfillment incidents">
+    {list.map(item => <div key={item.id} className="cr-line"><span>{item.product_id}</span><button onClick={() => void investigate(item.id)}>Investigate</button></div>)}
+    <form onSubmit={e => {
+      e.preventDefault(); const data = new FormData(e.currentTarget);
+      void call<Incident>("/merchant/incidents", { method: "POST", body: json({ product_id: data.get("sku"), remaining: Number(data.get("stock")) }) })
+        .then(setIncident, problem => setError(message(problem)));
+    }}>
+      <label>Fixture SKU<input name="sku" required /></label>
+      <label>Remaining units<input name="stock" type="number" min="0" defaultValue="0" required /></label>
+      <button className="cr-primary">Simulate stock shortage</button>
+    </form>{error && <p className="cr-error">{error}</p>}
+  </Panel>{incident && <Panel title={`Inventory incident · ${incident.product_id}`}>
+    <p>{incident.stock} in stock · {incident.affected_orders.length} affected orders</p>
+    {incident.affected_orders.map(order => <p key={order.order_id}>{order.order_id} · {order.status} · {order.demand} needed</p>)}
+    <div className="cr-actions">
+      <button onClick={() => void investigate(incident.id)}>Recheck latest stock</button>
+      {incident.recommended_restock > 0 && <button onClick={() => stage("manage_inventory", { items: [{
+        listing_id: incident.product_id, action: "restock", quantity: incident.recommended_restock,
+      }] })}>Review restock</button>}
+    </div>
+  </Panel>}</>;
+}

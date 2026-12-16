@@ -1,0 +1,16 @@
+
+==================================== ERRORS ====================================
+__________________ ERROR collecting tests/test_governance.py ___________________
+ImportError while importing test module '/Users/cuijinglei/PycharmProjects/CartRemedy/tests/test_governance.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_governance.py:6: in <module>
+    from cartremedy.governance import Controller, Rejected, ToolDef, ToolRegistry
+E   ModuleNotFoundError: No module named 'cartremedy.governance'
+=========================== short test summary info ============================
+ERROR tests/test_governance.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.05s

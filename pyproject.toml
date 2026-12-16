@@ -1,0 +1,32 @@
+[project]
+name = "cartremedy"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=0.91,<1",
+    "fastapi>=0.132,<1",
+    "httpx>=0.28,<1",
+    "jsonschema>=4.26,<5",
+    "mcp>=1.30,<2",
+    "pydantic>=2.12,<3",
+    "pyyaml>=6,<7",
+    "rank-bm25>=0.2.2,<1",
+    "sqlglot>=30,<32",
+    "uvicorn>=0.34,<1",
+]
+
+[project.scripts]
+cartremedy = "cartremedy.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8,<10",
+]
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+markers = ["local_model: exercises a real loopback model"]
+addopts = "-m 'not local_model'"

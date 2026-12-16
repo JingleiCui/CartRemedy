@@ -1,0 +1,2 @@
+{"server_pid": 40592, "port": 20830}
+{"browsers": ["shopping", "merchant", "lab"], "checkout": "confirmed", "stock_visible_in_both_roles": true, "aftercare": "refunded", "preference_and_alert": "created_then_deleted", "incident": "reviewed_and_resolved", "sql_and_replay": "passed", "page_errors": []}

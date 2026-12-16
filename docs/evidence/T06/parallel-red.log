@@ -1,0 +1,67 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_read_only_batch_can_overlap_without_expanding_role_scope _________
+
+setup = (<cartremedy.storage.Storage object at 0x10499d520>, TaskState(id='69db96b8936647bf95099dbe552dab40', session_id='8a7a...ds=600, rounds=0, tools=0, input_tokens=0, output_tokens=0)), <cartremedy.governance.Controller object at 0x10499fc80>)
+
+    def test_read_only_batch_can_overlap_without_expanding_role_scope(setup):
+        _, task, controller = setup
+    
+        async def check():
+            entered = 0
+            both = asyncio.Event()
+    
+            async def reader(conn, principal, arguments):
+                nonlocal entered
+                entered += 1
+                if entered == 2:
+                    both.set()
+                await asyncio.wait_for(both.wait(), 1)
+                return {"actor": principal.actor_id}
+    
+            controller.registry.add(ToolDef("parallel", "Read fixture", {"type": "object"}, frozenset({"merchant"}),
+                                            reader, parallel_read=True))
+            calls = [ToolCall(call_id=key, name="parallel", arguments={}, task_id=task.id, revision=0)
+                     for key in ("a", "b")]
+            assert await controller.invoke_read_batch(calls) == [
+                {"status": "ok", "data": {"actor": OPERATOR.actor_id}},
+                {"status": "ok", "data": {"actor": OPERATOR.actor_id}},
+            ]
+            mixed = [calls[0], calls[1].model_copy(update={"name": "restock"})]
+            assert await controller.invoke_read_batch(mixed) is None
+    
+>       asyncio.run(check())
+
+tests/test_governance.py:139: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py:194: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/base_events.py:684: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def check():
+        entered = 0
+        both = asyncio.Event()
+    
+        async def reader(conn, principal, arguments):
+            nonlocal entered
+            entered += 1
+            if entered == 2:
+                both.set()
+            await asyncio.wait_for(both.wait(), 1)
+            return {"actor": principal.actor_id}
+    
+>       controller.registry.add(ToolDef("parallel", "Read fixture", {"type": "object"}, frozenset({"merchant"}),
+                                        reader, parallel_read=True))
+E       TypeError: ToolDef.__init__() got an unexpected keyword argument 'parallel_read'
+
+tests/test_governance.py:128: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_governance.py::test_read_only_batch_can_overlap_without_expanding_role_scope
+1 failed, 4 deselected in 0.15s

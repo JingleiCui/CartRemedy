@@ -1,0 +1,34 @@
+Using CPython 3.12.1 interpreter at: /Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12
+Creating virtual environment at: .cache/upstream/retail-env
+Activate with: source .cache/upstream/retail-env/bin/activate
+Using Python 3.12.1 environment at: /Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/retail-env
+Resolved 34 packages in 20ms
+   Building merchant-agent-runtime @ file:///Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/commerce/merchant-agent/runtime-messages-api
+   Building shopping-agent-runtime @ file:///Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/commerce/shopping-agent/runtime-messages-api
+   Building merchant-agent-core @ file:///Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/commerce/merchant-agent/core
+   Building shopping-agent-core @ file:///Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/commerce/shopping-agent/core
+   Building commerce-common @ file:///Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/commerce/commerce-common
+      Built shopping-agent-runtime @ file:///Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/commerce/shopping-agent/runtime-messages-api
+      Built merchant-agent-runtime @ file:///Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/commerce/merchant-agent/runtime-messages-api
+      Built shopping-agent-core @ file:///Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/commerce/shopping-agent/core
+      Built merchant-agent-core @ file:///Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/commerce/merchant-agent/core
+      Built commerce-common @ file:///Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/commerce/commerce-common
+Prepared 5 packages in 322ms
+Uninstalled 5 packages in 10ms
+Installed 5 packages in 4ms
+ ~ commerce-common==0.1.0.dev0 (from file:///Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/commerce/commerce-common)
+ ~ merchant-agent-core==0.1.0.dev0 (from file:///Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/commerce/merchant-agent/core)
+ ~ merchant-agent-runtime==0.1.0.dev0 (from file:///Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/commerce/merchant-agent/runtime-messages-api)
+ ~ shopping-agent-core==0.1.0.dev0 (from file:///Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/commerce/shopping-agent/core)
+ ~ shopping-agent-runtime==0.1.0.dev0 (from file:///Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/commerce/shopping-agent/runtime-messages-api)
+PASS search=2 cart=1 own_orders=5 scoped_cart_and_order=true
+PASS stage does not mutate live state; merchant apply is visible to storefront
+OBSERVED fresh backend instances restore fixtures; cart and applied restock are lost
+........................................                                 [100%]
+=============================== warnings summary ===============================
+.cache/upstream/retail-env/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.cache/upstream/retail-env/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+40 passed, 1 warning in 0.16s

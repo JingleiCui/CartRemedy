@@ -1,0 +1,24 @@
+.F...                                                                    [100%]
+=================================== FAILURES ===================================
+_ test_analysis_result_matches_upstream_readonly_view_and_denies_unknown_tables _
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-223/test_analysis_result_matches_u0')
+
+    def test_analysis_result_matches_upstream_readonly_view_and_denies_unknown_tables(tmp_path):
+        storage = Storage(tmp_path / "state.db")
+        retail = Retail(ROOT)
+        account = storage.create_session(OPERATOR)
+        task = storage.create_task(account.id, OPERATOR)
+        control = Controller(storage, retail.registry(), OPERATOR, task.id)
+        sql = "SELECT SUM(stock) AS total FROM listings WHERE category = 'camping'"
+        output = invoke(control, task, "analyze_sales", {"sql": sql})
+>       assert output["status"] == "ok"
+E       AssertionError: assert 'query_failed' == 'ok'
+E         
+E         - ok
+E         + query_failed
+
+tests/test_merchant.py:54: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_merchant.py::test_analysis_result_matches_upstream_readonly_view_and_denies_unknown_tables
+1 failed, 4 passed in 0.94s

@@ -1,0 +1,38 @@
+[commerce]
+repository = "https://github.com/anthropics/commerce-agents.git"
+revision = "fdb88e34c4e414671fc87a5df2018ebe3bf1e81d"
+checkout = ".cache/upstream/commerce"
+license = "Apache-2.0"
+license_file = "LICENSE"
+notice = "No NOTICE file tracked at this revision"
+asset_credits = "examples/retail/storefront-web/public/products/IMAGE-CREDITS.md"
+asset_terms = "CC0 1.0 or public domain according to upstream image credits"
+changes = []
+reuse = ["examples/retail/api", "examples/retail/data", "examples/demo_common", "examples/retail/storefront-web", "examples/retail/merchant-web", "examples/web-shared", "shopping-agent/core", "merchant-agent/core", "commerce-common"]
+
+[commerce.sha256]
+"LICENSE" = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+"requirements.txt" = "631d261151f267ef6c01560e0a8d7634f64f48811b929dcecda8cefd6f75b77e"
+"requirements-dev.txt" = "82d9d49c1a17b370d2d00e08a534e9fc73ef3a46f9eb732bef4eb474293ba80b"
+"examples/package-lock.json" = "57ee4a3b8a93e3bde264492cc827fef7bc65925aa40871dca279781f6739114d"
+"examples/retail/storefront-web/public/products/IMAGE-CREDITS.md" = "c2f4e8f092d46b6de3078694f5eb3a6612259bc2b9dab14029cd525b8934bb2e"
+
+[tau2]
+repository = "https://github.com/sierra-research/tau2-bench.git"
+revision = "d92229001ad574251e4696545abcae1e74c3edaf"
+checkout = ".cache/upstream/tau2"
+license = "MIT"
+license_file = "LICENSE"
+changes = []
+reuse = ["src/tau2", "data/tau2/domains/retail"]
+protocol = "custom-local"
+development_ids = ["0", "1", "2", "3", "4"]
+validation_subset_ids = ["5", "9", "12", "17", "18", "26", "27", "32", "33", "36"]
+
+[tau2.sha256]
+"LICENSE" = "e67c5aa0074dfcaefd3c3a1aedb94cb539234aecd15d5a972574e3200e6252fe"
+"uv.lock" = "3254fbf8ac11d4a7a68fffb2d2f0b5fd6e35c7b92c9ddff2ad7f9af4ad10591d"
+"data/tau2/domains/retail/tasks.json" = "8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8"
+"data/tau2/domains/retail/split_tasks.json" = "ed0580ec52575b63fbf76568af42490da6ee7783ecb4aa81af46961291358f20"
+"data/tau2/domains/retail/db.json" = "413a65160adbdb5fde0ffc0015c49b6d70250b10c18128de169b597af7766765"
+"data/tau2/domains/retail/policy.md" = "2c9652afbce57d6e087768d37cda64d31c53d50b3e3225cfdb791bac66466467"

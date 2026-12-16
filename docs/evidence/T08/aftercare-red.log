@@ -1,0 +1,34 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_aftercare_chooses_explicit_fallback_and_rejects_cross_user ________
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-220/test_aftercare_chooses_explici0')
+
+    def test_aftercare_chooses_explicit_fallback_and_rejects_cross_user(tmp_path):
+        from datetime import UTC, datetime
+    
+        storage = Storage(tmp_path / "shopping.db")
+        retail = Retail(ROOT)
+        session = storage.create_session(SHOPPER)
+        task = storage.create_task(session.id, SHOPPER)
+        controller = Controller(storage, retail.registry(), SHOPPER, task.id)
+        with storage.connection(write=True) as conn:
+            product = retail.product(conn, "AR-1301")
+            retail._write(conn, "order", "TEST-ORDER", SHOPPER.actor_id, {
+                "order_id": "TEST-ORDER", "status": "delivered",
+                "placed_at": datetime.now(UTC).isoformat(), "estimated_delivery": datetime.now(UTC).date().isoformat(),
+                "items": [{"product_id": "AR-1301", "title": product["title"], "quantity": 1, "price": 42}],
+                "total": 42, "currency": "USD",
+            })
+        args = {"order_id": "TEST-ORDER", "product_id": "AR-1301", "action": "refund",
+                "original_condition": True}
+        proposal = asyncio.run(controller.invoke(ToolCall(call_id="aftercare", name="aftercare", arguments=args,
+                                                           task_id=task.id, revision=task.revision)))
+>       assert proposal["proposal"]["expected_versions"]["quote"]["amount_cents"] == 4200
+               ^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'proposal'
+
+tests/test_shopping.py:89: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_shopping.py::test_aftercare_chooses_explicit_fallback_and_rejects_cross_user
+1 failed, 2 deselected in 0.47s

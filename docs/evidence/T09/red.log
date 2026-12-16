@@ -1,0 +1,46 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_____________ test_merchant_stage_and_approve_update_shared_stock ______________
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-222/test_merchant_stage_and_approv0')
+
+    def test_merchant_stage_and_approve_update_shared_stock(tmp_path):
+        storage = Storage(tmp_path / "state.db")
+        retail = Retail(ROOT)
+        account = storage.create_session(OPERATOR)
+        task = storage.create_task(account.id, OPERATOR)
+        control = Controller(storage, retail.registry(), OPERATOR, task.id)
+        staged = invoke(control, task, "manage_inventory", {"items": [
+            {"listing_id": "AR-1002", "action": "restock", "quantity": 8},
+            {"listing_id": "missing", "action": "restock", "quantity": 8},
+        ]})
+>       assert staged["status"] == "waiting_approval"
+E       AssertionError: assert 'unknown_tool' == 'waiting_approval'
+E         
+E         - waiting_approval
+E         + unknown_tool
+
+tests/test_merchant.py:34: AssertionError
+_ test_analysis_result_matches_upstream_readonly_view_and_denies_unknown_tables _
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-222/test_analysis_result_matches_u0')
+
+    def test_analysis_result_matches_upstream_readonly_view_and_denies_unknown_tables(tmp_path):
+        storage = Storage(tmp_path / "state.db")
+        retail = Retail(ROOT)
+        account = storage.create_session(OPERATOR)
+        task = storage.create_task(account.id, OPERATOR)
+        control = Controller(storage, retail.registry(), OPERATOR, task.id)
+        sql = "SELECT SUM(stock) AS total FROM listings WHERE category = 'camping'"
+        output = invoke(control, task, "analyze_sales", {"sql": sql})
+>       assert output["status"] == "ok"
+E       AssertionError: assert 'unknown_tool' == 'ok'
+E         
+E         - ok
+E         + unknown_tool
+
+tests/test_merchant.py:54: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_merchant.py::test_merchant_stage_and_approve_update_shared_stock
+FAILED tests/test_merchant.py::test_analysis_result_matches_upstream_readonly_view_and_denies_unknown_tables
+2 failed in 0.49s

@@ -1,0 +1,14 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______________ test_catalog_goal_checks_visible_sku_and_budget ________________
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-243/test_catalog_goal_checks_visib0')
+
+    def test_catalog_goal_checks_visible_sku_and_budget(tmp_path):
+>       from cartremedy.verification import CatalogGoal, business_goal
+E       ModuleNotFoundError: No module named 'cartremedy.verification'
+
+tests/test_shopping.py:131: ModuleNotFoundError
+=========================== short test summary info ============================
+FAILED tests/test_shopping.py::test_catalog_goal_checks_visible_sku_and_budget
+1 failed, 4 deselected in 0.34s

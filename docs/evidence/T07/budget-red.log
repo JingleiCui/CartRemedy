@@ -1,0 +1,12 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_text_budget_keeps_strict_bound_and_ignores_non_usd_currency _______
+
+    def test_text_budget_keeps_strict_bound_and_ignores_non_usd_currency():
+>       from cartremedy.context import text_budget
+E       ImportError: cannot import name 'text_budget' from 'cartremedy.context' (/Users/cuijinglei/PycharmProjects/CartRemedy/src/cartremedy/context.py)
+
+tests/test_context.py:74: ImportError
+=========================== short test summary info ============================
+FAILED tests/test_context.py::test_text_budget_keeps_strict_bound_and_ignores_non_usd_currency
+1 failed, 5 deselected in 0.35s

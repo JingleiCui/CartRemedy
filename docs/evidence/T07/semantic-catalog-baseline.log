@@ -1,0 +1,16 @@
+{"query": "web camera for video meetings", "products": [{"id": "AR-1503", "price": 89.0, "stock": true}, {"id": "AR-1506", "price": 39.0, "stock": true}, {"id": "AR-1803", "price": 39.0, "stock": true}, {"id": "AR-1107", "price": 39.0, "stock": true}, {"id": "AR-1805", "price": 49.0, "stock": true}], "index_version": "69db44cb33d9c97bd8ac8ebfbb1be8abc7b8771ed2cbc846bc88c1b2fb059c22", "model_digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d"}
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/semantic_catalog.py", line 32, in <module>
+    asyncio.run(main())
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py", line 194, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/base_events.py", line 684, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/semantic_catalog.py", line 27, in main
+    assert any(item["product_id"] == "AR-1106" for item in result["products"])
+AssertionError

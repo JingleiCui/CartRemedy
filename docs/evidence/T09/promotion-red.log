@@ -1,0 +1,37 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_active_approved_promotion_changes_the_shared_cart_quote _________
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-236/test_active_approved_promotion0')
+
+    def test_active_approved_promotion_changes_the_shared_cart_quote(tmp_path):
+        from datetime import date, timedelta
+    
+        storage = Storage(tmp_path / "state.db")
+        retail = Retail(ROOT)
+        merchant_session = storage.create_session(OPERATOR)
+        task = storage.create_task(merchant_session.id, OPERATOR)
+        controller = Controller(storage, retail.registry(), OPERATOR, task.id)
+        shopper = Principal(actor_id="demo-user", role="shopping", tenant_id="acme-retail")
+        with storage.connection(write=True) as conn:
+            retail.update_cart(conn, shopper, "AR-1301", 1)
+        today = date.today()
+        result = asyncio.run(controller.invoke(
+            ToolCall(call_id="promotion", name="manage_promotion",
+                     arguments={"items": [{"listing_ids": ["AR-1301"], "name": "Winter",
+                                            "discount_pct": 5, "starts": today.isoformat(),
+                                            "ends": (today + timedelta(days=3)).isoformat()}]},
+                     task_id=task.id, revision=task.revision), publish_for_host=True,
+        ))
+        assert result["status"] == "waiting_approval"
+        with storage.connection() as conn:
+            assert retail.cart(conn, shopper)["subtotal_cents"] == 4200
+        assert controller.decide(result["proposal_id"], result["digest"], True)["status"] == "applied"
+        with storage.connection() as conn:
+>           assert retail.cart(conn, shopper)["subtotal_cents"] == 3990
+E           assert 4200 == 3990
+
+tests/test_merchant.py:113: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_merchant.py::test_active_approved_promotion_changes_the_shared_cart_quote
+1 failed, 3 deselected in 1.34s

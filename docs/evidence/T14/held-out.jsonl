@@ -1,0 +1,11 @@
+{"id": "5", "reward": 0.0, "termination": "max_steps", "db_checked": false, "nl_checks": 0, "seconds": 121.201, "invalid_tools": 1}
+{"id": "9", "reward": 0.0, "termination": "user_stop", "db_checked": true, "nl_checks": 0, "seconds": 84.959, "invalid_tools": 0}
+{"id": "12", "reward": 0.0, "termination": "max_steps", "db_checked": false, "nl_checks": 0, "seconds": 185.296, "invalid_tools": 0}
+{"id": "17", "reward": 0.0, "termination": "user_stop", "db_checked": true, "nl_checks": 0, "seconds": 66.29, "invalid_tools": 0}
+{"id": "18", "reward": 0.0, "termination": "user_stop", "db_checked": true, "nl_checks": 0, "seconds": 64.25, "invalid_tools": 1}
+{"id": "26", "reward": 0.0, "termination": "user_stop", "db_checked": true, "nl_checks": 0, "seconds": 127.0, "invalid_tools": 0}
+{"id": "27", "reward": 0.0, "termination": "max_steps", "db_checked": false, "nl_checks": 0, "seconds": 160.375, "invalid_tools": 0}
+{"id": "32", "reward": 0.0, "termination": "user_stop", "db_checked": true, "nl_checks": 0, "seconds": 97.15, "invalid_tools": 0}
+{"id": "33", "reward": 0.0, "termination": "user_stop", "db_checked": true, "nl_checks": 0, "seconds": 164.903, "invalid_tools": 0}
+{"id": "36", "reward": 0.0, "termination": "user_stop", "db_checked": true, "nl_checks": 2, "seconds": 118.878, "invalid_tools": 2}
+{"protocol": "custom-local", "expected": 10, "completed": 10, "successes": 0, "db_checks": 7, "nl_checks": 2, "termination": {"max_steps": 3, "user_stop": 7}, "result_path": ".cache/benchmarks/retail-held-out-full-20261215T172729642230Z/results.json"}

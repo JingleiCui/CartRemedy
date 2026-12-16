@@ -1,0 +1,52 @@
+.cr-app { color: var(--ink); background: var(--ground); min-height: 100svh; }
+.cr-header, .cr-nav { display: flex; align-items: center; gap: 1rem; padding: .8rem clamp(1rem, 4vw, 4rem); border-bottom: 1px solid var(--line); background: var(--card); }
+.cr-header { min-height: 4.1rem; }
+.cr-wordmark { font-size: 1.5rem; font-weight: 760; letter-spacing: -.045em; }
+.cr-header span { color: var(--ink-soft); border-left: 1px solid var(--line-strong); padding-left: 1rem; }
+.cr-signout { margin-left: auto; }
+.cr-nav { gap: .4rem; overflow-x: auto; }
+.cr-nav button { white-space: nowrap; border-color: transparent; }
+.cr-nav [aria-current] { color: var(--accent-ink); background: var(--accent-soft); }
+.cr-layout { max-width: 1500px; margin: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); gap: 2rem; padding: 2rem clamp(1rem, 4vw, 4rem); align-items: start; }
+.cr-main, .cr-assistant { display: grid; gap: 1rem; min-width: 0; }
+.cr-assistant { position: sticky; top: 1rem; max-height: calc(100svh - 2rem); overflow: auto; padding-bottom: 1rem; }
+.cr-login { margin: 8vh auto; width: min(38rem, 100% - 2rem); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: clamp(1.1rem, 5vw, 3rem); }
+.cr-login h1, .cr-main h1 { font-size: clamp(1.6rem, 2vw + 1rem, 2.7rem); font-weight: 670; line-height: 1.08; letter-spacing: -.045em; margin: 0 0 .35rem; }
+.cr-login h1 { margin-bottom: 1.8rem; }
+.cr-panel { min-width: 0; }
+.cr-panel-body { padding: .8rem; display: grid; gap: .8rem; overflow: auto; }
+.cr-app button { display: inline-flex; justify-content: center; align-items: center; min-height: 36px; padding: .4rem .7rem; border-radius: 7px; border: 1px solid var(--line-strong); background: var(--card); color: var(--ink); font-weight: 600; cursor: pointer; font-size: .86rem; }
+.cr-app button:hover:enabled { border-color: var(--accent-strong); }
+.cr-app button:disabled { color: var(--ink-faint); cursor: default; }
+.cr-app .cr-primary { color: white; background: #913f26; border-color: #913f26; }
+.cr-app .cr-primary:disabled { opacity: .58; }
+.cr-app :is(button, input, select, textarea, summary, a):focus-visible { outline: 2px solid var(--info); outline-offset: 3px; }
+.cr-app :is(input, select, textarea) { background: var(--card); border: 1px solid var(--line-strong); color: var(--ink); border-radius: 6px; padding: .48rem .65rem; min-width: 0; width: 100%; }
+.cr-app textarea { resize: vertical; }
+.cr-app label, .cr-app form { display: grid; gap: .35rem; font-size: .9rem; }
+.cr-app form { gap: .75rem; }
+.cr-app input[type=checkbox] { width: auto; }
+.cr-app .cr-check { display: flex; align-items: center; }
+.cr-actions, .cr-line { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.cr-line { justify-content: space-between; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.cr-actions input { flex: 1 1 9rem; }
+.cr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .85rem; }
+.cr-product { border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; }
+.cr-product-image { height: 130px; width: 100%; }
+.cr-product-copy { display: grid; gap: .4rem; padding: .75rem; }
+.cr-product h3 { font-weight: 650; min-height: 2.6rem; line-height: 1.35; margin: 0; }
+.cr-error { color: var(--danger); overflow-wrap: anywhere; }
+.cr-receipt { padding: .9rem; border-left: 3px solid var(--ok); background: var(--ok-soft); overflow-wrap: anywhere; }
+.cr-total, .cr-metric p { font-size: 1.2rem; font-variant-numeric: tabular-nums; font-weight: 650; }
+.cr-metric { background: var(--well); padding: .8rem; border-radius: 8px; }
+.cr-filter { max-width: 27rem; }
+.cr-answer { white-space: pre-wrap; line-height: 1.55; }
+.cr-app small { color: var(--ink-soft); }
+.cr-app table { border-collapse: collapse; width: 100%; }
+.cr-app :is(th, td) { text-align: left; padding: .5rem; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.cr-app pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; padding: .65rem; background: var(--well); }
+.cr-logs { max-height: 40rem; overflow: auto; }
+@media (max-width: 840px) { .cr-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; } .cr-assistant { position: static; max-height: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .cr-app *, .cr-app *::before, .cr-app *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}
