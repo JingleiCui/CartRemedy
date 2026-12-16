@@ -18,7 +18,11 @@
 | T12 | M4 | 双端 UI/SSE/Generative UI | T08,T09,T11 | Completed |
 | T13 | M4 | Trace/Replay/Lab | T05,T11,T12 | Completed |
 | T14 | M4 | 本地评测、消融与失败分析 | T03,T07,T13 | Completed |
-| T15 | M5 | 开源验收与 README | T12,T13,T14 | Blocked |
+| T15 | M5 | 开源验收与 README | T12,T13,T14,T18,T19 | Blocked |
+| T16 | Quality | 协议校准、失败定位与上游基线 | T03,T05,T13,T14 | Pending |
+| T17 | Quality | 证据驱动的 Harness 策略优化 | T16 | Pending |
+| T18 | Quality | 六旗舰真实模型端到端验收 | T17,T12 | Pending |
+| T19 | Quality | 独立冻结测试、对照与结果发布材料 | T17,T18 | Pending |
 
 ## T01 上游 Retail（FR-01/04/07, R01/R02/R05）
 范围 upstream manifest、隔离探针与测试，不重写商城。核对许可证/NOTICE/assets、commit SHA、锁文件、业务 read、购物车、商家 staging、双端共享 catalog、持久化、订单/售后缺口及 UI schema，明确可脱离 Claude 的接口。验收：无付费调用的业务读与变更测试证据；记录复用文件、实际接口、最小增量；无法满足关键需求则 Blocked 并给替代路径。验证：上游指定测试/独立 smoke，保存命令和 stdout。实际：`bash probes/retail.sh` 含 40 项上游测试和独立无网 smoke。已确认共享 catalog、会话隔离及持久化/售后/鉴权缺口和 UI 合同。证据：[T01](evidence/T01/README.md)。
@@ -65,8 +69,34 @@
 ## T15 Release（FR-15/NFR）
 实际安装/启动/重置/测试命令、lockfiles、license/notice、来源及素材、CI offline、架构现状、双端真实演示/README、学习文档对照实测；从干净环境验证。验收：P0 全部满足才标 MVP 完成；阻塞公开列出，不把 mock、上游成果或未实测写成自研/上线。发布、push 另需授权。实际：已验证干净 Python 环境的锁文件安装、CLI、测试，双端构建及 macOS 浏览器；提供启动、证据和来源。48 项无模型回归通过，受控 Chromium 和本地模型烟测通过。开源发布的阻塞项为权利人尚未确定自有代码许可证。发布仍需授权。[干净环境](evidence/T15/clean-environment.log)。
 
+### T15 新增发布门（2026-12-16）
+历史验收证据保留；当前除许可证未确定外，还依赖 T18/T19 的新增质量门。正式完成须满足 FR-16/17、安全回归、干净环境启动与真实可复现结果。权利人确认许可证并授权公开发布后才能执行发布动作。开发预览需用户明确批准并标注未完成质量门，不能记为 Completed。
+
+## T16 Benchmark 协议与失败归因（FR-17；Pending）
+**范围**：现有 probes、benchmark runner、provider adapter、脱敏 trace/manifest 与相关测试；不新增产品功能，不重写 Core。先查锁定上游 policy/runner/原生 Agent 和实际调用链，确认产品与 benchmark 共享了哪些实现。
+**执行**：1) 保留旧 0/10、三组开发题和原始结果；对旧测试只汇总失败类型，不将具体题干、隐藏目标或 gold 操作用于策略设计。2) 从 train/dev 预定最多5个任务；检查消息与 tool result 配对、上下文长度、可见 schema、身份/订单/确认、转人工合法性、步数和 simulator 终止。3) B0 合法操作序列验证环境与 evaluator（只在隔离测试端，禁止进入 Agent）；B1 原生 agent+脚本用户作诊断；B2 上游原生 agent+本地用户、B3 CartRemedy Basic+同一用户，若上游不可本地运行则记实际阻塞。4) 首批最多12个真实模型任务运行，先跑少量代表性开发题；现有证据足够则不重复。
+**验收**：输出 per-run manifest、阶段漏斗和至少一个有可定位证据的阻塞点或明确未定位原因；确认官方工具/政策未被篡改、用户模拟与 Agent 不共享隐藏指令、预算和终止正确。比较同一开发题在上游与 Basic 的实际差异，建立可复跑基线；没有成功不伪造。记录诊断命令、结果和新回归测试。若协议不通，先修复并验证再进入 T17。
+**证据入口（待生成）**：`docs/evidence/T16/`，tasks 记录实际命令与结果。当前未执行。
+
+## T17 领域感知 Harness 最小改造（FR-10–13/17；Pending）
+**依赖** T16 有可信基线；范围按 plan §9–14，优先现有 runtime、governance、context/tools、profile/skills。采用 Pi/Codex 的运行时边界、Anthropic Commerce 的业务契约、Claude/Hermes 的上下文策略；研究链接见 research。不得为图上的模块名批量建类或改变已通过的业务 API。
+**执行顺序**：A. 核对并修复已证实协议问题；B. 优先 profile-scoped full tools、合法前置和清晰 tool results/skills；C. 若证据指向上下文或意图，才改 protected state、C0–C2 压缩、目标合并/局部规划；D. 必要时受控 thinking/context/24 vs 48 步对照或可运行本地27B，仅作诊断。每轮只改变一个主要变量；保留配置和回滚。最多两轮，每轮最多10次真实开发任务运行；达到停止门则停止并记录 blocker。新增产品高层工具不得用于改写官方 benchmark。
+**验收**：既有安全、业务、恢复、UI/API 回归不退化；实测合法任务至少一个公开开发题成功，未见开发题或保留开发子集验证无明显退化；记录改动的唯一变量、前后轨迹、token、成功与失败、保留/撤回理由。不能仅凭 token 减少或 replay 宣称模型效果提升。若仍0成功，标 Blocked，报告根因与模型能力诊断，不自行扩大需求或付费。证据：`docs/evidence/T17/`（待生成）。
+
+## T18 六旗舰真实模型端到端（FR-16；Pending）
+**范围**：现有双端、正常用户入口、实际事件、业务数据库、现有治理；不重做 UI。预先冻结六个核心输入/fixture/独立谓词和安全反例，执行 F1–F6（详见 spec）。测试者只能提供真实交互、补充信息与批准，不得代模型生成正确工具选择/参数。每个核心任务最多两次受控执行；首轮失败先保留并分析，修复后重新执行标注为回归。新增自然语言变化案例可按预算运行，不以其替代核心任务。
+**验收**：六个核心任务全部达到独立结果；记录全部尝试与失败，不挑最好 seed。核对未授权/跨主体/过期/重复操作、无意外副作用、共享状态与 UI 真实一致；显式 continuation 可以恢复但不冒称自动恢复。所有关键安全回归通过。若不足6/6，保留 partial/Blocked 及失败轨迹，不按完成发布。证据：`docs/evidence/T18/`（待生成）。
+
+## T19 冻结独立评测与开源结果（FR-15/17；Pending）
+**范围**：仅在 T17/T18 通过后进行；按 evaluation 的 QS 协议。选择上游 split 中未参与开发的固定任务，预先登记 ID/seed/模型 digest/配置/预算/数据与上游 revision；旧10题仅保留历史结果，若其具体内容被调试使用则转回归集，不再称独立。优先5–10个独立 test，同一 Qwen3.5 9B、本地模拟用户/evaluator、任务与预算，Basic vs 选定 Enhanced，单次 paired run；资源足够再重复固定少量任务。对照完整记录全部失败及环境故障，分别报告 Agent/simulator/judge tokens。若 Enhanced 不优于 Basic，不强行启用，保留更简单安全配置与真实结果；不追逐全指标领先。至少有真实独立成功实例且无关键安全违规才满足新增质量门；若独立集仍0成功，回到 blocker review，不反复调测试集。上游基线可运行时附录比较；不可运行写明限制，不与官方榜单横比。
+**验收**：实际 CLI 和原始脱敏结果、汇总与 manifest 一致，独立样本与开发严格隔离，额外 API 0 元，六旗舰证据齐备，README 可追溯；没有通过门时保持 Blocked。证据：`docs/evidence/T19/`（待生成）。
+
 ## P1（不阻塞 MVP）
 Medusa 实际开源后端 Adapter、PostgreSQL/多 Worker（必要时）、更大本地模型对照、完整冻结公开评测与多次重复、checkpoint fork、经验候选自动生成与回归、图像向量检索、可选多 agent、远程 MCP。只有 MVP 验收后再建独立规格与任务，不预先生成实现。
 
 ## Analyze 记录
 设计级覆盖已检查（plan §8）：15 场景/FR 对应 T01–T15，依赖无环，安全与费用一致。M0 已核对上游接口、许可、模型及评测配置。Retail 采用原目录依赖与共享 SQLite 状态增量，T08/T09 扩展无支付下单、售后及商家写入。τ-bench 使用 custom-local 兼容路径；上游默认裁判不适用于零预算，开发样例未达任务目标。M1 已接入 SQLite 和独立 Loop。
+
+
+### Quality Analyze 增量
+FR-16→T18；FR-17→T16/T17/T19；T18/T19→T15。新增任务按依赖推进，T01–T14 历史状态及证据不变。旧 P1 不提前实施。代码与任务状态在实际验证后更新；本次仅设计级一致性核查。
