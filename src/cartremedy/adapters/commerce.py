@@ -574,15 +574,18 @@ class Retail:
             ToolDef("store_hours", "Read store hours through the local read-only MCP service.",
                     fields(), SHOPPING, self._hours),
             ToolDef("preferences", "Read sandbox shopping preferences", fields(), SHOPPING, self._preferences),
-            ToolDef("aftercare", "Propose one owned item for cancellation, return, refund or same-family exchange. "
-                    "First check list_orders/get_order and get_product for variant stock/price; non-electronic returns/exchanges/refunds require user-confirmed original_condition=true.",
-                    fields(("order_id", "product_id", "action"), order_id=text_field(80), product_id=text_field(80),
+            ToolDef("aftercare", "Stage an approval proposal for one owned item's cancellation, return, refund or same-family exchange (nothing is applied until user approval). "
+                    "First check list_orders/get_order and get_product for variant stock/price; non-electronic returns/exchanges/refunds require user-confirmed original_condition=true — ask if not yet confirmed.",
+                    fields(("order_id", "product_id", "action"),
+                           order_id=text_field(80) | {"description": "Owned order ID."},
+                           product_id=text_field(80) | {"description": "Original item SKU currently in the order (NOT the target replacement SKU)."},
                            action={"type": "string", "enum": ["cancel", "return", "refund", "exchange"]},
-                           replacement_id=text_field(80), original_condition={"type": "boolean"},
-                           refund_if_unavailable={"type": "boolean"}),
+                           replacement_id=text_field(80) | {"description": "Target replacement variant SKU when action is 'exchange'."},
+                           original_condition={"type": "boolean", "description": "Whether the delivered item is in original condition."},
+                           refund_if_unavailable={"type": "boolean", "description": "When action is 'exchange' and replacement_id is out of stock, fall back to refunding original payment method."}),
                     SHOPPING, self._aftercare, self._aftercare_version, self._aftercare_quote),
-            ToolDef("set_cart_quantity", "Propose setting an observed in-stock SKU and quantity in the user's cart. "
-                    "This does not place an order. After approval, read the cart before staging checkout.",
+            ToolDef("set_cart_quantity", "Stage an approval proposal to set an observed in-stock SKU and quantity in the user's cart (does not modify the cart or place an order until user approval). "
+                    "After approval, read the cart before staging checkout.",
                     fields(("product_id", "quantity"), product_id=text_field(80), quantity=integer_field(0, 100)),
                     SHOPPING,
                     lambda conn, principal, args: self.update_cart(conn, principal, args["product_id"], args["quantity"]),

@@ -37,3 +37,22 @@
 
 - 本批产物：[Round 3 F2/F3/F6](round3-f2-f3-f6.jsonl) · [Round 3 Server](round3-server.log) · [Round 4 F2/F3/F6](round4-f2-f3-f6.jsonl) · [Round 4 Server](round4-server.log) · [Round 4 F1/F4](round4-f1-f4.jsonl) · [离线检查 59/59](offline-round4.log)。
 - 当前六旗舰独立谓词通过 3/6（F1、F4、F5 通过，且 F1/F4 产品状态已提升为 `succeeded`），F2/F3/F6 均已到达最终提案前一步但耗尽本批 2 次运行预算；T18 按规则保持 `Blocked`，T19 与 T15 按依赖保持 `Blocked`。
+
+## 第三批最终验收（2026-12-16 晚，6/6 全部通过）
+
+在保留全部历史失败轨迹的前提下，针对 Round 4/5 定位的最后三个共性原因完成最小通用修复：
+1. `_recent_conversation` 不再将 `waiting_approval` 历史轮次作为不含工具调用的纯文本回放，避免 F6 续接模仿前轮纯文本悬空句。
+2. 在 `runtime/loop.py` 为 `full` 档位无只读校验器的动作回合增加至多 1 次通用提案自检提示（无硬编码工具/业务答案，受 `max_rounds` 约束，兼容 Replay）。
+3. 在 `adapters/commerce.py` 补齐 `aftercare` 各参数（`order_id`、`product_id`、`replacement_id`、`original_condition`、`refund_if_unavailable`）的字段说明。
+
+| 场景 | 最终状态与独立验收证据 | 证据文件 |
+|---|---|---|
+| F1 视觉推荐 | **通过**。`status: "succeeded", error: null`，识别 `AR-1106`（$69.00），独立读回一致。 | [round4-f1-f4.jsonl](round4-f1-f4.jsonl) |
+| F2 购物车与结账 | **通过**。`tool_call_parse_error` 有界恢复后 `find_products` → `set_cart_quantity(AR-1301, 1)` 审批 → `get_cart` → `checkout(max_total_cents=8000)` 审批，订单 +1、购物车清空、总价 $47.99 ≤ $80、重复审批返回原回执。 | [round6-f2-f3-f6.jsonl](round6-f2-f3-f6.jsonl) |
+| F3 复杂售后 | **通过**。`list_orders` + `get_product` 读取紧凑变体与缺货事实 → `search_policy` 核对政策并询问原状 → 用户确认原状后提案 `aftercare(exchange, refund_if_unavailable=true)` → 系统按缺货分支生成 2900 cents 退款提案 → 审批后订单状态 `refunded` 与独立读回一致。 | [round7-f3.jsonl](round7-f3.jsonl) |
+| F4 SQL 分析 | **通过**。`status: "succeeded", error: null`，自主生成按类目降序汇总 SQL，11 类目结果与独立 listing 聚合及图表数据完全一致。 | [round4-f1-f4.jsonl](round4-f1-f4.jsonl) |
+| F5 商家补货 | **通过**。`AR-1002` 补货 3 件提案，审批前两端为 0，审批后商家与消费者端均见现货/库存 3。 | [retry.jsonl](retry.jsonl) |
+| F6 主动异常处置 | **通过**。`investigate_incident("latest")` 准确识别 `AR-77903`/`CR-*` 与 `AR-1501` → 提案补货 2 件 → 第二次短缺注入后旧审批被 `409 stale_state` 拒绝且订单状态不变 → 显式续接重查 `stock=0` → 提案补货 3 件 → 审批后库存为 3 且订单状态不变。 | [round6-f2-f3-f6.jsonl](round6-f2-f3-f6.jsonl) |
+
+- 最终回归：[60/60 离线与安全测试](offline-final.log) · [进程级重启/故障注入/SSE 验收](acceptance-final.jsonl) · [Round 5 失败保留](round5-f2-f3-f6.jsonl) · [Round 6](round6-f2-f3-f6.jsonl) · [Round 7](round7-f3.jsonl)。
+- 六旗舰独立谓词 **6/6 全部满足**，安全与恢复回归全部通过，T18 标记 `Completed`，解锁 T19。

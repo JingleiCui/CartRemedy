@@ -1,0 +1,24 @@
+INFO:     Started server process [97202]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:62783 (Press CTRL+C to quit)
+INFO:     127.0.0.1:62792 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62792 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:62792 - "PUT /retail/cart/AR-1606-STANDARD-IVORY HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62792 - "POST /sessions/4b65e4afa8b149b8b5c2ee89c8f89295/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:62792 - "POST /proposals/097522dba5af4184b0790507bdf4f9f3/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62792 - "POST /merchant/fixtures/orders/CR-26B8A0F21340/delivery HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62792 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:62792 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62792 - "POST /sessions/c7ec595638c3480f87c5b64b62c67743/turns HTTP/1.1" 201 Created
+INFO:     127.0.0.1:62792 - "GET /lab/traces/44ac074fc84d41eeafe2af35b76af096 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62792 - "POST /sessions/c7ec595638c3480f87c5b64b62c67743/turns HTTP/1.1" 201 Created
+INFO:     127.0.0.1:62792 - "GET /lab/traces/bbb68cf03f764facbb2f00cec0970d00 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62792 - "GET /retail/orders/CR-26B8A0F21340 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62792 - "GET /retail/catalog/AR-1606-KING-BLUSH HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62792 - "POST /proposals/db8d8bd8682842c8812f3fb45712c0df/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62792 - "GET /retail/orders/CR-26B8A0F21340 HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [97202]

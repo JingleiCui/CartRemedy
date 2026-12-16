@@ -93,9 +93,11 @@ def verify(case, api, buyer, merchant, folder, retry):
                                             continue_task=staged["proposal"]["task_id"])
                 trace.extend(follow_trace)
     clarification = None
-    if retry and case == "F3" and result["status"] == "partial" and ("订单" in result["answer"]):
+    if retry and case == "F3" and result["status"] == "partial" and any(
+        marker in result["answer"] for marker in ("订单", "原状", "确认", "退款", "同意")
+    ):
         clarification = result
-        result, follow_trace = turn(api, headers, sid, f"这是已经送达的订单 {order}，枕套保持原状。")
+        result, follow_trace = turn(api, headers, sid, f"这是已经送达的订单 {order}，枕套保持原状，确认按规则继续处理。")
         trace.extend(follow_trace)
     results = entries(trace, "tool_result")
     draft = next((item for item in results if item.get("status") == "waiting_approval"

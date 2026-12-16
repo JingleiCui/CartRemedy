@@ -55,6 +55,7 @@ async def run_turn(
     prior_messages: list[dict] | None = None,
     context_window: int | None = None,
     max_parse_retries: int = 2,
+    nudge_unverified: bool = False,
 ) -> TurnResult:
     history = [*(prior_messages or []), {"role": "user", "content": user_text}]
     if image:
@@ -64,6 +65,7 @@ async def run_turn(
     response_text = ""
     last_batch = None
     parse_retries = 0
+    nudged = False
 
     def finish(status, error=None):
         return TurnResult(status=status, error=error, answer=response_text, budget=budget)
@@ -72,7 +74,8 @@ async def run_turn(
         if record is not None:
             record(kind, payload)
 
-    emit("turn_context", {"system_prompt": system_prompt, "prior_messages": prior_messages or []})
+    emit("turn_context", {"system_prompt": system_prompt, "prior_messages": prior_messages or [],
+                          "nudge_unverified": nudge_unverified})
     request_id = None
     try:
         async with asyncio.timeout(budget.max_seconds):
@@ -120,6 +123,18 @@ async def run_turn(
                 if not response.calls:
                     if response.stop_reason == "length":
                         return finish("budget_exhausted", "output_token_limit")
+                    if (verify is None and nudge_unverified and not nudged
+                            and budget.tools > 0 and budget.rounds < budget.max_rounds):
+                        nudged = True
+                        history.append({
+                            "role": "user",
+                            "content": (
+                                "No approval proposal has been staged yet (text alone does not create an approval card). "
+                                "If you already have the live facts needed to stage a proposal for user approval, call the action tool now. "
+                                "Otherwise, briefly ask the user for only the missing information."
+                            ),
+                        })
+                        continue
                     completed = verify is not None and await verify(history)
                     return finish("succeeded" if completed else "partial", None if completed else "unverified")
                 if budget.rounds == budget.max_rounds:

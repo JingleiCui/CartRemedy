@@ -185,3 +185,29 @@ def test_chinese_budget_and_readonly_goal_inference():
     )
     assert infer_read_goal("查一下目录中缺货的 ACME 意式咖啡机。以补货 3 件为目标，先让我审核影响。", merchant, []) is None
     assert infer_read_goal("Hello, how are you?", shopper, []) is None
+
+
+def test_unverified_nudge_fires_at_most_once_and_replays_cleanly():
+    from cartremedy.lab import replay_turn
+
+    events = []
+
+    def record(kind, payload):
+        events.append({"type": kind, "payload": payload})
+
+    provider = Provider(
+        ModelResponse(calls=[ProposedCall(name="search", arguments={"q": "mat"})], input_tokens=10, output_tokens=5),
+        ModelResponse(content="I found a mat. Should I stage it?", input_tokens=20, output_tokens=8),
+        ModelResponse(content="Please confirm if you want me to proceed.", input_tokens=30, output_tokens=8),
+    )
+    tools = Tools()
+    events.append({"type": "turn_started", "payload": {"text": "Find and buy a mat", "image": False}})
+    result = asyncio.run(run_turn(
+        provider, tools, "Find and buy a mat", task_id="t", budget=Budget(),
+        record=record, nudge_unverified=True,
+    ))
+    events.append({"type": "turn_complete", "payload": result.model_dump(mode="json")})
+    assert (result.status, result.error) == ("partial", "unverified")
+    assert len(provider.requests) == 3
+    replayed = asyncio.run(replay_turn(events))
+    assert (replayed.status, replayed.error) == ("partial", "unverified")

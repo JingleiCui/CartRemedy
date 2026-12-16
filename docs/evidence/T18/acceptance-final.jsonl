@@ -1,0 +1,4 @@
+{"server_pid": 97481, "port": 63083}
+{"server_pid": 97485, "port": 63083}
+{"checkout": "read_back", "receipt_recovery": "same_receipt_no_duplicate", "incident_stale": "rejected", "pending_approval_after_restart": "applied", "sse_reconnected_events": 1}
+{"case": "F3", "requested": "exchange", "applied": "refund", "amount_cents": 3700, "verified_from_order": "refunded", "incident_after_fresh_approval": "stock_available"}

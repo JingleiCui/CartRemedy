@@ -15,9 +15,9 @@
 - merge/docs/product.md
 - merge/docs/research.md
 - merge/docs/evaluation.md
-- merge/docs/specs/cartremedy/spec.md
-- merge/docs/specs/cartremedy/clarify.md
-- merge/docs/specs/cartremedy/plan.md
+- merge/docs/spec.md
+- merge/docs/clarify.md
+- merge/docs/plan.md
 
 ## 约束
 默认本地 Qwen3.5 9B，额外 API 0 元。本地开发测试不限固定次数，安全边界与冻结独立评测不放宽。不进行真实外部交易、未授权发布或不可逆操作。所有新增任务是计划；未核实最新仓库源码和未上传的最新文档，具体接口/版本以实际探针为准，不能将本包当作代码已完成或许可已审查。Medusa/PG 为完整建设提出的扩展默认，保留 Retail/SQLite 轻量模式；可选增强不强制。遇到真实 blocker 记录并推进其他任务，不重造商城或无界调参。

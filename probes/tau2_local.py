@@ -17,6 +17,7 @@ UPSTREAM = ROOT / ".cache/upstream/tau2"
 REVISION = "d92229001ad574251e4696545abcae1e74c3edaf"
 DEV_IDS = ("0", "1", "2", "3", "4")
 TEST_IDS = ("5", "9", "12", "17", "18", "26", "27", "32", "33", "36")
+INDEPENDENT_5_IDS = ("38", "39", "40", "42", "45")
 PARAMETERS = {
     "api_base": "http://127.0.0.1:11434", "temperature": 0, "num_ctx": 8192,
     "max_tokens": 1024, "reasoning_effort": "none", "timeout": 120, "num_retries": 0,
@@ -25,16 +26,17 @@ PARAMETERS = {
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("task_id", choices=(*DEV_IDS, "judge-smoke", "held-out"))
+    parser.add_argument("task_id", choices=(*DEV_IDS, "judge-smoke", "held-out", "independent-5"))
     parser.add_argument("--strategy", choices=("all", "candidate", "full", "basic", "oracle"), default="all")
     parser.add_argument("--scripted", action="store_true")
     parser.add_argument("--agent-context", type=int, choices=(8192, 16384), default=8192)
     parser.add_argument("--explicit-turn-contract", action="store_true")
     args = parser.parse_args()
-    if args.explicit_turn_contract and (args.strategy != "basic" or args.task_id not in DEV_IDS):
-        parser.error("Turn contract diagnostics are restricted to Basic on train/dev")
-    if args.agent_context != 8192 and (args.strategy != "basic" or args.task_id not in DEV_IDS):
-        parser.error("Context diagnostics are restricted to Basic on train/dev")
+    allowed_enhanced = (*DEV_IDS, "independent-5")
+    if args.explicit_turn_contract and (args.strategy != "basic" or args.task_id not in allowed_enhanced):
+        parser.error("Turn contract is restricted to Basic on train/dev or frozen independent-5")
+    if args.agent_context != 8192 and (args.strategy != "basic" or args.task_id not in allowed_enhanced):
+        parser.error("Context override is restricted to Basic on train/dev or frozen independent-5")
     agent_parameters = PARAMETERS | {"num_ctx": args.agent_context}
     if args.explicit_turn_contract:
         agent_parameters["explicit_turn_contract"] = True
@@ -56,7 +58,7 @@ def main():
     })
     pack = data_dir / "tau2/domains/retail"
     splits = json.loads((pack / "split_tasks.json").read_bytes())
-    if not set(DEV_IDS) <= set(splits["train"]) or not set(TEST_IDS) <= set(splits["test"]):
+    if not set(DEV_IDS) <= set(splits["train"]) or not set(TEST_IDS) <= set(splits["test"]) or not set(INDEPENDENT_5_IDS) <= set(splits["test"]):
         raise SystemExit("Frozen tasks do not match upstream splits")
     if args.strategy == "oracle":
         if args.task_id not in DEV_IDS:
@@ -65,10 +67,11 @@ def main():
         run(args.task_id)
         return
     timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-    output = ROOT / ".cache/benchmarks" / f"retail-{args.task_id}-{'scripted' if args.scripted else args.strategy}-{timestamp}"
+    tag = "enhanced" if (args.agent_context == 16384 and args.explicit_turn_contract) else ("scripted" if args.scripted else args.strategy)
+    output = ROOT / ".cache/benchmarks" / f"retail-{args.task_id}-{tag}-{timestamp}"
     output.mkdir(parents=True)
-    split = "test" if args.task_id == "held-out" else "train"
-    task_ids = list(TEST_IDS) if split == "test" else [args.task_id]
+    split = "test" if args.task_id in {"held-out", "independent-5"} else "train"
+    task_ids = list(INDEPENDENT_5_IDS) if args.task_id == "independent-5" else (list(TEST_IDS) if split == "test" else [args.task_id])
     user = "cartremedy_scripted" if args.scripted else "user_simulator"
     agent = {"all": "llm_agent", "candidate": "cartremedy_candidates", "full": "cartremedy_full_context", "basic": "cartremedy_basic"}[args.strategy]
     cli = [

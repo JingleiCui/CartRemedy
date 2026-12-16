@@ -76,7 +76,8 @@ async def replay_turn(events):
     result = await run_turn(RecordedModel(), RecordedTools(), start["text"],
                             task_id=task_id, revision=int(revision), budget=limit,
                             system_prompt=context.get("system_prompt"), prior_messages=context.get("prior_messages"),
-                            verify=recorded_verification if by_type.get("verification") else None)
+                            verify=recorded_verification if by_type.get("verification") else None,
+                            nudge_unverified=context.get("nudge_unverified", False))
     if requests or responses or failures or calls or outputs or (
         result.answer, result.status, result.error, result.proposal_id
     ) != (expected_result["answer"], expected_result["status"], expected_result["error"],
