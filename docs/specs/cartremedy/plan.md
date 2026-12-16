@@ -1,4 +1,4 @@
-# CartRemedy v2.0 技术实施计划
+# CartRemedy 技术实施计划
 
 状态：M0 已实测，实施进度见 tasks。FR/NFR 见 spec；每个就绪任务按 tasks 执行。优先最小兼容性实验，再按垂直切片交付。
 

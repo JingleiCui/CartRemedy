@@ -53,7 +53,7 @@ For browser acceptance, build both apps first. Install the browser once with `uv
 ## Project references
 
 - [AGENTS.md](AGENTS.md) and [tasks](docs/tasks.md)
-- [Product](docs/product.md), [constitution](docs/constitution.md), [specification](docs/specs/cartremedy-v2/spec.md), [decisions](docs/specs/cartremedy-v2/clarify.md), and [plan](docs/specs/cartremedy-v2/plan.md)
+- [Product](docs/product.md), [constitution](docs/constitution.md), [specification](docs/specs/cartremedy/spec.md), [decisions](docs/specs/cartremedy/clarify.md), and [plan](docs/specs/cartremedy/plan.md)
 - [Implementation architecture](docs/architecture.md) and [evaluation protocol](docs/evaluation.md)
 - [Research](docs/research.md), [implementation guide](docs/implementation-guide.md), and [interview guide](docs/interview.md)
 - [Upstream versions, licences and asset provenance](upstream/manifest.toml)

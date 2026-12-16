@@ -1,4 +1,4 @@
-# CartRemedy v2.0 — 需求规格
+# CartRemedy — 需求规格
 
 依据 constitution、product。所有 FR 是目标行为；尚未实现。P0 为 MVP 发布要求，P1 不阻塞 MVP。
 
