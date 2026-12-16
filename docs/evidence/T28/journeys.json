@@ -1,0 +1,40 @@
+{
+  "S2": {
+    "passed": true,
+    "calls": [
+      "recommend_products"
+    ],
+    "deleted": true,
+    "answer": "根据您的需求，我为您推荐一款现货瑜伽垫：\n\n**ACME Fit 6mm Non-Slip Yoga Mat (产品ID: AR-1301)**\n\n**价格：** $42.00 USD\n\n**主要特点：**\n- **环保材质**：采用天然橡胶+软木复合材料，符合您的环保偏好\n- **防滑设计**：湿/干表面均有良好抓地力\n- **厚度**：6mm 提供舒适缓冲\n- **重量**：1.9kg\n- *"
+  },
+  "S7": {
+    "passed": true,
+    "subscriptions": 1,
+    "consumed": 1,
+    "notifications": 1
+  },
+  "M2": {
+    "passed": true,
+    "staged": true,
+    "status": "waiting_approval",
+    "calls": [
+      "get_listings",
+      "update_listing",
+      "update_listing"
+    ]
+  },
+  "M4_cross_end": {
+    "passed": true,
+    "staged": true,
+    "promo_checkout_cents": 4379,
+    "calls": [
+      "manage_promotion",
+      "manage_promotion"
+    ]
+  },
+  "M5": {
+    "passed": true,
+    "staged": true,
+    "status": "waiting_approval"
+  }
+}

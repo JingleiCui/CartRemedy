@@ -146,6 +146,65 @@ CREATE TABLE IF NOT EXISTS cart_versions (
 """
 
 
+KNOWLEDGE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS kb_documents (
+    tenant_id TEXT NOT NULL,
+    doc_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    owner TEXT,
+    roles_json TEXT NOT NULL,
+    source TEXT NOT NULL,
+    format TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('building', 'active', 'superseded', 'deleted')),
+    degraded_reason TEXT,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (tenant_id, doc_id, version)
+);
+CREATE TABLE IF NOT EXISTS kb_chunks (
+    chunk_id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    doc_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    ordinal INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    metadata_json TEXT NOT NULL,
+    digest TEXT NOT NULL,
+    vector_json TEXT NOT NULL,
+    FOREIGN KEY (tenant_id, doc_id, version) REFERENCES kb_documents(tenant_id, doc_id, version)
+);
+CREATE INDEX IF NOT EXISTS idx_kb_chunks_doc ON kb_chunks(tenant_id, doc_id, version);
+"""
+
+
+LEASE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS task_leases (
+    task_id TEXT PRIMARY KEY REFERENCES tasks(id),
+    lease_owner TEXT NOT NULL,
+    lease_until TEXT NOT NULL,
+    fencing_epoch INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL
+);
+"""
+
+
+SKILL_CANDIDATES_SCHEMA = """
+CREATE TABLE IF NOT EXISTS skill_candidates (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    name TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    source_task_id TEXT NOT NULL,
+    triggers_json TEXT NOT NULL,
+    content TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('draft', 'regressed', 'active', 'rejected', 'revoked')),
+    regression_report_json TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+"""
+
 
 class Storage:
     def __init__(self, path: Path):
@@ -154,7 +213,11 @@ class Storage:
         with self.connection() as conn:
             conn.execute("PRAGMA journal_mode = WAL")
             version = conn.execute("PRAGMA user_version").fetchone()[0]
-            migrations = (SCHEMA, GOVERNANCE_SCHEMA, MEMORY_SCHEMA, RETAIL_SCHEMA, EVENTS_SCHEMA, CART_VERSION_SCHEMA)
+            migrations = (
+                SCHEMA, GOVERNANCE_SCHEMA, MEMORY_SCHEMA, RETAIL_SCHEMA,
+                EVENTS_SCHEMA, CART_VERSION_SCHEMA, KNOWLEDGE_SCHEMA, LEASE_SCHEMA,
+                SKILL_CANDIDATES_SCHEMA,
+            )
             if version > len(migrations):
                 raise RuntimeError(f"Unsupported state database version {version}")
             if version < len(migrations):

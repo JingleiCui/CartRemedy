@@ -87,6 +87,11 @@ class ToolRegistry:
     def valid(self, name, arguments):
         return self._validators[name].is_valid(arguments)
 
+    def first_error(self, name, arguments) -> str | None:
+        for err in self._validators[name].iter_errors(arguments):
+            return err.message[:200]
+        return None
+
 
 def canonical(data):
     return json.dumps(data, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
@@ -220,7 +225,7 @@ class Controller:
         if task.revision != call.revision:
             return {"status": "stale_state"}
         if not self.registry.valid(call.name, call.arguments):
-            return {"status": "invalid_schema"}
+            return {"status": "invalid_schema", "detail": self.registry.first_error(call.name, call.arguments)}
         return None
 
     def _stage(self, tool, call, publish_for_host):

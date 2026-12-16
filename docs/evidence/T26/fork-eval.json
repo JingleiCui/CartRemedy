@@ -1,0 +1,44 @@
+{
+  "replay_status": "succeeded",
+  "fork": {
+    "fork_run_id": "88ad1e60d7704e7eab0004cd82d05cac",
+    "source_task_id": "0c7c075c636f4427b9697b0a45d0f256",
+    "strategy_version": "t26-full-16k",
+    "profile": "full",
+    "isolated_sandbox": true,
+    "elapsed_ms": 14163,
+    "original": {
+      "status": "succeeded",
+      "error": null,
+      "failure_source": "natural",
+      "tool_calls": [
+        "analyze_sales"
+      ],
+      "provider_errors": [],
+      "rounds": 2,
+      "input_tokens": 3759,
+      "output_tokens": 263,
+      "total_elapsed_ms": 12956
+    },
+    "forked": {
+      "status": "succeeded",
+      "error": null,
+      "failure_source": "natural",
+      "tool_calls": [
+        "analyze_sales"
+      ],
+      "provider_errors": [],
+      "rounds": 2,
+      "input_tokens": 3549,
+      "output_tokens": 253,
+      "total_elapsed_ms": 14106
+    },
+    "answer": "以下是当前各商品类目的库存情况，按库存量从高到低排列：\n\n| 类目 | 库存数量 |\n|------|---------|\n| beauty-personal-care（美妆个护） | 839 |\n| grocery（食品杂货） | 400 |\n| outdoor-camping（户外露营） | 332 |\n| office-electronics（办公电子） | 320 |\n| fitness（健身用品） | 320 |\n| toys-games（玩具游戏） | 318 |\n| home-kitchen（家居厨房） | 302 |\n| pet-supplies（宠物用品） | 280 |\n| travel（旅行用品） | 276 |\n| kids-room（儿童房） | 190 |\n| furniture-bedroom（家具卧室） | 140 |\n\n目前库存最多的类目是美妆个护，共有839件库存。",
+    "diff": {
+      "status_changed": false,
+      "tool_calls_changed": false,
+      "input_token_delta": -210
+    }
+  },
+  "orig_task_count": 1
+}

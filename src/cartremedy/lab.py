@@ -1,11 +1,17 @@
 """Redacted event export and deterministic offline replay."""
 
 from collections import deque
+from pathlib import Path
+import shutil
+import tempfile
+import time
+from uuid import uuid4
 
 from .ollama import ProviderError
+from .privacy import redact
 from .runtime.loop import run_turn
 from .runtime.provider import ModelResponse
-from .runtime.state import Budget
+from .runtime.state import Budget, Principal
 
 
 class Divergence(RuntimeError):
@@ -84,3 +90,105 @@ async def replay_turn(events):
           expected_result.get("proposal_id")):
         raise Divergence("terminal_state")
     return result
+
+
+def summarize_trace(events: list[dict], *, failure_source: str = "natural") -> dict:
+    """Summarize redacted trace usage, latency, tool calls, and terminal state."""
+    complete = next((e["payload"] for e in reversed(events) if e["type"] == "turn_complete"), {})
+    responses = [e["payload"] for e in events if e["type"] == "model_response"]
+    calls = [e["payload"]["name"] for e in events if e["type"] == "tool_call"]
+    errors = [e["payload"]["error"] for e in events if e["type"] == "provider_error"]
+    budget = complete.get("budget", {})
+    return {
+        "status": complete.get("status"),
+        "error": complete.get("error"),
+        "failure_source": failure_source,
+        "tool_calls": calls,
+        "provider_errors": errors,
+        "rounds": budget.get("rounds", len(responses)),
+        "input_tokens": budget.get("input_tokens", 0),
+        "output_tokens": budget.get("output_tokens", 0),
+        "total_elapsed_ms": sum(int(r.get("elapsed_ms", 0)) for r in responses),
+    }
+
+
+async def fork_task(
+    storage,
+    retail,
+    provider,
+    task_id: str,
+    principal: Principal,
+    *,
+    profile: str = "full",
+    strategy_version: str = "fork-v1",
+    system_prompt_note: str = "",
+) -> dict:
+    """Safely fork a stored task into an isolated SQLite copy and re-execute with a live provider.
+
+    Never writes to the original storage database.
+    """
+    from .governance import Controller
+    from .storage import Storage
+    from .verification import business_goal, has_write_intent, infer_read_goal
+
+    original_events = redact([e.model_dump(mode="json") for e in storage.trace(task_id, principal)])
+    start = next((e["payload"] for e in original_events if e["type"] == "turn_started"), None)
+    if not start or not start.get("text"):
+        raise Divergence("trace_incomplete")
+    if start.get("image"):
+        raise Divergence("image_payload_omitted")
+
+    original_summary = summarize_trace(original_events)
+    run_id = uuid4().hex
+    started = time.monotonic()
+
+    with tempfile.TemporaryDirectory(prefix="cartremedy-fork-") as tmp:
+        fork_db = Path(tmp) / "fork.db"
+        shutil.copy2(storage.path, fork_db)
+        fork_storage = Storage(fork_db)
+        fork_session = fork_storage.create_session(principal, profile)
+        fork_task_state = fork_storage.create_task(fork_session.id, principal)
+        fork_events: list[dict] = []
+
+        def record(kind, payload):
+            clean = redact(payload)
+            fork_events.append({"type": kind, "payload": clean})
+            fork_storage.append_event(fork_task_state.id, principal, uuid4().hex, kind, clean)
+
+        prompt = f"You are the CartRemedy {principal.role} assistant. Use available tools for live facts."
+        if system_prompt_note:
+            prompt += "\n" + system_prompt_note
+        registry = retail.registry(fork_storage) if retail is not None else None
+        controller = Controller(
+            fork_storage, registry, principal, fork_task_state.id,
+            query=start["text"] if profile == "full" else None,
+        ) if registry is not None else None
+        goal = infer_read_goal(start["text"], principal, []) if retail is not None else None
+        verify = business_goal(goal, fork_storage, retail, principal) if goal and retail is not None else None
+
+        fork_result = await run_turn(
+            provider, controller, start["text"],
+            task_id=fork_task_state.id, budget=fork_task_state.budget,
+            revision=fork_task_state.revision, record=record, system_prompt=prompt,
+            verify=verify, context_window=16384 if profile == "full" else 8192,
+            nudge_unverified=(profile == "full" and verify is None and has_write_intent(start["text"])),
+        )
+        fork_events.append({"type": "turn_complete", "payload": redact(fork_result.model_dump(mode="json"))})
+
+    fork_summary = summarize_trace(fork_events)
+    return {
+        "fork_run_id": run_id,
+        "source_task_id": task_id,
+        "strategy_version": strategy_version,
+        "profile": profile,
+        "isolated_sandbox": True,
+        "elapsed_ms": round((time.monotonic() - started) * 1000),
+        "original": original_summary,
+        "forked": fork_summary,
+        "answer": fork_result.answer,
+        "diff": {
+            "status_changed": original_summary["status"] != fork_summary["status"],
+            "tool_calls_changed": original_summary["tool_calls"] != fork_summary["tool_calls"],
+            "input_token_delta": fork_summary["input_tokens"] - original_summary["input_tokens"],
+        },
+    }

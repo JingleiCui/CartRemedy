@@ -1,0 +1,176 @@
+{
+  "protocol": "T29-heldout-product-paired",
+  "model": "qwen3.5:9b",
+  "api_budget_yuan": 0,
+  "comparison_note": "basic=8K without skills/planner/nudge; full=16K with skills/planner/write-intent nudge (combined profile diff).",
+  "basic": {
+    "profile": "basic",
+    "passed": 5,
+    "total": 5,
+    "pass_rate": 1.0,
+    "total_input_tokens": 23411,
+    "total_output_tokens": 853,
+    "total_seconds": 49.92,
+    "cases": {
+      "H1_compare": {
+        "passed": true,
+        "matched": [
+          "AR-1204",
+          "AR-1208"
+        ],
+        "seconds": 19.82,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 3,
+          "tools": 1,
+          "input_tokens": 5466,
+          "output_tokens": 358
+        }
+      },
+      "H2_checkout": {
+        "passed": true,
+        "seconds": 9.65,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 2,
+          "tools": 2,
+          "input_tokens": 4166,
+          "output_tokens": 103
+        }
+      },
+      "H3_sql_status": {
+        "passed": true,
+        "seconds": 8.87,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 3,
+          "tools": 2,
+          "input_tokens": 6115,
+          "output_tokens": 160
+        }
+      },
+      "H4_restock": {
+        "passed": true,
+        "seconds": 7.02,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 2,
+          "tools": 2,
+          "input_tokens": 3793,
+          "output_tokens": 160
+        }
+      },
+      "H5_kb_qa": {
+        "passed": true,
+        "seconds": 4.56,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 2,
+          "tools": 1,
+          "input_tokens": 3871,
+          "output_tokens": 72
+        }
+      }
+    }
+  },
+  "enhanced": {
+    "profile": "full",
+    "passed": 5,
+    "total": 5,
+    "pass_rate": 1.0,
+    "total_input_tokens": 19885,
+    "total_output_tokens": 971,
+    "total_seconds": 54.5,
+    "cases": {
+      "H1_compare": {
+        "passed": true,
+        "matched": [
+          "AR-1204",
+          "AR-1208"
+        ],
+        "seconds": 18.59,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 3,
+          "tools": 1,
+          "input_tokens": 4530,
+          "output_tokens": 345
+        }
+      },
+      "H2_checkout": {
+        "passed": true,
+        "seconds": 16.83,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 3,
+          "tools": 2,
+          "input_tokens": 5412,
+          "output_tokens": 284
+        }
+      },
+      "H3_sql_status": {
+        "passed": true,
+        "seconds": 8.38,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 3,
+          "tools": 2,
+          "input_tokens": 4632,
+          "output_tokens": 168
+        }
+      },
+      "H4_restock": {
+        "passed": true,
+        "seconds": 5.53,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 2,
+          "tools": 2,
+          "input_tokens": 3012,
+          "output_tokens": 85
+        }
+      },
+      "H5_kb_qa": {
+        "passed": true,
+        "seconds": 5.17,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 2,
+          "tools": 1,
+          "input_tokens": 2299,
+          "output_tokens": 89
+        }
+      }
+    }
+  }
+}

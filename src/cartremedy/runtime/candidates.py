@@ -11,6 +11,7 @@ _ALIASES = {
     "delayed": "order fulfillment incident",
     "recommend": "product catalog preferences",
     "stock": "inventory listing product restock",
+    "restock": "inventory listing product restock",
     "sales": "analysis metrics listing campaigns",
     "discount": "price pricing promotion campaign",
 }

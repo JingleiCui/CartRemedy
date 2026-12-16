@@ -40,8 +40,12 @@ _PRICE_RE = re.compile(
 )
 
 
+def has_write_intent(text: str) -> bool:
+    return bool(_WRITE_INTENT.search(text))
+
+
 def infer_read_goal(text: str, principal, constraints) -> ReadGoal | None:
-    if _WRITE_INTENT.search(text):
+    if has_write_intent(text):
         return None
     lowered = text.lower()
     if principal.role == "shopping":

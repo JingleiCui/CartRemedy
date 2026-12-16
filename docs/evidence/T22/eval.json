@@ -1,0 +1,27 @@
+{
+  "passed": true,
+  "plan_steps": [
+    "find_products",
+    "compare"
+  ],
+  "calls": [
+    "find_products"
+  ],
+  "matched_skus": [
+    "AR-1301",
+    "AR-1304",
+    "AR-1305",
+    "AR-1306"
+  ],
+  "answer": "以下是两款 50 美元以内、目前有现货的健身用品比较：\n\n| 产品 | SKU | 价格 | 评分 | 评论数 |\n|------|-----|------|------|--------|\n| ACME Fit 6mm Non-Slip Yoga Mat | AR-1301 | $42.00 | 4.6 | 3,804 |\n| ACME Fit High-Density Foam Roller | AR-1305 | $24.00 | 4.5 | 1,840 |\n\n**其他可选产品：**\n- ACME Fit Resistance Band Set with Door Anchor (AR-1304) - $29.00 - 4.4 分\n- ACME Fit Speed Rope with Ball Bearings (AR-1306) - $19.00 - 4.3 分\n\n所有产品均为现货，价格均在 50 美元以内。您想进一步了解哪款产品的详细信息吗？",
+  "budget": {
+    "max_rounds": 12,
+    "max_tools": 20,
+    "max_output_tokens": 12288,
+    "max_seconds": 600.0,
+    "rounds": 3,
+    "tools": 1,
+    "input_tokens": 5112,
+    "output_tokens": 419
+  }
+}

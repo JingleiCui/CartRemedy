@@ -233,8 +233,9 @@ class MerchantOperations:
                 ("name", "listing_ids", "discount_pct", "starts", "ends"),
                 name=text_field(80), listing_ids={"type": "array", "items": text_field(80), "minItems": 1,
                                                   "maxItems": 12, "uniqueItems": True},
-                discount_pct={"type": "number", "minimum": 0.01, "maximum": 90},
-                starts=text_field(10), ends=text_field(10),
+                discount_pct={"type": "number", "minimum": 0.01, "maximum": 90, "description": "Percentage off (e.g. 10 for 10% off)."},
+                starts=text_field(10) | {"description": "Start date in YYYY-MM-DD format."},
+                ends=text_field(10) | {"description": "End date in YYYY-MM-DD format."},
             )),
         }
         for action, (tool_name, schema) in item_types.items():

@@ -549,7 +549,7 @@ class Retail:
         context = self._customer(principal)
         return (await store.get_preferences(context)).model_dump(mode="json", include={"preferences", "loyalty_tier"})
 
-    def registry(self):
+    def registry(self, storage=None):
         registry = ToolRegistry()
         for tool in (
             ToolDef("find_products", "Search the English Retail catalog by English phrase and optional budget", fields(
@@ -604,4 +604,44 @@ class Retail:
             fields(incident_id=text_field(80)), MERCHANT,
             lambda conn, principal, args: RetailEvents.read_incident(conn, self, principal, args.get("incident_id")),
         ))
+        if storage is not None:
+            from cartremedy.knowledge import KnowledgeBase
+
+            kb = KnowledgeBase(storage)
+
+            async def _search_kb(_conn, principal, args):
+                return await kb.query(principal, args["query"], limit=args.get("limit", 5))
+
+            registry.add(ToolDef(
+                "search_knowledge",
+                "Search the versioned domain knowledge base (policies, manuals, product guides) with citations. "
+                "Never use for live stock or live prices (use product/SQL tools for live business data).",
+                fields(("query",), query=text_field(300), limit=integer_field(1, 10)),
+                SHOPPING | MERCHANT, _search_kb,
+            ))
+            events_svc = RetailEvents(storage, self)
+            registry.add(ToolDef(
+                "subscribe_alert",
+                "Subscribe to an in-app restock ('stock') or price-drop ('price') notification for a product SKU.",
+                fields(("product_id", "condition"),
+                       product_id=text_field(80),
+                       condition={"type": "string", "enum": ["stock", "price"]},
+                       max_cents=integer_field(1, 10_000_000)),
+                SHOPPING,
+                lambda _c, p, a: {"subscription_id": events_svc.subscribe(p, a["product_id"], a["condition"], a.get("max_cents")), "status": "subscribed"},
+            ))
+            registry.add(ToolDef(
+                "list_notifications",
+                "List the shopper's active alert subscriptions and triggered in-app notifications.",
+                fields(), SHOPPING,
+                lambda _c, p, _a: {"subscriptions": events_svc.subscriptions(p), "notifications": events_svc.notifications(p)},
+                parallel_read=True,
+            ))
+            registry.add(ToolDef(
+                "cancel_subscription",
+                "Cancel an active alert subscription owned by the shopper.",
+                fields(("subscription_id",), subscription_id=text_field(80)),
+                SHOPPING,
+                lambda _c, p, a: {"cancelled": events_svc.cancel(p, a["subscription_id"])},
+            ))
         return registry

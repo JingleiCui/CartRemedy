@@ -1,0 +1,39 @@
+{
+  "metrics": {
+    "bm25": {
+      "recall_at_3": 1.0,
+      "mrr": 1.0,
+      "avg_ms": 1.35
+    },
+    "dense": {
+      "recall_at_3": 0.75,
+      "mrr": 0.75,
+      "avg_ms": 32.45
+    },
+    "hybrid": {
+      "recall_at_3": 1.0,
+      "mrr": 1.0,
+      "avg_ms": 27.48
+    }
+  },
+  "role_isolated": true,
+  "no_evidence_status": "no_evidence",
+  "model_turn": {
+    "passed": true,
+    "status": "partial",
+    "tool_calls": [
+      "search_knowledge"
+    ],
+    "answer": "根据知识库中的信息，ACME 意式咖啡机的保修期为24个月有限保修，需要提供原始订单收据作为凭证。这是从 manuals/espresso-warranty.pdf 第1页获取的信息。\n\n如果您需要进一步操作（如申请保修服务），请告诉我您的具体需求，我可以帮您准备相应的审批提案。",
+    "budget": {
+      "max_rounds": 12,
+      "max_tools": 20,
+      "max_output_tokens": 12288,
+      "max_seconds": 600.0,
+      "rounds": 3,
+      "tools": 1,
+      "input_tokens": 7225,
+      "output_tokens": 218
+    }
+  }
+}

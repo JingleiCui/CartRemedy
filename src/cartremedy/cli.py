@@ -67,8 +67,10 @@ def serve_api(path, port, retail_path):
     if not retail_path.is_dir():
         print("Prepare the pinned Retail checkout with bash probes/retail.sh.", file=sys.stderr)
         return 2
+    from .durable import reconcile_and_recover
+
     storage = Storage(path)
-    storage.recover_interrupted()
+    reconcile_and_recover(storage)
     uvicorn.run(create_app(storage, identities, provider=OllamaProvider(), retail=Retail(retail_path)),
                 host="127.0.0.1", port=port)
     return 0

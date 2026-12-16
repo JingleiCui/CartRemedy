@@ -1,0 +1,4 @@
+{"server_pid": 11351, "port": 54557}
+{"server_pid": 11366, "port": 54557}
+{"checkout": "read_back", "receipt_recovery": "same_receipt_no_duplicate", "incident_stale": "rejected", "pending_approval_after_restart": "applied", "sse_reconnected_events": 1}
+{"case": "F3", "requested": "exchange", "applied": "refund", "amount_cents": 3700, "verified_from_order": "refunded", "incident_after_fresh_approval": "stock_available"}

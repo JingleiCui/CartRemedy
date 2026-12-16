@@ -17,13 +17,13 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
-from .lab import Divergence, replay_turn
+from .lab import Divergence, fork_task, replay_turn, summarize_trace
 from .privacy import redact
 from .runtime.loop import TurnResult, run_turn
 from .runtime.provider import Provider
 from .runtime.state import Constraint, Goal, Principal, Session, TaskState
 from .storage import Missing, Storage
-from .verification import ReadGoal, business_goal, infer_read_goal
+from .verification import ReadGoal, business_goal, has_write_intent, infer_read_goal
 
 
 class OpenSession(BaseModel):
@@ -89,7 +89,7 @@ def create_app(
     inference = asyncio.Lock()
     active = {}
     if retail is not None:
-        registry = registry or retail.registry()
+        registry = registry or retail.registry(storage)
         app.mount("/products", StaticFiles(
             directory=retail.root / "examples/retail/storefront-web/public/products"
         ))
@@ -179,6 +179,12 @@ def create_app(
                     "goals": [*parent.goals, clean_goal], "plan": parent.plan,
                     "completed_steps": parent.completed_steps,
                 })
+            if session.profile == "full":
+                from .planner import build_plan, local_replan
+
+                proposed_plan = build_plan(principal.role, request.text, state["goals"], constraints)
+                if proposed_plan:
+                    state["plan"] = local_replan(state.get("plan", []), proposed_plan)
             task = storage.checkpoint(task.model_copy(update=state), principal, user_id, "turn_started", {"text": redact(request.text), "image": bool(request.image)})
 
             if conflicts:
@@ -215,6 +221,11 @@ def create_app(
                 else:
                     prompt += "\nNo prior action was applied (the previous proposal was superseded or rejected). Re-check live state and call the action tool to stage a fresh approval proposal."
             if session.profile == "full":
+                from .skills import SkillRegistry
+
+                active_skill = SkillRegistry().select(principal.role, request.text)
+                if active_skill:
+                    prompt += f"\nActive trusted domain skill ({active_skill['name']} v{active_skill['version']}):\n{active_skill['content']}"
                 preferences = Memory(storage).list(principal)
                 if preferences:
                     prompt += "\nUser-confirmed preferences: " + json.dumps(preferences)
@@ -237,7 +248,7 @@ def create_app(
                 provider, controller, request.text, task_id=task.id, budget=task.budget,
                 revision=task.revision, record=record, system_prompt=prompt, image=request.image, prior_messages=prior,
                 verify=verify, context_window=16384 if session.profile == "full" else 8192,
-                nudge_unverified=(session.profile == "full" and verify is None),
+                nudge_unverified=(session.profile == "full" and verify is None and has_write_intent(request.text)),
             ))
             active[task.id] = job
             try:
@@ -350,10 +361,98 @@ def create_app(
         except Divergence as exc:
             raise HTTPException(status_code=409, detail=f"replay_divergence:{exc}") from exc
 
+    class ForkRequest(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        profile: Literal["basic", "full"] = "full"
+        strategy_version: str = Field(default="fork-v1", min_length=1, max_length=64)
+        system_prompt_note: str = Field(default="", max_length=500)
+
+    @app.get("/lab/traces/{task_id}/summary")
+    def trace_summary(task_id: str, principal: Actor):
+        try:
+            data = redact([event.model_dump(mode="json") for event in storage.trace(task_id, principal)])
+            return summarize_trace(data)
+        except Missing as exc:
+            raise HTTPException(status_code=404, detail="Trace not found") from exc
+
+    @app.post("/lab/traces/{task_id}/fork")
+    async def fork(task_id: str, request: ForkRequest, principal: Actor):
+        if provider is None:
+            raise HTTPException(status_code=503, detail="Local model provider is unavailable")
+        try:
+            async with inference:
+                return await fork_task(
+                    storage, retail, provider, task_id, principal,
+                    profile=request.profile, strategy_version=request.strategy_version,
+                    system_prompt_note=request.system_prompt_note,
+                )
+        except Missing as exc:
+            raise HTTPException(status_code=404, detail="Trace not found") from exc
+        except Divergence as exc:
+            raise HTTPException(status_code=409, detail=f"fork_error:{exc}") from exc
+
     if retail is not None:
         from .business_api import routes
 
         routes(app, Actor, storage, retail, registry)
+
+    from .knowledge import KnowledgeBase
+
+    kb = KnowledgeBase(storage)
+
+    class IngestDocument(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        doc_id: str = Field(min_length=1, max_length=120)
+        content: str = Field(min_length=1, max_length=200_000)
+        format: Literal["markdown", "text", "json", "pdf_base64"] = "markdown"
+        source: str = Field(default="", max_length=256)
+        roles: list[Literal["shopping", "merchant"]] | None = None
+
+    class QueryKnowledge(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        query: str = Field(min_length=1, max_length=500)
+        limit: int = Field(default=5, ge=1, le=10)
+        mode: Literal["bm25", "dense", "hybrid"] = "hybrid"
+
+    @app.post("/kb/documents", status_code=201)
+    async def kb_ingest(payload: IngestDocument, principal: Actor):
+        raw: str | bytes = payload.content
+        fmt = payload.format
+        if fmt == "pdf_base64":
+            try:
+                raw = base64.b64decode(payload.content, validate=True)
+            except binascii.Error as exc:
+                raise HTTPException(status_code=422, detail="Invalid base64 PDF") from exc
+            fmt = "pdf"
+        try:
+            return await kb.ingest(
+                principal, doc_id=payload.doc_id, content=raw, fmt=fmt,
+                source=payload.source, roles=set(payload.roles) if payload.roles else None,
+            )
+        except Rejected as exc:
+            raise HTTPException(status_code=403 if str(exc) == "denied" else 422, detail=str(exc)) from exc
+
+    @app.get("/kb/documents")
+    def kb_list(principal: Actor):
+        return {"documents": kb.list_documents(principal)}
+
+    @app.delete("/kb/documents/{doc_id}")
+    def kb_delete(doc_id: str, principal: Actor):
+        try:
+            deleted = kb.delete(principal, doc_id)
+        except Rejected as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Document not found")
+        return {"status": "deleted", "doc_id": doc_id}
+
+    @app.post("/kb/query")
+    async def kb_query(payload: QueryKnowledge, principal: Actor):
+        try:
+            return await kb.query(principal, payload.query, limit=payload.limit, mode=payload.mode)
+        except Rejected as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
     return app
 
 

@@ -1,52 +1,52 @@
-INFO:     Started server process [97481]
+INFO:     Started server process [11351]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
-INFO:     Uvicorn running on http://127.0.0.1:63083 (Press CTRL+C to quit)
-INFO:     127.0.0.1:63089 - "GET /health HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63089 - "POST /sessions HTTP/1.1" 201 Created
-INFO:     127.0.0.1:63089 - "POST /sessions HTTP/1.1" 201 Created
-INFO:     127.0.0.1:63089 - "GET /sessions/74092270628f40d68fb0e19d04ab77e6 HTTP/1.1" 404 Not Found
-INFO:     127.0.0.1:63089 - "PUT /retail/cart/AR-1301 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63089 - "POST /sessions/74092270628f40d68fb0e19d04ab77e6/proposals HTTP/1.1" 201 Created
-INFO:     127.0.0.1:63089 - "GET /tasks/04806b9f63fc4dc2888af8e583ae1e5e HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63089 - "GET /tasks/04806b9f63fc4dc2888af8e583ae1e5e HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63089 - "POST /sessions/45b42c3b41af4dd59ed93d7e5736a9f4/proposals HTTP/1.1" 201 Created
-INFO:     127.0.0.1:63089 - "POST /sessions/45b42c3b41af4dd59ed93d7e5736a9f4/proposals HTTP/1.1" 201 Created
-INFO:     127.0.0.1:63089 - "POST /merchant/incidents HTTP/1.1" 201 Created
+INFO:     Uvicorn running on http://127.0.0.1:54557 (Press CTRL+C to quit)
+INFO:     127.0.0.1:54581 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54581 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:54581 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:54581 - "GET /sessions/6d317da2b62b4f46a600d8dcc4d4f1cb HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:54581 - "PUT /retail/cart/AR-1301 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54581 - "POST /sessions/6d317da2b62b4f46a600d8dcc4d4f1cb/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:54581 - "GET /tasks/c655e1c690ee4f2897224962975b7dff HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54581 - "GET /tasks/c655e1c690ee4f2897224962975b7dff HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54581 - "POST /sessions/d2e37e1082384ad9a411c4461df691ab/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:54581 - "POST /sessions/d2e37e1082384ad9a411c4461df691ab/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:54581 - "POST /merchant/incidents HTTP/1.1" 201 Created
 INFO:     Shutting down
 INFO:     Waiting for application shutdown.
 INFO:     Application shutdown complete.
-INFO:     Finished server process [97481]
-INFO:     Started server process [97485]
+INFO:     Finished server process [11351]
+INFO:     Started server process [11366]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
-INFO:     Uvicorn running on http://127.0.0.1:63083 (Press CTRL+C to quit)
-INFO:     127.0.0.1:63096 - "GET /health HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "POST /proposals/7875ece381cb4608920412ae85ddca0c/approve HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "POST /proposals/7875ece381cb4608920412ae85ddca0c/approve HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "GET /retail/orders HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "GET /retail/orders/CR-45F4E9810381 HTTP/1.1" 403 Forbidden
-INFO:     127.0.0.1:63096 - "GET /retail/cart HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "GET /tasks/04806b9f63fc4dc2888af8e583ae1e5e HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "POST /proposals/e7fe177f19bb49f0b6b4be9cb78c157f/approve HTTP/1.1" 409 Conflict
-INFO:     127.0.0.1:63096 - "POST /proposals/015dafb6189a44e5a8121f4044188ce6/approve HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "GET /retail/catalog/AR-1002 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "GET /merchant/incidents/5f7fd02b09b7448faa495a3f5fd4a4e8 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "POST /sessions/45b42c3b41af4dd59ed93d7e5736a9f4/proposals HTTP/1.1" 201 Created
-INFO:     127.0.0.1:63096 - "POST /proposals/91a9298c8acb44889e8c181307f3ed0d/approve HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "GET /merchant/incidents/5f7fd02b09b7448faa495a3f5fd4a4e8 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "GET /retail/orders/AR-78214 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "GET /sessions/74092270628f40d68fb0e19d04ab77e6/events HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "GET /sessions/74092270628f40d68fb0e19d04ab77e6/events HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "PUT /retail/cart/AR-1606-KING-IVORY HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "POST /sessions/74092270628f40d68fb0e19d04ab77e6/proposals HTTP/1.1" 201 Created
-INFO:     127.0.0.1:63096 - "POST /proposals/e778236898ce49ddb82e2359f05c7c33/approve HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "POST /merchant/fixtures/orders/CR-33CFBBCECE72/delivery HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "POST /sessions/74092270628f40d68fb0e19d04ab77e6/proposals HTTP/1.1" 201 Created
-INFO:     127.0.0.1:63096 - "GET /retail/orders/CR-33CFBBCECE72 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "POST /proposals/7b9f0548002943d182898a34bbebd141/approve HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63096 - "GET /retail/orders/CR-33CFBBCECE72 HTTP/1.1" 200 OK
+INFO:     Uvicorn running on http://127.0.0.1:54557 (Press CTRL+C to quit)
+INFO:     127.0.0.1:54588 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /proposals/e9dc981116d842e1a923cd92a03e3fbb/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /proposals/e9dc981116d842e1a923cd92a03e3fbb/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "GET /retail/orders/CR-827034ED5B82 HTTP/1.1" 403 Forbidden
+INFO:     127.0.0.1:54588 - "GET /retail/cart HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "GET /tasks/c655e1c690ee4f2897224962975b7dff HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /proposals/42eb0dfd2b26452fb4f67fb1c4fda5e6/approve HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:54588 - "POST /proposals/0157b9b83fae4b9fad9b1dcbaab2db0a/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "GET /retail/catalog/AR-1002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "GET /merchant/incidents/bbd2bd9e4c8c47aa853d4a9a97ff9e2d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /sessions/d2e37e1082384ad9a411c4461df691ab/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:54588 - "POST /proposals/2cb6b039c3a64cd4ae779780ec8fa5a1/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "GET /merchant/incidents/bbd2bd9e4c8c47aa853d4a9a97ff9e2d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "GET /retail/orders/AR-78214 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "GET /sessions/6d317da2b62b4f46a600d8dcc4d4f1cb/events HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "GET /sessions/6d317da2b62b4f46a600d8dcc4d4f1cb/events HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "PUT /retail/cart/AR-1606-KING-IVORY HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /sessions/6d317da2b62b4f46a600d8dcc4d4f1cb/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:54588 - "POST /proposals/1f81e30de673472f96ac3d7ee0ed8b04/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /merchant/fixtures/orders/CR-151CF02E05C4/delivery HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /sessions/6d317da2b62b4f46a600d8dcc4d4f1cb/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:54588 - "GET /retail/orders/CR-151CF02E05C4 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /proposals/6f9623fad3464e459c3cf1f039172ac4/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "GET /retail/orders/CR-151CF02E05C4 HTTP/1.1" 200 OK
 INFO:     Shutting down
 INFO:     Waiting for application shutdown.
 INFO:     Application shutdown complete.
-INFO:     Finished server process [97485]
+INFO:     Finished server process [11366]
