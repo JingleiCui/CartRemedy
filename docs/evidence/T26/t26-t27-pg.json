@@ -1,0 +1,31 @@
+{
+  "t26": {
+    "replay_status": "succeeded",
+    "snapshot_mode": "pg_current_snapshot_isolated",
+    "otel_spans": [
+      {
+        "name": "lab.fork_task",
+        "trace_id": "38de58b98ed55e54afff91587ee74e37",
+        "span_id": "c05569a48adc3e94",
+        "attributes": {
+          "cartremedy.source_task_id": "8b678bcac02049f99c0186b5f909fdea",
+          "cartremedy.fork_run_id": "90faad1be7714bbdb34abc5ac689b464",
+          "cartremedy.profile": "full",
+          "cartremedy.strategy_version": "pg-fork-v1",
+          "cartremedy.snapshot_mode": "pg_current_snapshot_isolated"
+        }
+      }
+    ],
+    "pg_tasks_unchanged": true
+  },
+  "t27": {
+    "candidate_id": "0019a73c0f3f4a469b49a0221fd99e51",
+    "loaded_in_live_turn": {
+      "name": "pg-category-inventory",
+      "version": "candidate-v1",
+      "source": "verified_candidate"
+    },
+    "turn_status": "succeeded",
+    "revoked_cleanly": true
+  }
+}

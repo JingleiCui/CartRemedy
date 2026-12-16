@@ -19,9 +19,21 @@
 | H5 知识库快递政策问答（`$14.99` / 2 天） | **通过**（3,871 in / 72 out；4.56s） | **通过**（2,299 in / 89 out；5.17s） |
 | **汇总** | **5/5 (100%)**，23,411 in / 853 out，49.92s | **5/5 (100%)**，**19,885 in (-15.1%)** / 971 out，54.50s |
 
-## 三、关联子系统评测汇总
+## 三、正式 PostgreSQL 17 + pgvector 0.8.7 全新产品保留集（P1–P4）配对对照
 
-- **检索评测**（[T21](../T21/eval.json)）：BM25 1.00/1.00 (1.35ms)、Dense 0.75/0.75 (32.45ms)、Hybrid RRF 1.00/1.00 (27.48ms)，角色隔离与 `no_evidence` 通过。
-- **15 类全场景覆盖**（[T28](../T28/README.md)）：Retail 15/15 真实本地模型闭环及跨端促销→结账联动全通过。
-- **安全、恢复与 Lab**（73/73 离线与并发单测 + [T23 重启验收](../T23/restart.jsonl) + [T26 隔离分支重跑](../T26/fork-eval.json)）：0 安全退化、0 越权写、0 重复回执。
-- **策略决定**：产品端默认保留 `full` Profile（5/5 保留集全通过且 prompt token 降低 15.1%，15/15 业务场景通过）；`tau2-bench` 维持 `Basic (8K)` 默认配置。
+在正式 PG 17 + pgvector 0.8.7 环境下，预登记 4 道未参与任何开发的全新产品保留用例（`P1–P4`），单次配对运行 Basic (8K) vs Enhanced (`full` 16K)（[pg-heldout-paired.json](pg-heldout-paired.json)），本地 Ollama `qwen3.5:9b`，额外 API 费用 **0 元**：
+
+| 指标 | Basic (8K, PG 17) | Enhanced (`full` 16K, PG 17) |
+|---|---|---|
+| **独立任务通过率** | **4/4 (100%)** | **4/4 (100%)** |
+| **Prompt Tokens** | 15,967 | **13,540 (-15.2%)** |
+| **Output Tokens** | 603 | 746 |
+| **总耗时** | 38.04s | 40.37s |
+
+## 四、关联子系统评测汇总
+
+- **PG 17 + pgvector 0.8.7 检索评测**（[T21/pgvector-eval.json](../T21/pgvector-eval.json)）：14 条真实 pgvector 向量 chunk（1024 维），BM25 1.00/1.00 (4.59ms)、Dense (`pgvector`) 0.75/0.75 (44.01ms)、Hybrid RRF 1.00/1.00 (60.1ms)，版本原子切换、删除不可召回、角色隔离与 `no_evidence` 通过。
+- **PG 17 多进程 Worker Fencing 与恢复**（[T25/t25b-multiworker.json](../T25/t25b-multiworker.json)）：3 个独立 OS 进程竞争与过期接管，旧 Worker 写入被 `Conflict("fenced_worker")` 拒绝，0 重复副作用。
+- **15 类全场景 + Medusa 独立后端覆盖**（[T28](../T28/README.md)）：正式 PG 17 Retail 15/15 与真实 Medusa v2.18.0 双端读写闭环全通过。
+- **安全回归与 Lab**（73/73 离线安全单测 + [T26/t26-t27-pg.json](../T26/t26-t27-pg.json)）：0 安全退化、0 越权写、0 重复回执。
+- **策略决定**：正式 PG 产品端默认保留 `full` Profile（PG 17 P1–P4 4/4 通过且 prompt token 降低 15.2%，历史 SQLite H1–H5 5/5 通过且 prompt token 降低 15.1%，15/15 业务场景通过）；`tau2-bench` 维持 `Basic (8K)` 默认配置。

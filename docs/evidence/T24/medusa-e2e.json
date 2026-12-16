@@ -1,0 +1,19 @@
+{
+  "medusa_version": "2.18.0",
+  "starter_commit": "9565d9d5487e470137c63824fe58c59a2098bde8",
+  "shopping_e2e": {
+    "passed": true,
+    "medusa_cart_id": "cart_01M9ZS1ZB19HWPSDTWYGDBHY3B",
+    "medusa_order_id": "order_01M9ZS2344KK9Q3PASMT6GYBC9",
+    "order_readback_http": 200
+  },
+  "merchant_inventory_e2e": {
+    "passed": true,
+    "inventory_item_id": "iitem_01M9ZRYN1F1QC0ZW47R16XQ558",
+    "location_id": "sloc_01M9ZRYMTAN9C0MF170M8QB1TC",
+    "stock_before": 1000000,
+    "stock_after": 1000007,
+    "cross_role_denied": true
+  },
+  "unsupported_aftercare_rejected": true
+}

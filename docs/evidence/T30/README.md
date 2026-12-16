@@ -1,12 +1,14 @@
-# T30 完整项目交付与干净环境验证（FR-28）
+# T30 完整项目交付与干净环境最终验证（FR-28）
 
-## 干净环境可复现验证
+## 全部技术交付门已通过
 
-- 执行命令：全新临时目录拷贝源码，链接锁定 Retail 上游后运行 `uv sync --locked --offline --python 3.12 && uv run --locked pytest -q && uv run --locked cartremedy --help`。
-- 实测结果（[clean-environment.log](clean-environment.log)）：离线安装 48 个锁定依赖（含 `pypdf`）、构建 `cartremedy==0.1.0`、**73 项离线安全与功能回归全部通过**、CLI 入口正常。
+- **正式 PostgreSQL 17.12 + pgvector 0.8.7 底座**（[T25](file:///Users/cuijinglei/PycharmProjects/CartRemedy/docs/evidence/T25/README.md)）：Docker Compose 隔离容器 + Alembic 迁移（21 张表）+ `PostgresStorage` 正式默认模式 + 真实 3 进程 `SKIP LOCKED` / `fencing_epoch` 多 Worker 治理。
+- **知识库 pgvector + 技能编排 + 隔离 Fork/OTel + 候选 Skill 复用**（[T21](../T21/pgvector-eval.json)、[T26/T27](../T26/t26-t27-pg.json)）：全链路运行在正式 PG 17 上。
+- **真实 Medusa v2.18.0 双端 E2E**（[T24](../T24/README.md)）：独立 `cartremedy_medusa` 数据库，购物结账与商家库存闭环及独立 HTTP 读回全通过。
+- **正式 PG 双端 15/15 业务旅程**（[pg-journeys.json](../T28/pg-journeys.json)、[pg-f1-f3-m4.json](../T28/pg-f1-f3-m4.json)、[pg-f3.json](../T28/pg-f3.json)、[t25a-pg.json](../T25/t25a-pg.json)）：全部 15 类 Retail 场景与跨端促销→结账闭环在正式 PG 17 上通过。
+- **正式 PG 保留集独立评测**（[pg-heldout-paired.json](../T29/pg-heldout-paired.json)）：P1–P4 Basic (8K) **4/4 (100%)** vs Enhanced (`full` 16K) **4/4 (100%, prompt token -15.2%)**，零 API 费用；历史 T19/T29 结果完整保留。
+- **干净环境离线锁文件验证**（[clean-environment-pg.log](clean-environment-pg.log)）：全新目录 `uv sync --locked --offline --python 3.12`、**73/73 离线回归**、`alembic upgrade head` 与 `cartremedy serve --help` 全部通过。
 
-## 开源交付边界与待授权阻塞
+## 唯一剩余阻塞（非技术项）
 
-- **已就绪**：双端 15/15 Retail 真实模型闭环（[T28](../T28/README.md)）、T18 六旗舰 6/6（[T18](../T18/README.md)）、T19 公开独立评测（[T19](../T19/README.md)）、T29 全产品保留集配对评测（[T29](../T29/README.md)）、T21 知识库 RAG、T22 技能/DAG 规划、T23 持久化租约与启动对账、T26 隔离 Checkpoint Fork、T27 可信记忆与验证式 Skill 生命周期、完整架构与任务证据。
-- **如实记录的环境阻塞**：T24（Medusa 真实后端）与 T25（PostgreSQL 多 Worker 真实进程）受限于本机未安装 PostgreSQL 且 Docker 守护进程未运行，已保留完整 Adapter/DDL/并发测试并标记 `Blocked`。
-- **待权利人授权项**：自有代码许可证选择、Git push 与实际公开发布均须权利人明确授权，未授权前 T15 与 T30 保持 `Blocked`，不虚报已完成公开发布。
+- 自有代码开源许可证确认及实际 `git commit / push / release` 公开发布授权尚未由权利人确认，故 T15 与 T30 保持 `Blocked`。

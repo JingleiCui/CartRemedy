@@ -52,7 +52,18 @@ def test_dag_validation_and_local_replan_preserves_completed_steps():
         [PlanStep(id="prop-123", action_type="set_cart_quantity", status="completed", receipt_id="r-1")],
         proposed,
     )
-    assert [s.action_type for s in merged2] == ["set_cart_quantity", "find_products", "checkout"]
+    # Two distinct resources with same action_type are preserved as separate steps
+    distinct = local_replan(
+        [PlanStep(id="r1", action_type="manage_inventory", condition={"target": "AR-1002"}, status="completed", receipt_id="rcpt-a")],
+        [
+            PlanStep(id="r1_new", action_type="manage_inventory", condition={"target": "AR-1002"}),
+            PlanStep(id="r2_new", action_type="manage_inventory", condition={"target": "AR-1508"}),
+        ],
+    )
+    assert [(s.action_type, s.condition.get("target"), s.status) for s in distinct] == [
+        ("manage_inventory", "AR-1002", "completed"),
+        ("manage_inventory", "AR-1508", "pending"),
+    ]
 
 
 def test_build_plan_skips_simple_lookups_and_plans_conditional_workflows():

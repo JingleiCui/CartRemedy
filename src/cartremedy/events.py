@@ -51,7 +51,7 @@ class RetailEvents:
     def _owned(self, table, principal):
         self.retail._scope(principal, "shopping")
         with self.storage.connection() as conn:
-            return [dict(row) for row in conn.execute(f"SELECT * FROM {table} WHERE owner = ? ORDER BY rowid",
+            return [dict(row) for row in conn.execute(f"SELECT * FROM {table} WHERE owner = ? ORDER BY id",
                                                        (principal.actor_id,))]
 
     def subscriptions(self, principal):
@@ -83,7 +83,7 @@ class RetailEvents:
                            else payload["price_cents"] <= subscription["max_cents"])
                     if hit and not last_match:
                         cursor = conn.execute(
-                            "INSERT OR IGNORE INTO notifications VALUES (?,?,?,?,?,?)",
+                            "INSERT INTO notifications VALUES (?,?,?,?,?,?) ON CONFLICT DO NOTHING",
                             (uuid4().hex, subscription["id"], event["id"], subscription["owner"],
                              event["product_id"], event["payload"]),
                         )

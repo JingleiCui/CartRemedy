@@ -145,7 +145,8 @@ class Controller:
             if tool.version is not None:
                 return await asyncio.to_thread(self._stage, tool, call, publish_for_host)
             with self.storage.connection() as conn:
-                conn.execute("PRAGMA query_only = ON")
+                if getattr(conn, "dialect", "sqlite") == "sqlite":
+                    conn.execute("PRAGMA query_only = ON")
                 return await self._read(conn, tool, call)
         except Rejected as exc:
             return {"status": str(exc)}
@@ -158,10 +159,11 @@ class Controller:
         reference = call.arguments["ref"]
         offset = call.arguments["offset"]
         with self.storage.connection() as conn:
-            row = conn.execute(
-                "SELECT payload FROM events WHERE task_id=? AND type='tool_result' AND json_extract(payload,'$.call_id')=?",
-                (self.task_id, reference),
-            ).fetchone()
+            rows = conn.execute(
+                "SELECT payload FROM events WHERE task_id=? AND type='tool_result'",
+                (self.task_id,),
+            ).fetchall()
+        row = next((r for r in rows if json.loads(r["payload"]).get("call_id") == reference), None)
         if not row:
             return {"status": "not_found"}
         value = row["payload"]
@@ -204,8 +206,9 @@ class Controller:
         if not all(tool and tool.parallel_read for tool in tools) or any(self._validate(call) for call in calls):
             return None
         with self.storage.connection() as conn:
-            conn.execute("PRAGMA query_only = ON")
-            conn.execute("BEGIN")
+            if getattr(conn, "dialect", "sqlite") == "sqlite":
+                conn.execute("PRAGMA query_only = ON")
+                conn.execute("BEGIN")
             task = self.storage._task(conn, self.task_id, self.principal)
             if task is None or any(task["revision"] != call.revision for call in calls):
                 return [{"status": "stale_state"} for call in calls]

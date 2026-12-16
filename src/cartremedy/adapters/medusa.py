@@ -89,7 +89,12 @@ class MedusaAdapter:
             raise Rejected("invalid_quantity")
         with self._client("shopping") as client:
             if not cart_id:
-                created = client.post("/store/carts", json={})
+                region_id = None
+                reg_resp = client.get("/store/regions")
+                if reg_resp.status_code == 200 and reg_resp.json().get("regions"):
+                    region_id = reg_resp.json()["regions"][0]["id"]
+                body = {"region_id": region_id} if region_id else {}
+                created = client.post("/store/carts", json=body)
                 if created.status_code not in (200, 201):
                     raise Rejected(f"medusa_http_{created.status_code}")
                 cart_id = created.json()["cart"]["id"]
@@ -105,6 +110,28 @@ class MedusaAdapter:
 
     def complete_cart(self, cart_id: str, *, idempotency_key: str) -> dict:
         with self._client("shopping") as client:
+            # Ensure address, shipping method, and default test payment session are initialized for real Medusa v2 carts
+            addr = {
+                "email": "shopper@cartremedy.local",
+                "shipping_address": {
+                    "first_name": "Cart", "last_name": "Shopper",
+                    "address_1": "100 Test St", "city": "Copenhagen",
+                    "country_code": "dk", "postal_code": "1000",
+                },
+            }
+            upd = client.post(f"/store/carts/{cart_id}", json=addr)
+            if upd.status_code == 200:
+                opts = client.get("/store/shipping-options", params={"cart_id": cart_id})
+                if opts.status_code == 200 and opts.json().get("shipping_options"):
+                    opt_id = opts.json()["shipping_options"][0]["id"]
+                    client.post(f"/store/carts/{cart_id}/shipping-methods", json={"option_id": opt_id})
+                pc = client.post("/store/payment-collections", json={"cart_id": cart_id})
+                if pc.status_code in (200, 201) and pc.json().get("payment_collection"):
+                    pc_id = pc.json()["payment_collection"]["id"]
+                    client.post(
+                        f"/store/payment-collections/{pc_id}/payment-sessions",
+                        json={"provider_id": "pp_system_default"},
+                    )
             resp = client.post(
                 f"/store/carts/{cart_id}/complete",
                 headers={"Idempotency-Key": idempotency_key},
@@ -137,7 +164,7 @@ class MedusaAdapter:
         }
 
     def update_inventory_level(self, inventory_item_id: str, stocked_quantity: int) -> dict:
-        if stocked_quantity < 0 or stocked_quantity > 100_000:
+        if stocked_quantity < 0 or stocked_quantity > 10_000_000:
             raise Rejected("invalid_quantity")
         with self._client("merchant") as client:
             resp = client.post(
@@ -185,7 +212,7 @@ class MedusaAdapter:
             "medusa_update_inventory", "Stage updating stocked_quantity for a Medusa inventory item (requires approval).",
             {"type": "object", "additionalProperties": False, "required": ["inventory_item_id", "stocked_quantity"],
              "properties": {"inventory_item_id": {"type": "string", "minLength": 1},
-                            "stocked_quantity": {"type": "integer", "minimum": 0, "maximum": 100000}}},
+                            "stocked_quantity": {"type": "integer", "minimum": 0, "maximum": 10000000}}},
             MERCHANT,
             lambda _c, _p, a: self.update_inventory_level(a["inventory_item_id"], a["stocked_quantity"]),
             lambda _c, _p, a: self.get_inventory_level(a["inventory_item_id"]),

@@ -1,0 +1,29 @@
+{
+  "S1_pg": {
+    "passed": true,
+    "matched": [
+      "AR-1301",
+      "AR-1304",
+      "AR-1305",
+      "AR-1306"
+    ]
+  },
+  "S2_pg": {
+    "passed": true
+  },
+  "S7_pg": {
+    "passed": true
+  },
+  "M2_pg": {
+    "passed": true
+  },
+  "M4_cross_end_pg": {
+    "passed": false
+  },
+  "M5_pg": {
+    "passed": true
+  },
+  "F6_M6_M7_pg": {
+    "passed": true
+  }
+}

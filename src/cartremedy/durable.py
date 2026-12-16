@@ -140,3 +140,145 @@ def reconcile_and_recover(storage) -> dict:
         "interrupted_to_partial": interrupted_to_partial,
         "paused_waiting": paused_waiting,
     }
+
+
+@dataclass(frozen=True)
+class ClaimedJob:
+    job_id: str
+    task_id: str
+    session_id: str
+    worker_id: str
+    fencing_epoch: int
+    attempt_count: int
+    task_revision: int
+    input_data: dict
+
+
+class PgJobQueue:
+    """PostgreSQL durable job queue using DB clock, FOR UPDATE SKIP LOCKED, monotonic fencing_epoch, and atomic effect+receipt+outbox."""
+
+    def __init__(self, storage):
+        self.storage = storage
+
+    def enqueue(
+        self,
+        task_id: str,
+        session_id: str,
+        *,
+        dedup_key: str,
+        input_data: dict | None = None,
+        priority: int = 0,
+        task_revision: int = 0,
+        max_attempts: int = 3,
+    ) -> str:
+        job_id = uuid4().hex
+        with self.storage.connection(write=True) as conn:
+            conn.execute(
+                "INSERT INTO task_jobs(id, task_id, session_id, priority, status, max_attempts, task_revision, input_json, dedup_key) "
+                "VALUES (?, ?, ?, ?, 'ready', ?, ?, ?, ?) ON CONFLICT (dedup_key) DO NOTHING",
+                (job_id, task_id, session_id, priority, max_attempts, task_revision,
+                 json.dumps(input_data or {}, ensure_ascii=False), dedup_key),
+            )
+            row = conn.execute("SELECT id FROM task_jobs WHERE dedup_key = ?", (dedup_key,)).fetchone()
+        return str(row["id"])
+
+    def claim_next(self, worker_id: str, *, ttl_seconds: int = 30) -> ClaimedJob | None:
+        with self.storage.connection(write=True) as conn:
+            row = conn.execute(
+                "SELECT id, task_id, session_id, fencing_epoch, attempt_count, task_revision, input_json "
+                "FROM task_jobs "
+                "WHERE (status = 'ready' AND available_at <= NOW()) "
+                "   OR (status = 'running' AND lease_until <= NOW() AND attempt_count < max_attempts) "
+                "ORDER BY priority DESC, available_at ASC "
+                "FOR UPDATE SKIP LOCKED LIMIT 1"
+            ).fetchone()
+            if row is None:
+                return None
+            next_epoch = int(row["fencing_epoch"]) + 1
+            next_attempt = int(row["attempt_count"]) + 1
+            conn.execute(
+                "UPDATE task_jobs SET status = 'running', lease_owner = ?, "
+                "lease_until = NOW() + make_interval(secs => ?), fencing_epoch = ?, attempt_count = ?, updated_at = NOW() "
+                "WHERE id = ?",
+                (worker_id, ttl_seconds, next_epoch, next_attempt, row["id"]),
+            )
+            return ClaimedJob(
+                job_id=row["id"], task_id=row["task_id"], session_id=row["session_id"],
+                worker_id=worker_id, fencing_epoch=next_epoch, attempt_count=next_attempt,
+                task_revision=int(row["task_revision"]), input_data=json.loads(row["input_json"]),
+            )
+
+    def heartbeat(self, job: ClaimedJob, *, ttl_seconds: int = 30) -> bool:
+        with self.storage.connection(write=True) as conn:
+            changed = conn.execute(
+                "UPDATE task_jobs SET lease_until = NOW() + make_interval(secs => ?), updated_at = NOW() "
+                "WHERE id = ? AND status = 'running' AND lease_owner = ? AND fencing_epoch = ? AND lease_until > NOW()",
+                (ttl_seconds, job.job_id, job.worker_id, job.fencing_epoch),
+            )
+            return changed.rowcount == 1
+
+    def pause(self, job: ClaimedJob, new_status: str) -> bool:
+        if new_status not in ("waiting_approval", "waiting_user", "cancelled", "partial", "failed"):
+            raise ValueError(f"Unsupported pause status: {new_status}")
+        with self.storage.connection(write=True) as conn:
+            changed = conn.execute(
+                "UPDATE task_jobs SET status = ?, lease_owner = NULL, lease_until = NULL, updated_at = NOW() "
+                "WHERE id = ? AND lease_owner = ? AND fencing_epoch = ?",
+                (new_status, job.job_id, job.worker_id, job.fencing_epoch),
+            )
+            return changed.rowcount == 1
+
+    def commit_fenced_effect(
+        self,
+        job: ClaimedJob,
+        *,
+        effect_fn,
+        receipt_id: str,
+        proposal_id: str,
+        idempotency_key: str,
+        outbox_topic: str,
+        outbox_dedup_key: str,
+    ) -> dict:
+        """Atomically verify owner/epoch/expiry in PG, run local business effect, persist receipt + outbox, and complete job."""
+        with self.storage.connection(write=True) as conn:
+            row = conn.execute(
+                "SELECT status, lease_owner, fencing_epoch, (lease_until > NOW()) AS live "
+                "FROM task_jobs WHERE id = ? FOR UPDATE",
+                (job.job_id,),
+            ).fetchone()
+            if (
+                row is None
+                or row["status"] != "running"
+                or row["lease_owner"] != job.worker_id
+                or int(row["fencing_epoch"]) != job.fencing_epoch
+                or not bool(row["live"])
+            ):
+                raise Conflict("fenced_worker")
+            effect_result = effect_fn(conn)
+            conn.execute(
+                "INSERT INTO receipts(id, proposal_id, idempotency_key, result) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT (idempotency_key) DO NOTHING",
+                (receipt_id, proposal_id, idempotency_key, json.dumps(effect_result, ensure_ascii=False)),
+            )
+            conn.execute(
+                "INSERT INTO outbox_events(id, topic, dedup_key, payload) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT (dedup_key) DO NOTHING",
+                (uuid4().hex, outbox_topic, outbox_dedup_key, json.dumps(effect_result, ensure_ascii=False)),
+            )
+            conn.execute(
+                "UPDATE task_jobs SET status = 'succeeded', lease_owner = NULL, lease_until = NULL, updated_at = NOW() "
+                "WHERE id = ?",
+                (job.job_id,),
+            )
+            return effect_result
+
+    def requeue_expired_running(self) -> list[str]:
+        """Re-queue crashed/expired running jobs automatically; never touch waiting_approval/waiting_user."""
+        with self.storage.connection(write=True) as conn:
+            rows = conn.execute(
+                "UPDATE task_jobs SET status = 'ready', lease_owner = NULL, lease_until = NULL, "
+                "available_at = NOW(), updated_at = NOW() "
+                "WHERE status = 'running' AND lease_until <= NOW() AND attempt_count < max_attempts "
+                "RETURNING id"
+            ).fetchall()
+        return [str(r["id"]) for r in rows]

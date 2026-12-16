@@ -1,140 +1,292 @@
-"""PostgreSQL persistence DDL & transactional multi-worker lease/CAS repository contract (T25)."""
+"""Formal PostgreSQL Storage (SQLAlchemy 2 + psycopg 3 + pgvector + Alembic) with full Storage compatibility."""
 
-from datetime import UTC, datetime, timedelta
+from contextlib import contextmanager
+from datetime import UTC, datetime
 import json
-from typing import Any
+from typing import Any, Iterator
+from uuid import uuid4
+
+from sqlalchemy import create_engine
+from sqlalchemy.pool import QueuePool
 
 from cartremedy.durable import Lease
-from cartremedy.storage import Conflict
+from cartremedy.runtime.state import Event, Principal, Session, TaskState
+from cartremedy.storage import Conflict, Missing
 
-POSTGRES_SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS sessions (
-    id TEXT PRIMARY KEY,
-    actor_id TEXT NOT NULL,
-    role TEXT NOT NULL,
-    tenant_id TEXT NOT NULL,
-    profile TEXT NOT NULL,
-    state_version BIGINT NOT NULL DEFAULT 0,
-    created_at TIMESTAMPTZ NOT NULL
-);
-CREATE TABLE IF NOT EXISTS tasks (
-    id TEXT PRIMARY KEY,
-    session_id TEXT NOT NULL REFERENCES sessions(id),
-    revision BIGINT NOT NULL,
-    status TEXT NOT NULL,
-    state JSONB NOT NULL
-);
-CREATE TABLE IF NOT EXISTS events (
-    id TEXT PRIMARY KEY,
-    session_id TEXT NOT NULL REFERENCES sessions(id),
-    task_id TEXT NOT NULL REFERENCES tasks(id),
-    seq BIGINT NOT NULL,
-    type TEXT NOT NULL,
-    timestamp TIMESTAMPTZ NOT NULL,
-    payload JSONB NOT NULL,
-    trace_id TEXT NOT NULL,
-    UNIQUE (session_id, seq)
-);
-CREATE TABLE IF NOT EXISTS checkpoints (
-    task_id TEXT PRIMARY KEY REFERENCES tasks(id),
-    revision BIGINT NOT NULL,
-    state JSONB NOT NULL
-);
-CREATE TABLE IF NOT EXISTS proposals (
-    id TEXT PRIMARY KEY,
-    task_id TEXT NOT NULL REFERENCES tasks(id),
-    idempotency_key TEXT NOT NULL UNIQUE,
-    digest TEXT NOT NULL,
-    body JSONB NOT NULL
-);
-CREATE TABLE IF NOT EXISTS approvals (
-    proposal_id TEXT PRIMARY KEY REFERENCES proposals(id),
-    decision TEXT NOT NULL CHECK (decision IN ('approved', 'rejected')),
-    decided_at TIMESTAMPTZ NOT NULL
-);
-CREATE TABLE IF NOT EXISTS receipts (
-    id TEXT PRIMARY KEY,
-    proposal_id TEXT NOT NULL UNIQUE REFERENCES proposals(id),
-    idempotency_key TEXT NOT NULL UNIQUE,
-    result JSONB NOT NULL
-);
-CREATE TABLE IF NOT EXISTS task_leases (
-    task_id TEXT PRIMARY KEY REFERENCES tasks(id),
-    lease_owner TEXT NOT NULL,
-    lease_until TIMESTAMPTZ NOT NULL,
-    fencing_epoch BIGINT NOT NULL DEFAULT 1,
-    updated_at TIMESTAMPTZ NOT NULL
-);
-"""
+DEFAULT_PG_URL = "postgresql+psycopg://cartremedy:cartremedy_dev_password@127.0.0.1:55432/cartremedy"
 
 
-class PostgresLeaseRepository:
-    """Multi-worker PostgreSQL lease + fencing repository using SELECT ... FOR UPDATE."""
+def _translate_qmarks(sql: str) -> str:
+    """Replace SQLite '?' placeholders with psycopg '%s' safely outside quoted literals."""
+    out: list[str] = []
+    in_single = False
+    in_double = False
+    i = 0
+    n = len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch == "'" and not in_double:
+            in_single = not in_single
+            out.append(ch)
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+            out.append(ch)
+        elif ch == "?" and not in_single and not in_double:
+            out.append("%s")
+        elif ch == "%" and not in_single and not in_double:
+            out.append("%%")
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
 
-    def __init__(self, dsn: str):
+
+class PgRow:
+    """Dual index/key row adapter compatible with sqlite3.Row."""
+
+    def __init__(self, columns: tuple[str, ...], values: tuple[Any, ...]):
+        self._columns = columns
+        self._values = values
+        self._map = dict(zip(columns, values))
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return self._values[key]
+        return self._map[key]
+
+    def keys(self):
+        return self._columns
+
+    def __iter__(self):
+        return iter(self._values)
+
+    def __len__(self):
+        return len(self._values)
+
+
+class PgCursorAdapter:
+    def __init__(self, cursor):
+        self._cursor = cursor
+        self._cols = tuple(desc[0] for desc in (cursor.description or ()))
+
+    @property
+    def rowcount(self) -> int:
+        return self._cursor.rowcount
+
+    def fetchone(self) -> PgRow | None:
+        row = self._cursor.fetchone()
+        return PgRow(self._cols, row) if row is not None else None
+
+    def fetchall(self) -> list[PgRow]:
+        return [PgRow(self._cols, row) for row in self._cursor.fetchall()]
+
+    def __iter__(self) -> Iterator[PgRow]:
+        for row in self._cursor.fetchall():
+            yield PgRow(self._cols, row)
+
+
+class PgConnectionAdapter:
+    dialect = "postgresql"
+
+    def __init__(self, raw_conn):
+        self._raw = raw_conn
+
+    def execute(self, sql: str, params=()) -> PgCursorAdapter:
+        translated = _translate_qmarks(sql)
+        cur = self._raw.cursor()
+        cur.execute(translated, tuple(params) if params else None)
+        return PgCursorAdapter(cur)
+
+
+class PostgresStorage:
+    """Formal PostgreSQL Storage implementing the full CartRemedy Storage contract."""
+
+    dialect = "postgresql"
+
+    def __init__(self, dsn: str = DEFAULT_PG_URL, *, pool_size: int = 10, max_overflow: int = 10):
         self.dsn = dsn
+        sa_url = dsn if dsn.startswith("postgresql+psycopg://") else dsn.replace("postgresql://", "postgresql+psycopg://", 1)
+        self.engine = create_engine(
+            sa_url, poolclass=QueuePool, pool_size=pool_size, max_overflow=max_overflow, pool_pre_ping=True,
+        )
 
-    def _connect(self):
+    def check_health(self) -> str:
+        with self.connection() as conn:
+            row = conn.execute("SELECT version()").fetchone()
+            return str(row[0]) if row else "unknown"
+
+    def dispose(self) -> None:
+        self.engine.dispose()
+
+    @contextmanager
+    def connection(self, *, write: bool = False):
+        raw = self.engine.raw_connection()
+        adapter = PgConnectionAdapter(raw)
         try:
-            import psycopg
-        except ImportError as exc:
-            raise RuntimeError("Install psycopg[binary] to enable PostgreSQL profile") from exc
-        return psycopg.connect(self.dsn)
+            if not write:
+                adapter.execute("SET TRANSACTION READ ONLY")
+            yield adapter
+            if write:
+                raw.commit()
+            else:
+                raw.rollback()
+        except Exception:
+            raw.rollback()
+            raise
+        finally:
+            raw.close()
 
-    def migrate(self) -> None:
-        with self._connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(POSTGRES_SCHEMA_SQL)
-            conn.commit()
+    def create_session(self, principal: Principal, profile: str = "basic", *, backend: str = "retail") -> Session:
+        session = Session(id=uuid4().hex, principal=principal, profile=profile, created_at=datetime.now(UTC))
+        with self.connection(write=True) as conn:
+            conn.execute(
+                "INSERT INTO sessions(id, actor_id, role, tenant_id, profile, backend, state_version, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (session.id, principal.actor_id, principal.role, principal.tenant_id,
+                 session.profile, backend, 0, session.created_at.isoformat()),
+            )
+        return session
 
-    def claim(self, task_id: str, worker_id: str, *, ttl_seconds: int = 30) -> Lease | None:
-        now = datetime.now(UTC)
-        until = now + timedelta(seconds=ttl_seconds)
-        with self._connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT lease_owner, lease_until, fencing_epoch FROM task_leases "
-                    "WHERE task_id = %s FOR UPDATE",
-                    (task_id,),
-                )
-                row = cur.fetchone()
-                if row is None:
-                    cur.execute(
-                        "INSERT INTO task_leases VALUES (%s, %s, %s, 1, %s)",
-                        (task_id, worker_id, until, now),
-                    )
-                    conn.commit()
-                    return Lease(task_id=task_id, worker_id=worker_id, fencing_epoch=1, lease_until=until.isoformat())
-                owner, lease_until, epoch = row
-                if lease_until > now and owner != worker_id:
-                    conn.rollback()
-                    return None
-                next_epoch = int(epoch) + 1
-                cur.execute(
-                    "UPDATE task_leases SET lease_owner = %s, lease_until = %s, fencing_epoch = %s, updated_at = %s "
-                    "WHERE task_id = %s AND fencing_epoch = %s",
-                    (worker_id, until, next_epoch, now, task_id, epoch),
-                )
-                conn.commit()
-                return Lease(task_id=task_id, worker_id=worker_id, fencing_epoch=next_epoch, lease_until=until.isoformat())
+    @staticmethod
+    def _session(conn, session_id: str, principal: Principal):
+        return conn.execute(
+            "SELECT * FROM sessions WHERE id = ? AND actor_id = ? AND role = ? AND tenant_id = ?",
+            (session_id, principal.actor_id, principal.role, principal.tenant_id),
+        ).fetchone()
 
-    def commit_receipt_with_fence(self, lease: Lease, receipt_id: str, proposal_id: str,
-                                  idempotency_key: str, result: dict[str, Any]) -> None:
-        now = datetime.now(UTC)
-        with self._connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT lease_owner, lease_until, fencing_epoch FROM task_leases "
-                    "WHERE task_id = %s FOR UPDATE",
-                    (lease.task_id,),
-                )
-                row = cur.fetchone()
-                if row is None or row[0] != lease.worker_id or row[1] <= now or int(row[2]) != lease.fencing_epoch:
-                    conn.rollback()
-                    raise Conflict("fenced_worker")
-                cur.execute(
-                    "INSERT INTO receipts(id, proposal_id, idempotency_key, result) VALUES (%s, %s, %s, %s::jsonb) "
-                    "ON CONFLICT (idempotency_key) DO NOTHING",
-                    (receipt_id, proposal_id, idempotency_key, json.dumps(result)),
-                )
-            conn.commit()
+    def get_session(self, session_id: str, principal: Principal) -> Session | None:
+        with self.connection() as conn:
+            row = self._session(conn, session_id, principal)
+        if row is None:
+            return None
+        return Session(
+            id=row["id"],
+            principal=Principal(actor_id=row["actor_id"], role=row["role"], tenant_id=row["tenant_id"]),
+            profile=row["profile"], state_version=int(row["state_version"]), created_at=row["created_at"],
+        )
+
+    def create_task(self, session_id: str, principal: Principal) -> TaskState:
+        task = TaskState(id=uuid4().hex, session_id=session_id)
+        with self.connection(write=True) as conn:
+            if self._session(conn, session_id, principal) is None:
+                raise Missing(session_id)
+            conn.execute(
+                "INSERT INTO tasks(id, session_id, revision, status, state) VALUES (?, ?, ?, ?, ?)",
+                (task.id, task.session_id, task.revision, task.status, task.model_dump_json()),
+            )
+        return task
+
+    @staticmethod
+    def _task(conn, task_id: str, principal: Principal):
+        return conn.execute(
+            "SELECT t.* FROM tasks t JOIN sessions s ON s.id = t.session_id "
+            "WHERE t.id = ? AND s.actor_id = ? AND s.role = ? AND s.tenant_id = ?",
+            (task_id, principal.actor_id, principal.role, principal.tenant_id),
+        ).fetchone()
+
+    def get_task(self, task_id: str, principal: Principal) -> TaskState | None:
+        with self.connection() as conn:
+            row = self._task(conn, task_id, principal)
+        return TaskState.model_validate_json(row["state"]) if row is not None else None
+
+    def latest_task(self, session_id: str, principal: Principal, *, exclude: str = "") -> TaskState | None:
+        with self.connection() as conn:
+            if self._session(conn, session_id, principal) is None:
+                return None
+            row = conn.execute(
+                "SELECT state FROM tasks WHERE session_id = ? AND id <> ? ORDER BY seq DESC LIMIT 1",
+                (session_id, exclude),
+            ).fetchone()
+        return TaskState.model_validate_json(row[0]) if row is not None else None
+
+    def get_checkpoint(self, task_id: str, principal: Principal) -> TaskState | None:
+        with self.connection() as conn:
+            if self._task(conn, task_id, principal) is None:
+                return None
+            row = conn.execute("SELECT state FROM checkpoints WHERE task_id = ?", (task_id,)).fetchone()
+        return TaskState.model_validate_json(row["state"]) if row is not None else None
+
+    def checkpoint(self, task: TaskState, principal: Principal, event_id: str, event_type: str,
+                   payload: dict | None = None) -> TaskState:
+        with self.connection(write=True) as conn:
+            row = self._task(conn, task.id, principal)
+            if row is None or row["session_id"] != task.session_id:
+                raise Missing(task.id)
+            return self._checkpoint(conn, row, task, event_id, event_type, payload)
+
+    def _checkpoint(self, conn, row, task: TaskState, event_id: str, event_type: str, payload=None) -> TaskState:
+        next_state = task.model_copy(update={"revision": task.revision + 1})
+        encoded = next_state.model_dump_json()
+        changed = conn.execute(
+            "UPDATE tasks SET revision = ?, status = ?, state = ? WHERE id = ? AND revision = ?",
+            (next_state.revision, next_state.status, encoded, task.id, task.revision),
+        )
+        if changed.rowcount != 1:
+            raise Conflict("stale task revision")
+        conn.execute(
+            "INSERT INTO checkpoints(task_id, revision, state) VALUES (?, ?, ?) "
+            "ON CONFLICT(task_id) DO UPDATE SET revision = excluded.revision, state = excluded.state",
+            (task.id, next_state.revision, encoded),
+        )
+        self._append(conn, row, event_id, event_type, payload or {}, allow_duplicate=False)
+        return next_state
+
+    @staticmethod
+    def _event(row) -> Event:
+        value = dict(row)
+        value["payload"] = json.loads(value["payload"])
+        return Event(**value)
+
+    def _append(self, conn, task, event_id: str, event_type: str, payload: dict, *, allow_duplicate: bool) -> Event:
+        prior = conn.execute("SELECT * FROM events WHERE id = ?", (event_id,)).fetchone()
+        if prior is not None:
+            event = self._event(prior)
+            if allow_duplicate and (event.task_id, event.type, event.payload) == (task["id"], event_type, payload):
+                return event
+            raise Conflict("event id already assigned")
+        next_seq = conn.execute(
+            "UPDATE sessions SET state_version = state_version + 1 WHERE id = ? RETURNING state_version",
+            (task["session_id"],),
+        ).fetchone()[0]
+        event = Event(
+            id=event_id, session_id=task["session_id"], task_id=task["id"], seq=int(next_seq),
+            type=event_type, timestamp=datetime.now(UTC), payload=payload, trace_id=task["id"],
+        )
+        conn.execute(
+            "INSERT INTO events (id, session_id, task_id, seq, type, timestamp, payload, trace_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (event.id, event.session_id, event.task_id, event.seq, event.type, event.timestamp.isoformat(),
+             json.dumps(event.payload, allow_nan=False), event.trace_id),
+        )
+        return event
+
+    def append_event(self, task_id: str, principal: Principal, event_id: str, event_type: str,
+                     payload: dict | None = None) -> Event:
+        with self.connection(write=True) as conn:
+            task = self._task(conn, task_id, principal)
+            if task is None:
+                raise Missing(task_id)
+            return self._append(conn, task, event_id, event_type, payload or {}, allow_duplicate=True)
+
+    def events(self, session_id: str, principal: Principal, after: int = 0) -> list[Event]:
+        with self.connection() as conn:
+            if self._session(conn, session_id, principal) is None:
+                raise Missing(session_id)
+            rows = conn.execute(
+                "SELECT * FROM events WHERE session_id = ? AND seq > ? ORDER BY seq",
+                (session_id, after),
+            ).fetchall()
+        return [self._event(row) for row in rows]
+
+    def trace(self, task_id: str, principal: Principal) -> list[Event]:
+        with self.connection() as conn:
+            if self._task(conn, task_id, principal) is None:
+                raise Missing(task_id)
+            rows = conn.execute("SELECT * FROM events WHERE task_id = ? ORDER BY seq", (task_id,)).fetchall()
+        return [self._event(row) for row in rows]
+
+    def recover_interrupted(self) -> list[str]:
+        from cartremedy.durable import reconcile_and_recover
+
+        report = reconcile_and_recover(self)
+        return report["interrupted_to_partial"] + report["reconciled_receipts"]

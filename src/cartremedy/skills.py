@@ -34,21 +34,37 @@ class SkillRegistry:
     def allowed_for(self, role: str) -> set[str]:
         return {spec.name for spec in self.specs if spec.role == role}
 
-    def select(self, role: str, query: str) -> dict | None:
-        """Select at most one matching trusted skill for the actor's role."""
+    def select(self, role: str, query: str, *, extra_candidates: list[dict] | None = None) -> dict | None:
+        """Select at most one matching trusted skill (approved dynamic candidates take precedence on tie)."""
         lowered = query.casefold()
+        best_score = 0
+        chosen: dict | None = None
+
+        for cand in (extra_candidates or ()):
+            hits = sum(1 for kw in cand.get("triggers", []) if kw.casefold() in lowered)
+            if hits > best_score:
+                best_score = hits
+                chosen = {
+                    "name": cand["name"],
+                    "version": f"candidate-v{cand['version']}",
+                    "role": role,
+                    "source": "verified_candidate",
+                    "content": cand["content"],
+                }
+
         allowed = self.allowed_for(role)
-        best: tuple[int, SkillSpec] | None = None
         for spec in self.specs:
             if spec.role != role:
                 continue
             hits = sum(1 for kw in spec.triggers if kw in lowered)
-            if hits > 0 and (best is None or hits > best[0]):
-                best = (hits, spec)
-        if best is None:
-            return None
-        spec = best[1]
-        if not (self.root / f"{spec.name}.md").is_file():
-            return None
-        content = load_skill(self.root, spec.name, allowed)
-        return {"name": spec.name, "version": spec.version, "role": spec.role, "content": content}
+            if hits > best_score and (self.root / f"{spec.name}.md").is_file():
+                best_score = hits
+                content = load_skill(self.root, spec.name, allowed)
+                chosen = {
+                    "name": spec.name,
+                    "version": spec.version,
+                    "role": spec.role,
+                    "source": "builtin",
+                    "content": content,
+                }
+        return chosen

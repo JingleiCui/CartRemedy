@@ -1,0 +1,151 @@
+{
+  "protocol": "T29-formal-PG17-heldout-paired",
+  "model": "qwen3.5:9b",
+  "api_budget_yuan": 0,
+  "basic": {
+    "profile": "basic",
+    "storage": "postgresql-17+pgvector",
+    "passed": 4,
+    "total": 4,
+    "pass_rate": 1.0,
+    "total_input_tokens": 15967,
+    "total_output_tokens": 603,
+    "total_seconds": 38.04,
+    "cases": {
+      "P1_travel_compare": {
+        "passed": true,
+        "matched": [
+          "AR-1804",
+          "AR-1805"
+        ],
+        "seconds": 14.96,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 3,
+          "tools": 1,
+          "input_tokens": 4295,
+          "output_tokens": 261
+        }
+      },
+      "P2_roller_checkout": {
+        "passed": true,
+        "seconds": 13.33,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 3,
+          "tools": 2,
+          "input_tokens": 4152,
+          "output_tokens": 211
+        }
+      },
+      "P3_sql_travel_count": {
+        "passed": true,
+        "expected": 7,
+        "seconds": 5.73,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 2,
+          "tools": 1,
+          "input_tokens": 3648,
+          "output_tokens": 74
+        }
+      },
+      "P4_pgvector_kb_qa": {
+        "passed": true,
+        "seconds": 4.02,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 2,
+          "tools": 1,
+          "input_tokens": 3872,
+          "output_tokens": 57
+        }
+      }
+    }
+  },
+  "enhanced": {
+    "profile": "full",
+    "storage": "postgresql-17+pgvector",
+    "passed": 4,
+    "total": 4,
+    "pass_rate": 1.0,
+    "total_input_tokens": 13540,
+    "total_output_tokens": 746,
+    "total_seconds": 40.37,
+    "cases": {
+      "P1_travel_compare": {
+        "passed": true,
+        "matched": [
+          "AR-1804",
+          "AR-1805"
+        ],
+        "seconds": 16.66,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 3,
+          "tools": 1,
+          "input_tokens": 3472,
+          "output_tokens": 374
+        }
+      },
+      "P2_roller_checkout": {
+        "passed": true,
+        "seconds": 15.35,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 3,
+          "tools": 2,
+          "input_tokens": 5389,
+          "output_tokens": 268
+        }
+      },
+      "P3_sql_travel_count": {
+        "passed": true,
+        "expected": 7,
+        "seconds": 3.68,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 2,
+          "tools": 1,
+          "input_tokens": 1967,
+          "output_tokens": 54
+        }
+      },
+      "P4_pgvector_kb_qa": {
+        "passed": true,
+        "seconds": 4.68,
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 2,
+          "tools": 1,
+          "input_tokens": 2712,
+          "output_tokens": 50
+        }
+      }
+    }
+  }
+}

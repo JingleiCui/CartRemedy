@@ -1,11 +1,15 @@
-# T25 PostgreSQL 与多 Worker 执行治理（FR-23）— Blocked（缺少本地 PostgreSQL 服务）
+# T25 PostgreSQL 正式存储与多 Worker 执行治理（Completed）
 
-## 已完成实现与并发验证
+## T25-A：PostgreSQL 17.12 + pgvector 0.8.7 正式数据底座
 
-- **PostgreSQL 持久化与租约契约**（`src/cartremedy/storage/postgres.py`）：提供完整可复现 PostgreSQL DDL（`sessions`/`tasks`/`events`/`checkpoints`/`proposals`/`approvals`/`receipts`/`task_leases`）及基于 `SELECT ... FOR UPDATE` + `fencing_epoch` + `ON CONFLICT (idempotency_key) DO NOTHING` 的 `PostgresLeaseRepository`。
-- **双 Worker 并发竞争验证**（`tests/test_t24_t25_backends.py` + `tests/test_t23_durable.py`，70/70 通过）：在 SQLite WAL 模式下使用真实多线程并发竞争同一任务租约，仅 1 个 Worker 获胜（`fencing_epoch=1`），租约过期接管递增 epoch，旧 Worker 写入被 `Conflict("fenced_worker")` 拒绝，SQLite 轻量模式零退化。
+- **隔离环境**：[docker-compose.yml](../../../docker-compose.yml)（`pgvector/pgvector:pg17`，端口 `127.0.0.1:55432`，独立库 `cartremedy` 与 `cartremedy_medusa`），Alembic 迁移 [0001_initial_pg.py](../../../alembic/versions/0001_initial_pg.py) 创建全部 21 张正式表。
+- **正式接入**：[postgres.py](../../../src/cartremedy/storage/postgres.py) 实现完整 `PostgresStorage`（SQLAlchemy 2 连接池、`SET TRANSACTION READ ONLY`、完整 Storage 契约）；[cli.py](../../../src/cartremedy/cli.py) 默认 `--storage postgres`（不可达即拒绝启动，不静默回退），SQLite 仅显式 `--storage lite`。
+- **真实 PG 验收**（[t25a-pg.json](t25a-pg.json)）：Alembic 升降级重建、`fail_closed: true`、`cas_blocked: true`、事务回滚，以及 Qwen3.5:9b 在正式 PG 上的 **F2 结账** 与 **F5 补货** 闭环均通过，独立读回 3 笔回执与 54 条事件。
 
-## 真实环境阻塞
+## T25-B：真实多进程 Multi-Worker 竞争、续租、Fencing 与效果事务
 
-- 探针检查结果：本机未安装 PostgreSQL（`psql`/`pg_isready`/`postgres` 未找到）且 Docker 守护进程未启动，无法执行真实 PostgreSQL 双进程多 Worker 集成测试。
-- 按原则不以 SQLite 替代 PostgreSQL 真实集成验收，T25 标记 `Blocked`，保留完整 DDL/Repository 代码与并发单测，继续推进 T26/T27/T28/T29/T30。
+- **实现**：[durable.py](../../../src/cartremedy/durable.py) 新增 `PgJobQueue`，基于 PG `NOW()` 时钟、`FOR UPDATE SKIP LOCKED`、单调 `fencing_epoch`、过期禁止续租及同事务 `effect + receipt + outbox` 原子提交。
+- **真实 3 进程 PG 验收**（[t25b-multiworker.json](t25b-multiworker.json)）：
+  - `proc-A` 与 `proc-B` 并发竞争同一 `task_jobs` 行，仅 `proc-A` 领取成功（`epoch=1`），`proc-B` 跳过。
+  - 2s 租约过期后 `proc-C` 接管（`epoch=2`，`heartbeat=true`），原子提交 `AR-1002` 补货 +4、1 条回执、1 条 outbox。
+  - `proc-A` 延迟醒来尝试以旧 `epoch=1` 写入 +99 库存被 `Conflict("fenced_worker")` 拦截，库存保持 `4`；`waiting_approval` 任务保持暂停不被领取；过期崩溃任务经 `requeue_expired_running` 自动重排并由新 Worker 领取。

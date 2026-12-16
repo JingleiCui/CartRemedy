@@ -24,24 +24,36 @@
 | T18 | Quality | 六旗舰真实模型端到端验收 | T17,T12 | Completed |
 | T19 | Quality | 独立冻结测试、对照与结果发布材料 | T17,T18 | Completed |
 | T20 | Full | 全场景能力盘点与真实交互矩阵 | T08,T09,T10,T12,T14 | Completed |
-| T21 | Full | 文档知识库、混合检索与证据检索 | T07,T20 | Completed |
-| T22 | Full | 领域技能、复杂意图与任务编排 | T17,T20 | Completed |
-| T23 | Full | 持久任务、自动恢复、事件调度 | T11,T20 | Completed |
-| T24 | Full | Medusa 本地后端探针与 Adapter | T01,T06,T20 | Blocked |
-| T25 | Full | PostgreSQL 持久化与多 Worker 治理 | T23,T20 | Blocked |
-| T26 | Full | Lab 分支执行、故障库与策略评测 | T13,T23 | Completed |
+| T21 | Full | 文档知识库、混合检索与证据检索 | T07,T20,T25-A | Completed |
+| T22 | Full | 领域技能、复杂意图与任务编排 | T17,T20,T25-A | Completed |
+| T23 | Full | 持久任务、自动恢复、事件调度 | T11,T20,T25-A,T22 | Completed |
+| T24 | Full | Medusa 本地后端探针与 Adapter | T01,T06,T20,T25-A | Completed |
+| T25 | Full | PostgreSQL 正式存储与多 Worker 治理（父任务） | T25-A,T25-B | Completed |
+| T25-A | Full | PostgreSQL 连接、迁移及全部正式业务持久层 | T20,T04 | Completed |
+| T25-B | Full | 真实多 Worker 领取、续租、fencing、效果事务 | T25-A,T23 | Completed |
+| T26 | Full | Lab 分支执行、故障库与策略评测 | T13,T22,T23,T25-B | Completed |
 | T27 | Full | 可信长期记忆与验证式 Skill 复用 | T21,T22,T26 | Completed |
-| T28 | Full | 双端完整业务旅程与跨环境验证 | T18,T21,T22,T23,T24,T25,T27 | Completed |
+| T28 | Full | 双端完整业务旅程与跨环境验证 | T18,T21,T22,T23,T24,T25,T26,T27 | Completed |
 | T29 | Full | 全量场景质量、安全与成本评测 | T19,T26,T28 | Completed |
 | T30 | Full | 完整项目交付、文档与可复现演示 | T29 | Blocked |
 
 ## 当前执行规则（完整建设；覆盖旧开发批次限制）
 
 - 用户已明确授权本地、零付费、已确定范围内的连续研发、调试和验证。取消每场景固定两次、每批固定调用数/轮数及逐批重新授权的开发限制。既往实际运行次数和结果仍是历史事实；不修改历史日志。产品运行时的 step/tool/token/time 与有界重试限制、正式评测预登记及固定协议继续有效。
-- 本地开发依赖就绪即继续；当前首个任务 T20。T15 已完成技术及质量门，仅许可证与实际公开发布授权未解决；不依赖 T15 的 T20–T30 可继续。不为例行进度汇报暂停，不因一个模块阻塞停止其他独立任务。完成一个任务后更新本表及对应证据，继续下一就绪任务。无新诊断价值的相同失败不盲目复测。涉及付费、真实外部交易、不可逆操作、实质需求/安全边界变更、许可证选择和实际公开发布才另行授权。
+- 本地开发依赖就绪即继续；当前优先执行 T25-A；T20 已完成，不重复盘点。T15 已完成技术及质量门，仅许可证与实际公开发布授权未解决；不依赖 T15 的 T20–T30 可继续。不为例行进度汇报暂停，不因一个模块阻塞停止其他独立任务。完成一个任务后更新本表及对应证据，继续下一就绪任务。无新诊断价值的相同失败不盲目复测。涉及付费、真实外部交易、不可逆操作、实质需求/安全边界变更、许可证选择和实际公开发布才另行授权。
 - T18 六旗舰 6/6 是开发验收（含历史失败与修复），不是独立成功率；T19 5 题单次配对均为 1/5，保留全部历史结果，不重启 T18/T19 追逐分数。Benchmark 默认 Basic 8K，Enhanced 为可选；产品 full 16K 保留其既有验证，不能混为一谈。T29 使用未参与优化的新独立用例，若不足如实记录；本地开发只用 train/dev 或明确标注的回归集。修改影响历史证据时复核对应路径，不必全量重跑。
-- 文档平铺：`docs/spec.md`、`docs/clarify.md`、`docs/plan.md`、`docs/tasks.md`；`AGENTS.md`、`README.md` 保留根目录，证据在 `docs/evidence/`。若仓库实际尚未移动，先安全核对并移动、修复链接，不维护两套规格。当前完整建设 FR-18–28 与技术方案应已合并；启动 T20 前检查实际 plan/spec/clarify/evaluation/constitution/AGENTS 的对应内容，仅补缺或消除冲突，不重新生成整套文档。本任务表唯一权威，其他文件只维护其独立职责。
-- 不把架构计划冒充已实现。已有正确机制复用，新增实现以实际上游接口、许可证、测试证据及产品业务价值为准。所有新增任务初始 Pending；无实际验收证据不得标 Completed。
+- 文档平铺：`docs/spec.md`、`docs/clarify.md`、`docs/plan.md`、`docs/tasks.md`；`AGENTS.md`、`README.md` 保留根目录，证据在 `docs/evidence/`。若仓库实际尚未移动，先安全核对并移动、修复链接，不维护两套规格。采用本次完整替换的 spec/plan/clarify/research；只纠正 AGENTS、constitution、evaluation 等仍与当前决策冲突的句子，不重写整套文档。本任务表唯一权威，其他文件只维护其独立职责。
+- 不把架构计划冒充已实现。已有正确机制复用，新增实现以实际上游接口、许可证、测试证据及产品业务价值为准。无实际验收证据不得标 Completed。
+
+## 当前收尾优先级（2026-12-16，基线 328f4e2）
+
+本表保留全部旧阶段真实成果。T01–T14、T16–T20 的历史验收保持完成；T15 仅 MVP 发布授权未决。T21–T23、T26–T29 的 Retail/SQLite 实际成果仍有效，正式交付要求变化后仅重新开放未满足的验收门，不撤销历史结果、不重做已验收功能。Verifying 表示已有实现需补齐或核验；Blocked 表示存在真实依赖或环境阻塞；旧环境探针不是当前机器状态的证明。
+
+- 唯一正式服务端模式是 PostgreSQL，SQLite 仅显式 lite；Medusa 是独立电商后端，属于完整交付必需范围。T25-A→T21/T22→T23→T25-B；T24 在 T25-A 后可独立推进；随后 T26、T27、T28、T29、T30。父任务 T25 在 A/B 都通过后收口。不要因 T15 或许可证暂停本地研发。
+- 不再执行全仓盘点或新增审计报告。直接使用 plan 对应章节与 research 固定源码入口，针对已定位的缺口实现和验证。源码定位只作为阅读入口，不要求照抄上游或创建同名类。文档面向人阅读，源码和 SQL 实现留在实际代码文件。
+- 本次远端 `cli.py` 仅创建 SQLite Storage 和 Retail；`storage/postgres.py` 仅提供部分 DDL/租约/回执方法；`pyproject.toml` 未声明 PostgreSQL 驱动/ORM/迁移依赖。不是启动 Docker 就能完成 T25。`api.py` 已调用 build_plan/local_replan 和 builtin SkillRegistry，但 plan 未作为 run_turn 的显式输入；`durable.py` 启动扫描无回执任务转 partial；`lab.py` 当前复制 SQLite 文件再跑；候选 Skill 的激活是否影响正常模型输入尚需核实。详见 plan、research 的实际链接。不得将这些观察扩写成未审计的结论。
+- 本地环境先检查已安装 PostgreSQL、Docker Desktop 和实际服务连接；优先使用已存在的可用服务或项目隔离容器。不重装、不删除现有数据库；数据库名称/账号与已有项目隔离。若 Docker 已安装未运行，请用户只启动 Desktop；环境健康后自主完成工程工作。无效的重复试验仍应停止，但不设开发批次硬上限。
+- T28 必须在正式 PG/Retail 模式复核 15 场景，并完成 Medusa 正常 Agent 入口的核心购物/库存链；历史 lite 的 15/15 不外推到新模式。T29 保留 T19/T29 历史测试，不针对它们调参；正式配置冻结后使用未见独立产品案例，另行评估并发、检索、恢复。T30 不再以仅许可证阻塞描述未完成的工程验收。
 
 ## T01 上游 Retail（FR-01/04/07, R01/R02/R05）
 范围 upstream manifest、隔离探针与测试，不重写商城。核对许可证/NOTICE/assets、commit SHA、锁文件、业务 read、购物车、商家 staging、双端共享 catalog、持久化、订单/售后缺口及 UI schema，明确可脱离 Claude 的接口。验收：无付费调用的业务读与变更测试证据；记录复用文件、实际接口、最小增量；无法满足关键需求则 Blocked 并给替代路径。验证：上游指定测试/独立 smoke，保存命令和 stdout。实际：`bash probes/retail.sh` 含 40 项上游测试和独立无网 smoke。已确认共享 catalog、会话隔离及持久化/售后/鉴权缺口和 UI 合同。证据：[T01](evidence/T01/README.md)。
@@ -124,41 +136,82 @@
 依赖 T07/T20。参考已有 RAGFlow/成熟解析库的文档解析、chunk metadata 与混合召回，复用本地 embedding/BM25/RRF；增加可复现导入 PDF/Markdown/商品说明和版本化政策、增量更新/删除、按主体/文档版本过滤、证据引用及检索失败反馈；可选本地 cross-encoder 经开发集证据决定是否默认。无需从零实现解析器或强制 ES。实时价格/库存仍走 API。验收：真实文档导入、更新/删除后索引一致，权限/版本反例、来源可追溯；开发查询覆盖同义、相近但不适用规则、多条件、无答案，分别报告 BM25/dense/RRF/(实际启用重排) Recall@K/MRR 与延迟，至少一条真实模型带证据客服/商家任务。图片解析如缺依赖用明确降级，不宣称 OCR 完整。
 **实际结果**：新增 SQLite 迁移 #7（`kb_documents`/`kb_chunks`）、`src/cartremedy/knowledge.py`（`pypdf`+Markdown/JSON/Text、原子版本切换、删除、权限/版本双端过滤、摘要去重与 `ocr_unavailable` 降级）、`search_knowledge` 工具及 `/kb/*` API。本地 `qwen3-embedding:0.6b` 评测 BM25 1.0/1.0 (1.35ms)、Dense 0.75/0.75 (32.45ms)、Hybrid RRF 1.0/1.0 (27.48ms)，角色隔离与 `no_evidence` 通过，Qwen3.5:9b 真模型带 PDF 引用回答通过，62 项离线测试通过。证据：[T21](evidence/T21/README.md)。
 
+### 本轮补齐（plan §4；research ED-R09/10）
+沿用 `knowledge.py`、pypdf、已有 BM25/RRF 与知识 API，不重写导入。将文档版本、chunk、向量及引用迁入正式 PG；pgvector 实际执行向量召回，BM25 保留原算法，RRF 使用稳定 chunk ID 融合。权限和 active version 在两路召回前限制、返回时再次校验；索引刷新按版本失效，不跨租户复用。新版本先完成解析/embedding，短事务原子切换；删除后即不可检索，扫描 PDF 明确降级。验收：真实 PG 导入、更新、删除、并发读取旧/新完整版本、权限反例及真实 PDF 引用问答；记录 dense 查询实际执行、向量维度及索引策略；保留原始检索 4 类小样本结果，不以 1.0 宣称泛化。若没有证据不增加 OCR/重排/ES。
+
 ## T22 复杂意图、领域 Skills 与工具编排（FR-20；Completed）
 依赖 T17/T20。优先利用 Anthropic Commerce Skills/grounding、Pi hooks、Codex 运行边界与按需上下文；为 Shopping/Merchant 加载可信技能索引、任务阶段前置关系及最小高信号工具结果。复杂任务维护 typed goals/constraints/dependencies、局部重规划、用户变更、条件分支和无进展反馈；简单任务不启动独立 planner。明确工具提案/执行契约及读写依赖，独立读可并行、写串行；候选扩展有限，权限由程序强制。验收：未见开发表达、多目标/条件/变更、缺信息追问、无关工具/空结果/失效事实、已完成项保护；真实模型和独立业务谓词验证，并记录与稳定基线的取舍。不要把题目 ID、答案或隐藏条件编进策略；不为抽象新造冗余类。
 **实际结果**：新增 5 份按角色隔离的可信领域技能（`skills/domain/`）、按需单技能选择器 `src/cartremedy/skills.py` 与轻量 DAG/局部重规划 `src/cartremedy/planner.py`，并将 `nudge_unverified` 收敛至 `has_write_intent`。65 项离线测试全部通过，Qwen3.5:9b 真实模型 S1 多商品比较与 SQLite 实时核验通过。证据：[T22](evidence/T22/README.md)。
+
+### 本轮补齐（plan §5；research ED-R01–05）
+保留 `runtime/loop.py`、`api.py`、`governance.py`、`planner.py`、`skills.py` 已有机制。重点不是另建 Planner：把已存在的 plan 和 Goal/Constraint/PlanStep 真正接入每轮决策与状态更新；普通查询走原 Loop，复杂意图使用模型按需结构化提取，程序校验目标来源、依赖和条件。不得以关键词模板作为唯一复杂意图理解；当前 `build_plan` 固定分支可作为领域先验。工具执行结果绑定具体 step/goal/对象/操作摘要，满足依赖才可执行高风险变更；`local_replan` 保留已验证效果，不能仅按 action_type 去掉另一个资源的同类步骤，也不能静默删除缺失依赖。Context 每轮从权威状态重建，先确定性投影、去重、归档，工具结果保持配对；必要时才摘要，保护约束、身份、审批、回执。阶段候选可扩展但权限不可扩展；技能与内存按需载入。验收至少包括两个不同商品/订单的同类操作、条件分支、用户修改约束、前置步骤未完成、错误工具反馈、长历史续接；真实模型从正常入口触发 plan→tool→step transition→局部重规划，并记录实际上下文和 token。既有成功配置及 Provider 恢复策略无回归，不要求复杂机制用于所有简单任务。
 
 ## T23 Durable Execution 与主动任务（FR-21；Completed）
 依赖 T11/T20。沿用已实现审批/receipt/checkpoint/SSE，明确 durable step 状态机与恢复入口；对可安全恢复的运行任务自动扫描、对账、重排，等待用户/审批仍暂停；实现持久化订阅/事件消费、重试分类、租约接口及取消。模型非确定性决策只在尚未提交的步骤重新生成；外部写未知必须对账。验收：真实 kill/restart 在写前、写后回执前、审批等待、事件重放；无重复副作用、版本校验、续接保留约束、提醒去重；长任务自动恢复范围如实记录。单进程先实现契约，T25 再多 Worker。
 **实际结果**：新增 SQLite 迁移 #8（`task_leases`）与 `src/cartremedy/durable.py`（`LeaseManager` 租约/Fencing Token、`reconcile_and_recover` 启动扫描与回执对账），接入 `cli.py` 启动；并在 `adapters/commerce.py` 注册 S7 订阅/提醒/取消工具。68 项离线测试与进程级重启/故障注入/SSE 验收全部通过。证据：[T23](evidence/T23/README.md)。
 
-## T24 独立开源电商后端 Medusa（FR-22；Blocked）
-依赖 T01/T06/T20。先做隔离 probe：固定官方版本、许可/seed/支付沙箱、接口与订单/库存/价格/退换货权限、幂等及版本能力；优先官方 starter、admin/store API 与业务 workflow，不重写电商。实现最小 Commerce Adapter 契约，映射商品/规格/库存/购物车/模拟订单与可支持的售后/商家变更，真实独立后端读写验证。Retail 继续作为默认轻量沙箱，Medusa 为独立环境；每个 session 明确 backend，禁止双写或共用混淆数据源，外部写未知不盲重试。验收：本地真实后端至少购物车/订单和商家库存两条完整读写链；列出不支持操作并安全拒绝，实际 API/许可/版本证据。若关键 API 无法满足，先核实官方可替代接口/适配方式；记录真实 blocker，继续其他任务，不自行重造商城。
-**实际结果**：已实现 `src/cartremedy/adapters/medusa.py`（独立 `medusa` 命名空间、Medusa v2 Store/Admin REST 映射、审批/版本/角色治理、不支持能力 `unsupported_on_medusa` 安全拒绝）并通过确定性契约测试。**真实阻塞**：本机无运行中的 PostgreSQL 或 Docker 守护进程，无法启动本地 Medusa 实例完成真实后端端到端验收；不将 Mock 冒充真后端，标记 Blocked。证据：[T24](evidence/T24/README.md)。
+### 本轮补齐（plan §6；research ED-R08/11）
+`durable.py` 当前 startup reconciliation 无回执时将 running 转 partial，不能视为自动续跑。保留显式续接；对可安全恢复的任务增加持久 ready/running/waiting/unknown/terminal 生命周期与真实调度。可恢复输入、模型未提交阶段、步骤 checkpoint、操作 intent 与 receipt 持久化；恢复后基于未完成步骤重新调用模型，不重做已验证效果。等待澄清/审批不占用 Worker，重复 host 事件不产生额外 job。API 提交任务、worker 推进、SSE 从持久事件读取，取消在安全边界生效。订阅与通知通过持久 outbox/去重消费。验收：真实进程在模型前、工具执行前、已批准本地写后响应丢失时被终止；重启无需用户手工点击即可恢复可恢复任务并验证，等待审批不自动写；receipt 存在仍需目标独立核验，不能凭 plan 无 pending 就标 succeeded。先 PG 单 worker 后 T25-B。
 
-## T25 PostgreSQL 与多 Worker 执行治理（FR-23；Blocked）
-依赖 T23/T20。保留 SQLite 零配置模式；通过现有 repository/事务接口增加 PostgreSQL profile，任务领取使用事务、CAS/lease + fencing token、heartbeat、唯一幂等约束，事务内事件与回执；需要异步通知时先用 DB/现有事件机制，Redis/Celery 仅在证据表明必要时采用成熟库。验收：两个真实 worker 竞争同一任务、租约过期、旧 worker 写入拒绝、重启恢复、事务回滚、重复事件/审批、不重复本地效果；SQLite 回归不退化。外部 API 仍独立事务域，不宣传通用 exactly-once。
-**实际结果**：已实现 `src/cartremedy/storage/postgres.py`（完整 PG DDL + `SELECT ... FOR UPDATE` 租约与 `fencing_epoch` 提交）并通过双线程租约竞争与 SQLite 回归测试（70/70）。**真实阻塞**：本机未安装 PostgreSQL 且 Docker 守护进程未运行，无法执行真实 PG 进程级验收，标记 Blocked。证据：[T25](evidence/T25/README.md)。
+## T24 独立开源电商后端 Medusa（FR-22；Completed）
+依赖 T01/T06/T20。先做隔离 probe：固定官方版本、许可/seed/支付沙箱、接口与订单/库存/价格/退换货权限、幂等及版本能力；优先官方 starter、admin/store API 与业务 workflow，不重写电商。实现最小 Commerce Adapter 契约，映射商品/规格/库存/购物车/模拟订单与可支持的售后/商家变更，真实独立后端读写验证。Retail 继续作为默认轻量沙箱，Medusa 为独立环境；每个 session 明确 backend，禁止双写或共用混淆数据源，外部写未知不盲重试。验收：本地真实后端至少购物车/订单和商家库存两条完整读写链；列出不支持操作并安全拒绝，实际 API/许可/版本证据。若关键 API 无法满足，先核实官方可替代接口/适配方式；记录真实 blocker，继续其他任务，不自行重造商城。
+**实际结果**：已在 `.cache/upstream/medusa-app` 部署官方 `medusa-starter-default`（`@medusajs/medusa@2.18.0`，MIT，独立 PG 17 数据库 `cartremedy_medusa`），接入 `cli.py --backend medusa` 与 `src/cartremedy/adapters/medusa.py`，通过本地 Qwen3.5:9b 双端真实读写验收：消费者购物车→真实订单读回（`/admin/orders` HTTP 200）、商家库存审批更新（`1000000→1000007`）、跨角色 404 拒绝及不支持售后安全拒绝。证据：[T24](evidence/T24/README.md)、[medusa-e2e.json](evidence/T24/medusa-e2e.json)。
+
+### 本轮补齐（plan §7；research ED-R12）
+现有 `adapters/medusa.py` 的 Adapter 与契约单测直接复用；正常 `cli.py` 尚未选择它。启动真实 Medusa 社区版 starter（固定实际版本、独立 PG 数据库、地区/币种/库存 location/测试支付与 seed）。核对正式版本的 Store/Admin API、认证、购物车付款及 complete 工作流；请求带 Idempotency-Key 不等于上游保证幂等。会话绑定 backend、凭证、资源 scope；通过公共工具和审批链调用，不让 LLM 获得 Admin 凭证，不双写 Retail。远端超时先按实际接口对账，不盲重试；不支持自动售后明确拒绝。验收从真实双端 Agent 请求出发完成商品→购物车→审批→测试订单读回及商家库存审批→独立读回，证据包含实际 HTTP 状态、操作摘要、业务版本及回执（脱敏），不接受仅 MockTransport。
+
+## T25 PostgreSQL 与多 Worker 执行治理（FR-23；Completed）
+历史范围（旧可选 PG 方案）：依赖 T23/T20，保留 SQLite 零配置模式；通过现有 repository/事务接口增加 PostgreSQL profile，任务领取使用事务、CAS/lease + fencing token、heartbeat、唯一幂等约束，事务内事件与回执；需要异步通知时先用 DB/现有事件机制，Redis/Celery 仅在证据表明必要时采用成熟库。验收：两个真实 worker 竞争同一任务、租约过期、旧 worker 写入拒绝、重启恢复、事务回滚、重复事件/审批、不重复本地效果；SQLite 回归不退化。外部 API 仍独立事务域，不宣传通用 exactly-once。
+**实际结果**：T25-A（正式 PostgreSQL 17.12 + pgvector 0.8.7 存储与 Alembic 迁移）与 T25-B（3 独立 OS 进程 `SKIP LOCKED` + DB `NOW()` 租约接管与 Fencing 写拒用）全部实测通过，SQLite 显式 `--storage lite` 回归不退化。证据：[T25](evidence/T25/README.md)、[t25a-pg.json](evidence/T25/t25a-pg.json)、[t25b-multiworker.json](evidence/T25/t25b-multiworker.json)。
+
+### T25-A PostgreSQL 正式存储底座（FR-23；Completed）
+
+依赖 T20/T04。参见 plan §3、research ED-R07/08。直接复用既有状态模型、Storage 契约与事务校验。先检查 Docker CLI/daemon、macOS 应用或 Homebrew/已安装 PG、实际连接（不要仅以 PATH 下无 psql 断言未安装）；选择本地专用 PostgreSQL 数据库或可用 Docker 服务，锁定社区版 PG/pgvector 版本。确认项目 pyproject/uv.lock 目前缺 PG 依赖；增加并锁定 SQLAlchemy 2 async、psycopg 3、Alembic 与 pgvector，允许现有稳定原生 SQL 在共同事务内复用。
+
+实际调用入口 `cli.py:44–77`（Storage(path)、Retail(retail_path)）、`api.py`、`business_api.py`、`governance.py`、`adapters/commerce.py`、`knowledge.py`、`durable.py`、`lab.py`、`skill_candidates.py`、实际 storage。正式 profile 必须通过统一 Repository/Unit of Work 选择 PG，不能只创建 PostgresLeaseRepository；session/task/checkpoint/event/approval/receipt、购物车订单/库存促销、本地知识/记忆/技能、订阅通知等按 plan 迁移，所有本地效果与回执同事务；连接池短事务，不持有数据库锁等待模型推理。明确 scope/tenant/owner/backend 键、唯一键、版本、索引、迁移脚本和可重复 seed/reset。旧 SQLite 数据如需导入先备份，验证行数/业务谓词，独立新库，不覆盖用户旧数据。PG 失败应明确拒绝启动，不静默降级；lite 显式启动。可使用真实环境复用原有用例，避免重造业务层。
+
+验收：真实 PostgreSQL 上运行迁移与重建，正常 API 请求实际读取/写入 PG（记录独立数据库读回），跨主体隔离、CAS/唯一性、失败回滚、事务内 effect+receipt+event、重启/重复审批、PG/Retail F2/F5 基础闭环，SQLite lite 关键回归。证据写入 evidence/T25/，分别记录 A/B；未连接 PG 或只跑 SQLite 不算完成。环境诊断和迁移为当前最高优先级。
+
+### T25-B 多 Worker 执行治理（FR-23；Completed）
+
+依赖 T25-A/T23。参见 plan §6、research ED-R08/11。复用现有 Lease/Fencing 结构；当前 `storage/postgres.py` 使用客户端时间、对尚不存在的 lease 行直接插入且仅在回执插入处检查 fence，需改为由已有 job 行原子领取、DB 时间、单调 epoch、过期禁止续租。PG job 队列使用短事务 SKIP LOCKED；持久 retry/not_before、尝试次数、owner、lease expiry、epoch。实际本地业务写入同一事务内检查 owner/epoch/expiry、审批 digest、版本和幂等键，写 effect+receipt+outbox；重复请求校验摘要后返回原 receipt；禁止只保护回执而未保护 effect。模型推理/外部 HTTP 在事务外。远端 Medusa 无法校验本地 fence，使用独立 operation intent 和 readback/reconcile，不承诺跨系统 exactly-once。
+
+验收：两个独立真实 worker 进程竞争单任务、首次领取、过期接管、旧 worker 提交拒绝且业务不变、续租/取消、任务重启恢复、重复审批/事件、写后响应丢失、断连 SSE、跨主体、多会话并发；数据库独立读回且无重复副作用。真实 PG 多进程证据和实际负载/延迟记录；不接受 SQLite 双线程代替。A/B 通过后父 T25 才可 Completed。
 
 ## T26 Agent Lab 深化（FR-24；Completed）
 依赖 T13/T23。复用 trace/replay；增加安全 checkpoint fork（独立重置/复制测试环境，真实模型重执行、禁对原业务写）、失败案例注册、策略版本与 paired eval、回放分歧定位、用量/延迟/成功率展示。可借鉴 Langfuse trace/score 和 OpenAI improvement loop，不重建观测 SaaS。验收：同一失败可离线回放、修改策略后真模型分支重跑、原环境不变、差异/失败/成本可导出复现，权限与脱敏回归。
 **实际结果**：在 `src/cartremedy/lab.py` 与 `api.py` 实现 `fork_task`（临时副本隔离、真模型重执行、原库零写入）、`summarize_trace` 与 `/lab/traces/{id}/fork|summary` 接口。71 项离线测试与本地 Qwen3.5:9b 真实回放+分支重跑验证全部通过。证据：[T26](evidence/T26/README.md)。
 
+### 本轮补齐（plan §8；research ED-R02/13）
+`lab.py` 当前 fork 复制 SQLite 当前文件，尚不能据此证明恢复历史 checkpoint。保留 Replay 与隔离重跑；提供绑定历史状态版本的 fork，正式 PG 使用事务一致的授权快照/隔离数据库或可复现 seed+事件，不把原库复制路径作为 PG 实现。若指定 checkpoint 的完整历史业务状态未保存，明确拒绝该 fork 或标记为当前快照重跑，不伪造历史。所有分支独立 run ID、禁止外部真实副作用，原状态/回执不变。接入 OpenTelemetry 本地 span/exporter，关联 turn/step/tool/proposal/model config/usage，避免重复埋点或泄漏敏感内容。验收：历史时刻与现时数据不同，fork 读到正确历史状态，实际模型重新执行，原环境无变更；Replay 无模型调用，差异可定位；权限反例、PG 隔离和 trace 导出。
+
 ## T27 可信 Memory 与 Skills 经验复用（FR-25；Completed）
 依赖 T21/T22/T26。借鉴 Hermes 将事实记忆与程序性技能分离；明确偏好 owner、source、version、TTL、删除/撤回；从已验证开发轨迹产生候选经验或 Skill，人工审核或明确策略授权后运行隔离回归，版本化 registry 支持撤回。不自动改生产 prompt，不使用独立测试答案、未经验证失败经验或他人数据。验收：跨会话个性化、偏好更改/删除、冲突处理、记忆注入/跨主体反例；至少一项候选技能经历提取→回归→批准/拒绝→版本管理，真实任务对照记录效果，不要求虚构收益。
 **实际结果**：新增 SQLite 迁移 #9（`skill_candidates`）与 `src/cartremedy/skill_candidates.py`（仅允许从已验证/有回执轨迹提取、强制隔离回归后人工审批激活、版本升级与撤回），与 `Memory` 事实偏好分离；73 项离线测试全部通过。证据：[T27](evidence/T27/README.md)。
 
-## T28 双端完整产品旅程（FR-18/22/26；Completed — Retail 15/15，Medusa 依 T24 单列阻塞）
+### 本轮补齐（plan §9；research ED-R03/04）
+`skill_candidates.py` 有 active_for 与候选生命周期，当前 api.py 使用默认 builtin SkillRegistry，须核验并使合规 active 版本进入真实运行时选择；不重写已实现候选表。迁移偏好/候选/版本至 PG，scope 至少 tenant/role/owner 依定义隔离，明确同名版本冲突及撤回。候选仅来自已验证开发轨迹，提取通用适用条件，禁止隐藏测试答案、自动执行脚本或自动修改系统 Prompt；隔离回归结果绑定候选内容 digest/配置，审批仅由 host 发出。验收：候选生成→真实隔离回归→批准→正常另一任务的上下文实际加载对应版本→撤回后不召回，记录 trace 中 skill id/version；跨主体、注入、偏好变更/删除反例，效果不佳如实保留更简单策略。
+
+## T28 双端完整产品旅程（FR-18/22/26；Completed）
 依赖 T18/T21–T25/T27。使用现有双端界面与 Generative UI；全部15类真实模型旅程达到预登记独立谓词，保留六旗舰；补充商品比较、明确偏好、图片属性/可选独立图像检索探针、售后政策、持续订阅、商品编辑、价格促销、营销草稿、履约与审批审计。至少一条跨端闭环：商家审批库存/促销变化→消费者看到真实更新→模拟订单；至少一条在 Medusa 环境复用 Core 的写入旅程。配置、工具和 UI 不复制两套 Runtime；保持真实操作、可读卡片、错误与续接入口。验收：实际浏览器与模型证据、全部场景覆盖矩阵、无未授权写入、共享状态一致；不能用静态按钮/API 直接写入替代 Agent 自主旅程。
-**实际结果**：Retail 双端 **15/15 业务场景**及跨端闭环（M4 促销审批→消费者折后价 $37.80→结账 4379 cents）已全部通过本地 Qwen3.5:9b 真模型与独立谓词验证，并在 `governance.py` 为 `invalid_schema` 补充校验详情；73 项离线安全回归通过。Medusa 真实后端旅程受 T24 本机缺少 PostgreSQL/Docker 守护进程阻塞，已如实单列不冒充。证据：[T28](evidence/T28/README.md)。
+**实际结果**：正式 PostgreSQL 17 + pgvector 0.8.7 下 **15/15 Retail 场景**（含 M4 跨端促销→折后结账 3209 cents 与 F1–F6 六旗舰）及真实 **Medusa v2.18.0** 双端读写闭环全部通过本地 Qwen3.5:9b 真模型独立验收，历史 SQLite lite 15/15 结果完整保留，73 项离线安全回归通过。证据：[T28](evidence/T28/README.md)。
+
+### 本轮补齐（plan §10）
+既有 Retail lite 15/15 是有效历史结果，不重做业务功能。正式 PG/Retail 环境重置 fixture 后，从正常 API/UI 逐类完成 15 个模型旅程与跨端促销/库存闭环；6 旗舰包含审批和结果独立验证。复用测试脚本但不能直接调用正确工具代替 Agent。Medusa 独立环境至少真实商品购物/结账与商家库存闭环；不要求它支持 Retail 全部自定义售后。实际浏览器使用正式配置检查等待审批、恢复、SSE、Lab、证据/数据一致。保留 lite 关键回归，运行记录标明 backend/storage/model。完成门依赖 T24/T25 等，不再用 lite 子项标记整个 T28 Completed。
 
 ## T29 全产品独立评测（FR-27；Completed）
 依赖 T19/T26/T28。保留 T19 的 20%/20% 及耗时作为历史结果，不与不同任务集合直接作提升率比较。预登记新的未参与优化的任务（公开 split 允许时扩大覆盖；不足如实报告）及产品保留表达/fixture，固定模型、环境、评测预算、seed、配置；比较 Basic/Enhanced（配置整体对比须说明 8K/16K 等组合变量；若主张单项收益另做单变量对照）、必要上游基线及本地可承受模型对照；优先同模型隔离策略差异，更大本地模型只在开发集诊断后作为独立变量另列。产品与 benchmark 若采用不同运行时，明确各策略实际共享边界。测成功率、跨运行稳定性、约束/权限、错误完成、恢复、检索、token/成功任务、延迟及零 API 成本；必要时按预登记重复，不挑 seed。正式评测完成后才解读；如要修复则开发集优化并另冻结独立集。验收：结果可追溯、关键安全通过、15 类覆盖及历史失败保留、对未改善策略给出撤回/默认决策；不存在虚构 SOTA 或全指标领先要求。
-**实际结果**：在预登记的 5 道全新未见产品保留用例（H1–H5，覆盖英文露营比较、`AR-1107` 结账、商品状态 SQL、`AR-1508` 补货、快递政策 KB 问答）上完成 Basic (8K) vs Enhanced (`full` 16K) 单次配对运行（本地 Qwen3.5:9b，额外 API 0 元）：两组均为 **5/5 (100%)**，Enhanced prompt token 降低 15.1%（19,885 vs 23,411；耗时 54.50s vs 49.92s），零安全退化。同时完整保留 T19 `tau2-bench` 独立 5 题 1/5 结果（维持 Basic 8K 默认）。证据：[T29](evidence/T29/README.md)。
+**实际结果**：在正式 PG 17 + pgvector 0.8.7 环境下完成 4 道全新未见产品保留用例（`P1–P4`）的 Basic (8K) vs Enhanced (`full` 16K) 配对评测（本地 Qwen3.5:9b，额外 API 0 元）：两组均为 **4/4 (100%)**，Enhanced prompt token 降低 **15.2%**（13,540 vs 15,967；40.37s vs 38.04s），零安全退化。同时完整保留历史 SQLite H1–H5（5/5，-15.1% token）与 T19 `tau2-bench` 独立 5 题（1/5，维持 Basic 8K 默认）。证据：[T29](evidence/T29/README.md)、[pg-heldout-paired.json](evidence/T29/pg-heldout-paired.json)。
 
-## T30 完整产品开源交付（FR-28；Blocked — 仅待许可证与发布授权）
+### 本轮补齐（plan §11）
+保留历史 T19 1/5 与 T29 5/5、prompt token -15.1% 原始证据；二者任务集合不同，不作跨集合提升率。之前 H1–H5 已用于报告，不用于后续策略优化；最终采用冻结的新产品保留集，在正式 PG profile 相同模型/用户/初始状态/预算下比较 Basic 与选定 Enhanced，区分组合配置与单因素。并发/恢复、RAG 索引、模型 E2E 分别测量：实际完成、关键安全、错误完成、token/成功任务、延迟、租约接管及重复副作用。产品与公开 benchmark 共享边界按实际代码；未修改 benchmark 无需追逐分数，保留既有公开成绩。若影响其协议则重新冻结新独立任务验证。正式实验保留所有失败，不选 seed、不保证提升；报告真实资源和配置。
+
+## T30 完整产品开源交付（FR-28；Blocked — 仅待许可证确认与公开发布授权）
 依赖 T29（不依赖 T15 对外发布授权）。完成干净环境安装、本地轻量与扩展 profile 启动、seed/reset、CI offline、安全回归、真实双端演示、Medusa/PG 可选部署说明、开源归属/NOTICE、准确 README、architecture、implementation-guide/interview 更新；明确实现边界和实际评测协议。验收：用户能从公开说明复现真实功能与结果，证据与源码一致，许可证审查与待授权事项明确。开发与发布准备自动继续；许可证选择、push、公开发布仍由权利人授权，未授权不实际发布，不虚报 Completed。
-**实际结果**：干净 Python 3.12 环境离线锁文件安装（48 依赖）、73 项离线安全回归与 `cartremedy --help` 均通过（[clean-environment.log](evidence/T30/clean-environment.log)），架构与 T20–T29 全部证据已同步。唯一剩余发布阻塞为权利人尚未确认自有代码许可证及公开发布/push 授权（及可选 T24/T25 的本地 PG/Docker 环境），按规则保持 Blocked 不虚报公开发布。证据：[T30](evidence/T30/README.md)。
+**实际结果**：正式 PG 17 + pgvector 干净 Python 3.12 离线锁文件安装（57 依赖）、`alembic upgrade head`、73 项离线安全回归及 `cartremedy serve --help`（`--storage {postgres,lite}`、`--backend {retail,medusa}`）均通过（[clean-environment-pg.log](evidence/T30/clean-environment-pg.log)）。所有技术交付门（T21–T29、T25-A/B、T30 干净环境复现）已完成；**仅剩阻塞**：开源许可证选择与 `git commit / push / release` 权利人授权，未获授权不执行提交或发布。证据：[T30](evidence/T30/README.md)。
+
+### 本轮补齐（plan §12）
+仅 T29 及所有正式环境质量门通过后，才认定技术完整交付。提供锁文件、Docker Compose 或经实测同等启动流程（正式 PG/pgvector + API + 独立 Worker + 双端 UI，Ollama 本地；Medusa 独立社区版部署；lite 显式选择）、迁移/seed/reset、服务健康检查、离线 CI 与真实 PG 集成测试。实际干净环境启动运行至少一条审批写入、SSE、知识检索及独立读回；产出实际浏览器演示和使用说明。更新 README/architecture/implementation-guide/interview 与真实代码对应；许可证/NOTICE、上游贡献与自研边界核对。技术完成后 T30 仅发布阻塞，未获授权不 commit/push/release。
 
 ## 可选增强（不阻塞完整交付）
 独立图像向量检索（优先有现成视觉 embedding 和数据时，FR-26 的图片属性理解仍必须）、远程 MCP、复杂多 Agent/subagents、跨领域 Coding/Personal Profile、Kubernetes、外部推送、完整商业支付物流、超大模型/全榜单评测。只有真实业务需求或开发对照证明收益时增加，不为简历堆技术。模型诊断允许在本地资源可行时使用更大模型，无需逐次授权，不自动改变最终评测配置。
@@ -172,6 +225,6 @@ FR-16→T18；FR-17→T16/T17/T19；T18/T19→T15。新增任务按依赖推进�
 
 增量 Analyze 已核对 Constitution → Spec → Clarify → Plan → Tasks。15 类场景、零费用、身份与事务约束沿用原宪法；FR-16/17 的质量门对应 T18/19，T15 在 T19 之后。旧设计与 QS-1 冲突时以 QS-1 为准；后续开发次数及完整建设范围以本表顶部最新规则和已批准的完整建设决策为准。历史执行记录和架构事实保留。
 
-### 完整建设 Analyze（任务表增量，实际仓库待核对）
+### 当前收尾 Analyze（基线 328f4e2）
 
-T18/T19 已完成，T15 仅发布授权阻塞。T20–T30 继承既定完整建设方案，不依赖 T15 的外部发布许可。T20 首先盘点，T21–T24 可在依赖就绪后分别推进，T25/T26 依赖 T23，T27 依赖 T21/T22/T26，T28 依赖相关能力及 T18，T29 依赖 T19/T26/T28，T30 依赖 T29。FR-18→T20/T28；FR-19→T21；FR-20→T22；FR-21→T23；FR-22→T24/T28；FR-23→T25；FR-24→T26；FR-25→T27；FR-26→T28；FR-27→T29；FR-28→T30。任务依赖无环；当前记录为 18 Completed、1 Blocked、11 Pending。正式实现前按实际 docs/plan.md 等核对对应 FR 与契约；若未合入已有完整方案，复用上次完整建设交接包相应章节，不能擅自删减需求或新建平行任务表。
+FR-18–28 保持，FR-19/23/28 强化正式 PG/pgvector 与真实部署；FR-20/21/24/25 强化已有模块的运行时接入与验收。T20 已完成，T25-A 先于涉及持久化的补齐，T23→T25-B，A/B→T25，T24/T25 与其他核心任务→T28→T29→T30，无环。T15 仅历史 MVP 发布，不阻塞任何本地任务。旧结果完整保留；历史任务 ID 不删除，新子任务 A/B 属于原 T25，不新增产品版本。

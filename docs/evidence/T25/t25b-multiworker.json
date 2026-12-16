@@ -1,0 +1,48 @@
+{
+  "initial_race": {
+    "winner": [
+      {
+        "worker": "proc-A",
+        "claimed": true,
+        "epoch": 1,
+        "stale_commit_fenced": true
+      }
+    ],
+    "loser": [
+      {
+        "worker": "proc-B",
+        "claimed": false
+      }
+    ]
+  },
+  "takeover_worker": {
+    "worker": "proc-C",
+    "takeover": true,
+    "epoch": 2,
+    "heartbeat": true,
+    "effect": {
+      "sku": "AR-1002",
+      "added": 4
+    }
+  },
+  "pg_readback": {
+    "ar1002_stock": 4,
+    "receipt_count": 1,
+    "outbox_count": 1,
+    "job_final": {
+      "status": "succeeded",
+      "fencing_epoch": 2,
+      "attempt_count": 2
+    },
+    "waiting_approval_untouched": {
+      "status": "waiting_approval",
+      "lease_owner": null
+    }
+  },
+  "auto_recovery": {
+    "requeued": [
+      "be1b334e5793465da29cd6b9f6197553"
+    ],
+    "auto_claimed_job": "be1b334e5793465da29cd6b9f6197553"
+  }
+}

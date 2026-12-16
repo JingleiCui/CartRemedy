@@ -164,11 +164,21 @@ class KnowledgeBase:
                 chunk_id = f"{doc_id}:v{next_version}:{idx}"
                 digest = hashlib.sha256(re.sub(r"\s+", " ", chunk["text"]).strip().encode("utf-8")).hexdigest()
                 meta = {"location": chunk["location"], "source": source or doc_id, "roles": target_roles, "owner": owner}
-                conn.execute(
-                    "INSERT INTO kb_chunks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (chunk_id, principal.tenant_id, doc_id, next_version, idx, chunk["text"],
-                     json.dumps(meta, ensure_ascii=False), digest, json.dumps(vector)),
-                )
+                if getattr(conn, "dialect", "sqlite") == "postgresql" and len(vector) == 1024:
+                    vec_lit = "[" + ",".join(f"{v:.6f}" for v in vector) + "]"
+                    conn.execute(
+                        "INSERT INTO kb_chunks(chunk_id, tenant_id, doc_id, version, ordinal, text, metadata_json, digest, vector_json, embedding) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS vector))",
+                        (chunk_id, principal.tenant_id, doc_id, next_version, idx, chunk["text"],
+                         json.dumps(meta, ensure_ascii=False), digest, json.dumps(vector), vec_lit),
+                    )
+                else:
+                    conn.execute(
+                        "INSERT INTO kb_chunks(chunk_id, tenant_id, doc_id, version, ordinal, text, metadata_json, digest, vector_json) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (chunk_id, principal.tenant_id, doc_id, next_version, idx, chunk["text"],
+                         json.dumps(meta, ensure_ascii=False), digest, json.dumps(vector)),
+                    )
             conn.execute(
                 "UPDATE kb_documents SET status = 'superseded' "
                 "WHERE tenant_id = ? AND doc_id = ? AND version < ? AND status = 'active'",
@@ -270,13 +280,30 @@ class KnowledgeBase:
 
         dense_scores = [0.0] * len(eligible)
         dense_order: list[int] = []
+        dense_engine = "python"
         if mode in {"dense", "hybrid"}:
             _, (q_vec,) = await self.embed_fn([query_text])
             q_norm = _normalize(q_vec)
-            for i, row in enumerate(eligible):
-                vec = json.loads(row["vector_json"])
-                if len(vec) == len(q_norm):
-                    dense_scores[i] = sum(a * b for a, b in zip(q_norm, vec))
+            if getattr(self.storage, "dialect", "sqlite") == "postgresql" and len(q_norm) == 1024:
+                vec_lit = "[" + ",".join(f"{v:.6f}" for v in q_norm) + "]"
+                eligible_ids = [r["chunk_id"] for r in eligible]
+                placeholders = ",".join("?" for _ in eligible_ids)
+                with self.storage.connection() as conn:
+                    pg_rows = conn.execute(
+                        f"SELECT chunk_id, 1 - (embedding <=> CAST(? AS vector)) AS sim "
+                        f"FROM kb_chunks WHERE chunk_id IN ({placeholders}) AND embedding IS NOT NULL "
+                        f"ORDER BY embedding <=> CAST(? AS vector)",
+                        (vec_lit, *eligible_ids, vec_lit),
+                    ).fetchall()
+                sim_by_id = {r["chunk_id"]: float(r["sim"]) for r in pg_rows}
+                for i, row in enumerate(eligible):
+                    dense_scores[i] = sim_by_id.get(row["chunk_id"], 0.0)
+                dense_engine = "pgvector"
+            else:
+                for i, row in enumerate(eligible):
+                    vec = json.loads(row["vector_json"])
+                    if len(vec) == len(q_norm):
+                        dense_scores[i] = sum(a * b for a, b in zip(q_norm, vec))
             dense_order = sorted(range(len(eligible)), key=lambda i: (-dense_scores[i], eligible[i]["chunk_id"]))
 
         bm25_rank = {i: rank for rank, i in enumerate(bm25_order, start=1)}
@@ -333,4 +360,4 @@ class KnowledgeBase:
             })
             if len(results) >= limit:
                 break
-        return {"status": "ok", "mode": mode, "chunks": results, "untrusted_data": True}
+        return {"status": "ok", "mode": mode, "dense_engine": dense_engine, "chunks": results, "untrusted_data": True}

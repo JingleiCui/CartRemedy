@@ -1,6 +1,6 @@
 """Protected task context, explicit memory, and local policy retrieval."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 import hashlib
 import json
@@ -140,11 +140,12 @@ class Memory:
             )
 
     def list(self, principal):
+        now_iso = datetime.now(UTC).isoformat()
         with self.storage.connection() as conn:
             return dict(conn.execute(
                 "SELECT key, value FROM memories WHERE tenant_id = ? AND role = ? AND owner = ? "
-                "AND (expires_at IS NULL OR julianday(expires_at) > julianday('now'))",
-                self._owner(principal),
+                "AND (expires_at IS NULL OR expires_at > ?)",
+                (*self._owner(principal), now_iso),
             ).fetchall())
 
     def delete(self, principal, key):

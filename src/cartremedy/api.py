@@ -221,11 +221,20 @@ def create_app(
                 else:
                     prompt += "\nNo prior action was applied (the previous proposal was superseded or rejected). Re-check live state and call the action tool to stage a fresh approval proposal."
             if session.profile == "full":
+                from .planner import ready_steps
+                from .skill_candidates import SkillCandidateStore
                 from .skills import SkillRegistry
 
-                active_skill = SkillRegistry().select(principal.role, request.text)
+                active_candidates = SkillCandidateStore(storage).active_for(principal)
+                active_skill = SkillRegistry().select(principal.role, request.text, extra_candidates=active_candidates)
                 if active_skill:
-                    prompt += f"\nActive trusted domain skill ({active_skill['name']} v{active_skill['version']}):\n{active_skill['content']}"
+                    prompt += f"\nActive trusted domain skill ({active_skill['name']} {active_skill['version']}):\n{active_skill['content']}"
+                    record("active_skill", {"name": active_skill["name"], "version": active_skill["version"],
+                                            "source": active_skill.get("source", "builtin")})
+                if task.plan:
+                    pending_ready = [s.action_type for s in ready_steps(task.plan)]
+                    if pending_ready:
+                        prompt += "\nCurrent ready plan steps: " + json.dumps(pending_ready)
                 preferences = Memory(storage).list(principal)
                 if preferences:
                     prompt += "\nUser-confirmed preferences: " + json.dumps(preferences)

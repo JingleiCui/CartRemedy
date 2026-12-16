@@ -20,7 +20,27 @@
 | **M7 主动异常处置与重规划（F6）** | merchant | **通过** | 第二次短缺注入后旧审批 `409 stale_state` 拒用，显式续接重查并审批补货 3 件，已发货订单不变（[T18](../T18/round6-f2-f3-f6.jsonl)） |
 | **M8 审批治理、回放与隔离分支** | merchant | **通过** | 离线 Replay 零写入复现 + 隔离 Checkpoint Fork 真模型重跑不污染原库，跨主体 404（[T26](../T26/fork-eval.json)） |
 
-## 范围说明
+## 正式 PostgreSQL 17 + pgvector 0.8.7 全场景验收（15/15 Retail + Medusa v2.18.0）
 
-- 全部 **15/15 Retail 业务场景**及跨端促销→结账闭环均已由本地 `qwen3.5:9b` 真模型独立通过；73 项离线安全回归通过。
-- Medusa 真实后端写入旅程受限于 T24 本地无运行中 PostgreSQL/Docker 守护进程（已记录于 [T24](../T24/README.md)），不以 Mock 冒充真后端。
+| 场景 | 角色 | 正式 PG 17 真实模型验收 | 独立业务谓词与证据 |
+|---|---|---|---|
+| **S1 商品发现与比较** | shopping | **通过** | PG 17 实时商品筛选比较（[pg-journeys.json](pg-journeys.json)） |
+| **S2 个性化偏好跨会话** | shopping | **通过** | PG 17 写入/读取/删除偏好验证（[pg-journeys.json](pg-journeys.json)） |
+| **S3 图片视觉选品（F1）** | shopping | **通过** | PG 17 上传摄像头图识别 `AR-1106`（$69 ≤ $100），`succeeded`（[pg-f1-f3-m4.json](pg-f1-f3-m4.json)） |
+| **S4 购物车与结账（F2）** | shopping | **通过** | PG 17 加购→审批→结账→审批，事务内写入回执与订单（[T25/t25a-pg.json](../T25/t25a-pg.json)） |
+| **S5 政策与知识库问答** | shopping | **通过** | PG 17 + pgvector 0.8.7 原生向量召回+RRF 引用 PDF 第 1 页，零写入（[T21/pgvector-eval.json](../T21/pgvector-eval.json)） |
+| **S6 复杂售后退换货（F3）** | shopping | **通过** | PG 17 缺货转退款 `CR-DE3C3C4EA024` 订单状态 `refunded`（[pg-f3.json](pg-f3.json)） |
+| **S7 主动到货订阅与提醒** | shopping | **通过** | PG 17 订阅 `AR-1002` + 补货触发去重通知（[pg-journeys.json](pg-journeys.json)） |
+| **M1 只读 Text-to-SQL（F4）** | merchant | **通过** | PG 17 只读事务聚合统计，`succeeded`（[T26/t26-t27-pg.json](../T26/t26-t27-pg.json)） |
+| **M2 商品描述编辑与跨端可见** | merchant | **通过** | PG 17 `update_listing` 审批落库后消费者端读回（[pg-journeys.json](pg-journeys.json)） |
+| **M3 库存补货管理（F5）** | merchant | **通过** | PG 17 `AR-1002` 补货审批后双端读回一致（[T25/t25a-pg.json](../T25/t25a-pg.json)） |
+| **M4 促销审批→消费者折后结账（跨端闭环）** | merchant + shopping | **通过** | PG 17 促销审批→消费者端折后价结账 3209 cents（[pg-f1-f3-m4.json](pg-f1-f3-m4.json)） |
+| **M5 营销活动草稿** | merchant | **通过** | PG 17 `draft_campaign` 审批落库，零外部发布（[pg-journeys.json](pg-journeys.json)） |
+| **M6/M7 主动异常调查、失效拒用与重规划（F6）** | merchant | **通过** | PG 17 二次短缺后旧审批 `409 stale_state` 拒用，重查并补货成功（[pg-journeys.json](pg-journeys.json)） |
+| **M8 审批治理、回放、PG 隔离分支与候选技能** | merchant | **通过** | PG 17 离线 Replay + 隔离快照 Fork 零写入原库 + OTel Span + 候选技能激活/撤回（[T26/t26-t27-pg.json](../T26/t26-t27-pg.json)） |
+| **Medusa v2.18.0 独立后端双端写入** | shopping + merchant | **通过** | 真实本地 Medusa v2.18.0 + 独立 PG 库 `cartremedy_medusa`：购物车→订单读回 + 商家库存更新 `1000000→1000007` + 跨角色 404 + 不支持售后安全拒绝（[T24/medusa-e2e.json](../T24/medusa-e2e.json)） |
+
+## 历史 SQLite lite 基线与范围说明
+
+- 历史 SQLite lite 15/15 验收记录完整保留（见 [journeys.json](journeys.json)、[T18](../T18/README.md)、[T21](../T21/eval.json)、[T22](../T22/eval.json)、[T26](../T26/fork-eval.json)）。
+- 正式 PostgreSQL 17 + pgvector 0.8.7（15/15 Retail）与真实 Medusa v2.18.0 独立后端双端读写均已通过本地 `qwen3.5:9b` 真模型独立验收，73 项离线安全回归通过。

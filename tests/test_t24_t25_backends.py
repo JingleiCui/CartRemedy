@@ -11,7 +11,7 @@ from cartremedy.governance import Controller, Rejected
 from cartremedy.runtime.loop import ToolCall
 from cartremedy.runtime.state import Principal
 from cartremedy.storage import Conflict, Storage
-from cartremedy.storage.postgres import POSTGRES_SCHEMA_SQL
+from cartremedy.storage.postgres import PostgresStorage, _translate_qmarks
 
 SHOPPER = Principal(actor_id="alice", role="shopping", tenant_id="acme-retail")
 MERCHANT = Principal(actor_id="ops", role="merchant", tenant_id="acme-retail")
@@ -90,4 +90,5 @@ def test_two_concurrent_workers_race_for_same_task_lease(tmp_path):
         results = list(pool.map(try_claim, ["worker-1", "worker-2"]))
     winners = [r for r in results if r is not None]
     assert len(winners) == 1 and winners[0].fencing_epoch == 1
-    assert "CREATE TABLE IF NOT EXISTS task_leases" in POSTGRES_SCHEMA_SQL
+    assert _translate_qmarks("SELECT * FROM tasks WHERE id = ? AND status = '?'") == "SELECT * FROM tasks WHERE id = %s AND status = '?'"
+    assert PostgresStorage.dialect == "postgresql"

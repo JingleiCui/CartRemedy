@@ -222,7 +222,7 @@ class Retail:
 
     @staticmethod
     def _bump_cart(conn, owner):
-        conn.execute("INSERT INTO cart_versions VALUES (?,1) ON CONFLICT(owner) DO UPDATE SET revision=revision+1",
+        conn.execute("INSERT INTO cart_versions VALUES (?,1) ON CONFLICT(owner) DO UPDATE SET revision=cart_versions.revision+1",
                      (owner,))
 
     @staticmethod

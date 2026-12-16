@@ -1,0 +1,17 @@
+{
+  "pg_version": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit",
+  "fail_closed": true,
+  "cas_blocked": true,
+  "rollback_ok": true,
+  "f2_pg_passed": true,
+  "f5_pg_passed": true,
+  "pg_row_counts": {
+    "sessions": 3,
+    "tasks": 4,
+    "events": 54,
+    "proposals": 3,
+    "approvals": 3,
+    "receipts": 3,
+    "retail_state": 5
+  }
+}

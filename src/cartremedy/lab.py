@@ -7,11 +7,34 @@ import tempfile
 import time
 from uuid import uuid4
 
+from opentelemetry import trace as otel_trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
 from .ollama import ProviderError
 from .privacy import redact
 from .runtime.loop import run_turn
 from .runtime.provider import ModelResponse
 from .runtime.state import Budget, Principal
+
+_OTEL_EXPORTER = InMemorySpanExporter()
+_OTEL_PROVIDER = TracerProvider()
+_OTEL_PROVIDER.add_span_processor(SimpleSpanProcessor(_OTEL_EXPORTER))
+_OTEL_TRACER = _OTEL_PROVIDER.get_tracer("cartremedy.lab")
+
+
+def exported_spans(limit: int = 50) -> list[dict]:
+    spans = _OTEL_EXPORTER.get_finished_spans()[-limit:]
+    return [
+        {
+            "name": s.name,
+            "trace_id": format(s.context.trace_id, "032x"),
+            "span_id": format(s.context.span_id, "016x"),
+            "attributes": dict(s.attributes or {}),
+        }
+        for s in spans
+    ]
 
 
 class Divergence(RuntimeError):
@@ -144,8 +167,21 @@ async def fork_task(
 
     with tempfile.TemporaryDirectory(prefix="cartremedy-fork-") as tmp:
         fork_db = Path(tmp) / "fork.db"
-        shutil.copy2(storage.path, fork_db)
-        fork_storage = Storage(fork_db)
+        if getattr(storage, "dialect", "sqlite") == "postgresql":
+            # Snapshot current authorized retail overlays into an isolated SQLite sandbox (zero writes to PG!).
+            fork_storage = Storage(fork_db)
+            with storage.connection() as pg_conn, fork_storage.connection(write=True) as fk_conn:
+                for row in pg_conn.execute("SELECT kind, id, owner, revision, body FROM retail_state"):
+                    fk_conn.execute("INSERT INTO retail_state VALUES (?, ?, ?, ?, ?)",
+                                    (row["kind"], row["id"], row["owner"], row["revision"], row["body"]))
+                for row in pg_conn.execute("SELECT owner, product_id, quantity FROM cart_lines WHERE owner = ?", (principal.actor_id,)):
+                    fk_conn.execute("INSERT INTO cart_lines VALUES (?, ?, ?)",
+                                    (row["owner"], row["product_id"], row["quantity"]))
+            snapshot_mode = "pg_current_snapshot_isolated"
+        else:
+            shutil.copy2(storage.path, fork_db)
+            fork_storage = Storage(fork_db)
+            snapshot_mode = "sqlite_current_snapshot_isolated"
         fork_session = fork_storage.create_session(principal, profile)
         fork_task_state = fork_storage.create_task(fork_session.id, principal)
         fork_events: list[dict] = []
@@ -166,13 +202,20 @@ async def fork_task(
         goal = infer_read_goal(start["text"], principal, []) if retail is not None else None
         verify = business_goal(goal, fork_storage, retail, principal) if goal and retail is not None else None
 
-        fork_result = await run_turn(
-            provider, controller, start["text"],
-            task_id=fork_task_state.id, budget=fork_task_state.budget,
-            revision=fork_task_state.revision, record=record, system_prompt=prompt,
-            verify=verify, context_window=16384 if profile == "full" else 8192,
-            nudge_unverified=(profile == "full" and verify is None and has_write_intent(start["text"])),
-        )
+        with _OTEL_TRACER.start_as_current_span("lab.fork_task", attributes={
+            "cartremedy.source_task_id": task_id,
+            "cartremedy.fork_run_id": run_id,
+            "cartremedy.profile": profile,
+            "cartremedy.strategy_version": strategy_version,
+            "cartremedy.snapshot_mode": snapshot_mode,
+        }):
+            fork_result = await run_turn(
+                provider, controller, start["text"],
+                task_id=fork_task_state.id, budget=fork_task_state.budget,
+                revision=fork_task_state.revision, record=record, system_prompt=prompt,
+                verify=verify, context_window=16384 if profile == "full" else 8192,
+                nudge_unverified=(profile == "full" and verify is None and has_write_intent(start["text"])),
+            )
         fork_events.append({"type": "turn_complete", "payload": redact(fork_result.model_dump(mode="json"))})
 
     fork_summary = summarize_trace(fork_events)
@@ -182,6 +225,8 @@ async def fork_task(
         "strategy_version": strategy_version,
         "profile": profile,
         "isolated_sandbox": True,
+        "snapshot_mode": snapshot_mode,
+        "otel_spans_recorded": len(exported_spans()),
         "elapsed_ms": round((time.monotonic() - started) * 1000),
         "original": original_summary,
         "forked": fork_summary,

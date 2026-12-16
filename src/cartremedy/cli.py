@@ -13,7 +13,10 @@ def main():
     subcommands = parser.add_subparsers(dest="command", required=True)
     subcommands.add_parser("doctor", help="run real checks against the local Ollama model")
     serve = subcommands.add_parser("serve", help="start the local CartRemedy API")
+    serve.add_argument("--storage", choices=["postgres", "lite"], default="postgres")
+    serve.add_argument("--database-url", default=None)
     serve.add_argument("--database", type=Path, default=Path(".cache/cartremedy/state.db"))
+    serve.add_argument("--backend", choices=["retail", "medusa"], default="retail")
     serve.add_argument("--retail", type=Path, default=Path(".cache/upstream/commerce"))
     serve.add_argument("--port", type=int, default=20830)
     replay = subcommands.add_parser("replay", help="replay one stored trace offline")
@@ -31,7 +34,10 @@ def main():
     if args.command == "replay":
         return replay_trace(args.database, args.trace_id)
     if args.command == "serve":
-        return serve_api(args.database, args.port, args.retail)
+        return serve_api(
+            args.database, args.port, args.retail,
+            storage_mode=args.storage, database_url=args.database_url, backend=args.backend,
+        )
     try:
         for record in run_checks():
             print(json.dumps(record, ensure_ascii=False), flush=True)
@@ -41,14 +47,16 @@ def main():
     return 0 if record["passed"] else 1
 
 
-def serve_api(path, port, retail_path):
+def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=None, backend="retail"):
     import uvicorn
 
     from .adapters.commerce import Retail
     from .api import create_app
+    from .durable import reconcile_and_recover
     from .runtime.provider import OllamaProvider
     from .runtime.state import Principal
     from .storage import Storage
+    from .storage.postgres import DEFAULT_PG_URL, PostgresStorage
 
     shopper = os.environ.get("CARTREMEDY_SHOPPER_TOKEN")
     merchant = os.environ.get("CARTREMEDY_MERCHANT_TOKEN")
@@ -64,15 +72,35 @@ def serve_api(path, port, retail_path):
         shopper: Principal(actor_id="demo-user", role="shopping", tenant_id="acme-retail"),
         merchant: Principal(actor_id="demo-operator", role="merchant", tenant_id="acme-retail"),
     }
-    if not retail_path.is_dir():
-        print("Prepare the pinned Retail checkout with bash probes/retail.sh.", file=sys.stderr)
-        return 2
-    from .durable import reconcile_and_recover
-
-    storage = Storage(path)
+    if storage_mode == "postgres":
+        url = database_url or os.environ.get("CARTREMEDY_DATABASE_URL", DEFAULT_PG_URL)
+        try:
+            storage = PostgresStorage(url)
+            storage.check_health()
+        except Exception as exc:
+            print(f"Formal PostgreSQL storage unavailable ({url}): {exc}", file=sys.stderr)
+            return 1
+    else:
+        storage = Storage(path)
     reconcile_and_recover(storage)
-    uvicorn.run(create_app(storage, identities, provider=OllamaProvider(), retail=Retail(retail_path)),
-                host="127.0.0.1", port=port)
+
+    if backend == "medusa":
+        from .adapters.medusa import MedusaAdapter
+
+        medusa_url = os.environ.get("CARTREMEDY_MEDUSA_URL", "http://127.0.0.1:9000")
+        pub_key = os.environ.get("CARTREMEDY_MEDUSA_PUBLISHABLE_KEY", "")
+        admin_tok = os.environ.get("CARTREMEDY_MEDUSA_ADMIN_TOKEN", "")
+        if not pub_key:
+            print("Set CARTREMEDY_MEDUSA_PUBLISHABLE_KEY for Medusa backend.", file=sys.stderr)
+            return 2
+        adapter = MedusaAdapter(medusa_url, publishable_key=pub_key, admin_token=admin_tok)
+        app = create_app(storage, identities, provider=OllamaProvider(), registry=adapter.registry(), retail=None)
+    else:
+        if not retail_path.is_dir():
+            print("Prepare the pinned Retail checkout with bash probes/retail.sh.", file=sys.stderr)
+            return 2
+        app = create_app(storage, identities, provider=OllamaProvider(), retail=Retail(retail_path))
+    uvicorn.run(app, host="127.0.0.1", port=port)
     return 0
 
 

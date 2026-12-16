@@ -36,7 +36,7 @@ def host(database, port, shopper, merchant, server_log):
     with server_log.open("a") as log:
         environment = os.environ | {"CARTREMEDY_SHOPPER_TOKEN": shopper, "CARTREMEDY_MERCHANT_TOKEN": merchant}
         process = subprocess.Popen(
-            [EXECUTABLE, "serve", "--database", database, "--port", str(port)],
+            [EXECUTABLE, "serve", "--storage", "lite", "--database", database, "--port", str(port)],
             cwd=ROOT, env=environment, stdout=log, stderr=subprocess.STDOUT,
         )
         try:

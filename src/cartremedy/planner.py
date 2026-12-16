@@ -40,14 +40,19 @@ def ready_steps(steps: list[PlanStep]) -> list[PlanStep]:
     ]
 
 
+def _step_key(step: PlanStep) -> tuple[str, str]:
+    target = str(step.condition.get("target") or step.condition.get("listing_id") or step.condition.get("product_id") or "")
+    return (step.action_type, target)
+
+
 def local_replan(existing: list[PlanStep], proposed: list[PlanStep]) -> list[PlanStep]:
-    """Preserve all completed steps and receipts; replace only pending/failed steps."""
+    """Preserve all completed steps and receipts; replace only pending/failed steps without collapsing distinct targets."""
     preserved = [step for step in existing if step.status == "completed"]
     preserved_ids = {step.id for step in preserved}
-    preserved_actions = {step.action_type for step in preserved}
+    preserved_keys = {_step_key(step) for step in preserved}
     kept_proposed = [
         step for step in proposed
-        if step.id not in preserved_ids and step.action_type not in preserved_actions
+        if step.id not in preserved_ids and _step_key(step) not in preserved_keys
     ]
     valid_ids = preserved_ids | {step.id for step in kept_proposed}
     merged = list(preserved) + [
