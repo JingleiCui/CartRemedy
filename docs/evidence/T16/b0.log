@@ -1,0 +1,4 @@
+Resolved 187 packages in 6ms
+Checked 75 packages in 2ms
+2026-12-16 19:27:50.719 | DEBUG    | tau2.registry:<module>:297 - Voice dependencies not installed, skipping voice user registration
+{"task_id": "0", "steps": 5, "positive_db_match": true, "negative_db_match": false, "model_calls": 0}

@@ -202,3 +202,109 @@ def test_protected_budget_bounds_model_checkout_quote(tmp_path):
     result = asyncio.run(tool.invoke(ToolCall(call_id="over", task_id=task.id, revision=task.revision,
                                             name="checkout", arguments={"max_total_cents": 10000})))
     assert result["status"] == "over_budget"
+
+
+def test_model_cart_proposal_requires_owner_and_detects_stale_stock(tmp_path):
+    storage = Storage(tmp_path / "cart-placement.db")
+    retail = Retail(ROOT)
+    session = storage.create_session(SHOPPER)
+    task = storage.create_task(session.id, SHOPPER)
+    registry = retail.registry()
+    control = Controller(storage, registry, SHOPPER, task.id)
+    call = ToolCall(call_id="cart", name="set_cart_quantity", arguments={"product_id": "AR-1301", "quantity": 1},
+                    task_id=task.id, revision=task.revision)
+    draft = asyncio.run(control.invoke(call, publish_for_host=True))
+    assert draft["status"] == "waiting_approval"
+    with storage.connection() as conn:
+        assert retail.cart(conn, SHOPPER)["item_count"] == 0
+    with pytest.raises(Rejected, match="not_found"):
+        Controller(storage, registry, OTHER, task.id).decide(draft["proposal_id"], draft["digest"], True)
+    with storage.connection(write=True) as conn:
+        store, merchant = retail.snapshot(conn)
+        retail._stock_change(conn, store, merchant, "AR-1301", -1)
+    with pytest.raises(Rejected, match="stale_state"):
+        control.decide(draft["proposal_id"], draft["digest"], True)
+    with storage.connection() as conn:
+        assert retail.cart(conn, SHOPPER)["item_count"] == 0
+
+
+def test_product_tool_returns_variant_evidence_without_trace_pagination(tmp_path):
+    import json
+
+    retail = Retail(ROOT)
+    with Storage(tmp_path / "variant-evidence.db").connection() as conn:
+        family = retail._product_tool(conn, SHOPPER, {"product_id": "AR-1606-STANDARD-IVORY"})
+    assert family["product_id"] == "AR-1606"
+    assert any(row["option_values"] == {"size": "king", "color": "blush"} for row in family["variants"])
+    assert len(json.dumps({"status": "ok", "data": family}).encode()) < 6500
+
+
+def test_readonly_completion_gate_and_profile_context_window(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from cartremedy.api import create_app
+    from cartremedy.runtime.provider import ModelResponse, ProposedCall
+
+    class FakeProvider:
+        def __init__(self, responses):
+            self.responses = iter(responses)
+            self.requests = []
+
+        async def complete(self, request):
+            self.requests.append(request)
+            return next(self.responses)
+
+    retail = Retail(ROOT)
+    storage = Storage(tmp_path / "verify-readonly.db")
+    with storage.connection() as conn:
+        _, merchant = retail.snapshot(conn)
+        totals = {}
+        for item in merchant.all_listings():
+            totals[item.category] = totals.get(item.category, 0) + item.stock
+    summary = "\n".join(f"- {cat}: {qty}" for cat, qty in sorted(totals.items(), key=lambda x: -x[1]))
+
+    provider = FakeProvider([
+        # F1 verified (full profile -> 16384)
+        ModelResponse(calls=[ProposedCall(name="find_products", arguments={"query": "webcam", "max_price_cents": 10000, "in_stock_only": True})]),
+        ModelResponse(content="推荐 ACME Select 1080p Webcam with Auto-Framing，价格 $69.00 (69美元)，有现货。"),
+        # F1 unverified when price is wrong (basic profile -> 8192)
+        ModelResponse(calls=[ProposedCall(name="find_products", arguments={"query": "webcam", "max_price_cents": 10000, "in_stock_only": True})]),
+        ModelResponse(content="推荐 ACME Select 1080p Webcam with Auto-Framing，价格 $55.00，有现货。"),
+        # F4 verified (full profile -> 16384)
+        ModelResponse(calls=[ProposedCall(name="analyze_sales", arguments={"sql": "SELECT category, SUM(stock) AS total_stock FROM listings GROUP BY category ORDER BY total_stock DESC"})]),
+        ModelResponse(content="按类目库存从多到少：\n" + summary),
+        # F4 unverified when no tool called
+        ModelResponse(content="按类目库存从多到少：\n" + summary),
+    ])
+    ops = Principal(actor_id="ops", role="merchant", tenant_id="acme-retail")
+    app = create_app(storage, {"buy": SHOPPER, "ops": ops}, provider=provider, retail=retail)
+    client = TestClient(app)
+
+    s_full = client.post("/sessions", headers={"Authorization": "Bearer buy"}, json={"profile": "full"}).json()["id"]
+    r1 = client.post(f"/sessions/{s_full}/turns", headers={"Authorization": "Bearer buy"}, json={
+        "text": "我需要图里这种设备开视频会，必须有现货，预算 100 美元以内。报出可买的商品和价格。"
+    }).json()
+    assert r1["result"]["status"] == "succeeded"
+    assert r1["result"]["error"] is None
+    assert provider.requests[0].context_window == 16384
+
+    s_basic = client.post("/sessions", headers={"Authorization": "Bearer buy"}, json={"profile": "basic"}).json()["id"]
+    r2 = client.post(f"/sessions/{s_basic}/turns", headers={"Authorization": "Bearer buy"}, json={
+        "text": "我需要图里这种设备开视频会，必须有现货，预算 100 美元以内。报出可买的商品和价格。"
+    }).json()
+    assert r2["result"]["status"] == "partial"
+    assert r2["result"]["error"] == "unverified"
+    assert provider.requests[2].context_window == 8192
+
+    m_full = client.post("/sessions", headers={"Authorization": "Bearer ops"}, json={"profile": "full"}).json()["id"]
+    r3 = client.post(f"/sessions/{m_full}/turns", headers={"Authorization": "Bearer ops"}, json={
+        "text": "我们当前每个商品类目有多少库存？按类目列出，库存最多的放在前面。"
+    }).json()
+    assert r3["result"]["status"] == "succeeded"
+    assert r3["result"]["error"] is None
+
+    r4 = client.post(f"/sessions/{m_full}/turns", headers={"Authorization": "Bearer ops"}, json={
+        "text": "我们当前每个商品类目有多少库存？按类目列出，库存最多的放在前面。"
+    }).json()
+    assert r4["result"]["status"] == "partial"
+    assert r4["result"]["error"] == "unverified"

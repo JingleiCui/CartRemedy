@@ -1,0 +1,15 @@
+INFO:     Started server process [85862]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:64682 (Press CTRL+C to quit)
+INFO:     127.0.0.1:64709 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64709 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "POST /sessions/927978e6567845b78e60cfb3c60f8ca5/turns HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64709 - "GET /lab/traces/79188377ccb54d8fbcc44ee7d69383ad HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /retail/cart HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [85862]

@@ -53,6 +53,8 @@ async def run_turn(
     revision: int = 0,
     image: str | None = None,
     prior_messages: list[dict] | None = None,
+    context_window: int | None = None,
+    max_parse_retries: int = 2,
 ) -> TurnResult:
     history = [*(prior_messages or []), {"role": "user", "content": user_text}]
     if image:
@@ -61,6 +63,7 @@ async def run_turn(
         history.insert(0, {"role": "system", "content": system_prompt})
     response_text = ""
     last_batch = None
+    parse_retries = 0
 
     def finish(status, error=None):
         return TurnResult(status=status, error=error, answer=response_text, budget=budget)
@@ -84,14 +87,26 @@ async def run_turn(
                 if size > (21000 if image else 26000):
                     return finish("budget_exhausted", "context_budget")
                 request_id = f"{task_id}:{revision}:{budget.rounds + 1}"
-                request = ModelRequest(messages=history, tools=tools.schemas, request_id=request_id,
-                                       max_output=min(1024, remaining_tokens))
+                request = ModelRequest(
+                    messages=history, tools=tools.schemas, request_id=request_id,
+                    max_output=min(1024, remaining_tokens),
+                    retry_attempt=parse_retries, context_window=context_window,
+                )
                 budget = budget.model_copy(update={"rounds": budget.rounds + 1})
                 emit("model_request", {"request_id": request_id, "schemas": tools.schemas,
                                        "schema_digest": request.schema_digest(), "context_digest": request.context_digest(),
                                        "max_output": request.max_output})
                 started = time.monotonic()
-                response = await provider.complete(request)
+                try:
+                    response = await provider.complete(request)
+                except ProviderError as exc:
+                    if (exc.code == "tool_call_parse_error" and parse_retries < max_parse_retries
+                            and budget.rounds < budget.max_rounds):
+                        emit("provider_error", {"request_id": request_id, "error": exc.code})
+                        parse_retries += 1
+                        continue
+                    raise
+                parse_retries = 0
                 if not (response.content or response.calls):
                     return finish("failed", "provider_empty")
                 response_text = response.content

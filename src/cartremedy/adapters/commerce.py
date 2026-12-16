@@ -11,7 +11,7 @@ import sys
 from uuid import uuid4
 
 from cartremedy.context import Document, PolicyIndex, embed, load_policies
-from cartremedy.events import persist_event
+from cartremedy.events import RetailEvents, persist_event
 from cartremedy.tools import read_store_hours
 from cartremedy.governance import Rejected, ToolDef, ToolRegistry, canonical
 
@@ -177,7 +177,7 @@ class Retail:
         store, _ = self.snapshot(conn)
         return self._cart(conn, principal, store)
 
-    def update_cart(self, conn, principal, product_id, quantity):
+    def _cart_product(self, conn, principal, product_id, quantity):
         self._scope(principal, "shopping")
         if not isinstance(quantity, int) or not 0 <= quantity <= 100:
             raise Rejected("invalid_quantity")
@@ -187,6 +187,25 @@ class Retail:
             raise Rejected("not_found")
         if quantity and (not product.in_stock or merchant._state_row(product.product_id)["stock"] < quantity):
             raise Rejected("unavailable")
+        return store, product
+
+    def _cart_update_preview(self, conn, principal, args):
+        _, product = self._cart_product(conn, principal, args["product_id"], args["quantity"])
+        return {
+            "product_id": product.product_id, "quantity": args["quantity"],
+            "unit_cents": self.price_cents(conn, product),
+            "cart_revision": self._cart_revision(conn, principal.actor_id),
+            "product_revision": self._revision(conn, "inventory", product.product_id),
+        }
+
+    def _cart_update_version(self, conn, principal, args):
+        try:
+            return self._cart_update_preview(conn, principal, args)
+        except Rejected as error:
+            return {"cart_state": str(error), "cart_revision": self._cart_revision(conn, principal.actor_id)}
+
+    def update_cart(self, conn, principal, product_id, quantity):
+        store, product = self._cart_product(conn, principal, product_id, quantity)
         previous = conn.execute("SELECT quantity FROM cart_lines WHERE owner=? AND product_id=?",
                                 (principal.actor_id, product.product_id)).fetchone()
         if quantity != (previous["quantity"] if previous else 0):
@@ -505,6 +524,20 @@ class Retail:
         except (TimeoutError, RuntimeError) as error:
             raise Rejected("mcp_unavailable") from error
 
+    def _product_tool(self, conn, principal, args):
+        self._scope(principal, "shopping")
+        product = self.product(conn, args["product_id"])
+        if product is None:
+            raise Rejected("not_found")
+        if product.get("variant_of"):
+            product = self.product(conn, product["variant_of"])
+        return {
+            "product_id": product["product_id"], "title": product["title"], "price": product["price"],
+            "in_stock": product["in_stock"], "currency": product["currency"],
+            "variants": [{key: variant[key] for key in ("product_id", "option_values", "price", "in_stock")}
+                         for variant in product["variants"]],
+        }
+
     def _order_tool(self, conn, principal, args):
         order = self.order(conn, principal, args["order_id"])
         if order is None:
@@ -519,17 +552,20 @@ class Retail:
     def registry(self):
         registry = ToolRegistry()
         for tool in (
-            ToolDef("find_products", "Search live products by phrase and optional budget", fields(
+            ToolDef("find_products", "Search the English Retail catalog by English phrase and optional budget", fields(
                 ("query",), query=text_field(), max_price_cents=integer_field(), category=text_field(80),
                 in_stock_only={"type": "boolean"}, attributes={"type": "object", "additionalProperties": text_field(80), "maxProperties": 8},
             ), SHOPPING, self._search, parallel_read=True),
             ToolDef("recommend_products", "Find in-stock recommendations using semantic and keyword catalog search.",
                     fields(("query",), query=text_field(), max_price_cents=integer_field()), SHOPPING, self._recommend),
-            ToolDef("get_cart", "Read the actor's cart and current price", fields(), SHOPPING,
+            ToolDef("get_product", "Read a product by SKU, including variant SKUs, options, prices and stock.",
+                    fields(("product_id",), product_id=text_field(80)), SHOPPING, self._product_tool,
+                    parallel_read=True),
+            ToolDef("get_cart", "Read the actor's cart before checkout. For placed orders use list_orders or get_order.", fields(), SHOPPING,
                     lambda conn, principal, args: self.cart(conn, principal), parallel_read=True),
             ToolDef("get_order", "Read one owned order", fields(("order_id",), order_id=text_field(80)),
                     SHOPPING, self._order_tool, parallel_read=True),
-            ToolDef("list_orders", "List the actor's orders", fields(), SHOPPING,
+            ToolDef("list_orders", "List the actor's placed and delivered orders. Check this first for exchange, return, refund, or cancellation requests.", fields(), SHOPPING,
                     lambda conn, principal, args: {"orders": self.orders(conn, principal)}, parallel_read=True),
             ToolDef("search_policy", "Search versioned policy sources", fields(("query",), query=text_field()),
                     SHOPPING, self._policies, parallel_read=True),
@@ -538,12 +574,19 @@ class Retail:
             ToolDef("store_hours", "Read store hours through the local read-only MCP service.",
                     fields(), SHOPPING, self._hours),
             ToolDef("preferences", "Read sandbox shopping preferences", fields(), SHOPPING, self._preferences),
-            ToolDef("aftercare", "Propose one owned item for cancellation, return, refund or same-family exchange.",
+            ToolDef("aftercare", "Propose one owned item for cancellation, return, refund or same-family exchange. "
+                    "First check list_orders/get_order and get_product for variant stock/price; non-electronic returns/exchanges/refunds require user-confirmed original_condition=true.",
                     fields(("order_id", "product_id", "action"), order_id=text_field(80), product_id=text_field(80),
-                           action={"enum": ["cancel", "return", "refund", "exchange"]},
+                           action={"type": "string", "enum": ["cancel", "return", "refund", "exchange"]},
                            replacement_id=text_field(80), original_condition={"type": "boolean"},
                            refund_if_unavailable={"type": "boolean"}),
                     SHOPPING, self._aftercare, self._aftercare_version, self._aftercare_quote),
+            ToolDef("set_cart_quantity", "Propose setting an observed in-stock SKU and quantity in the user's cart. "
+                    "This does not place an order. After approval, read the cart before staging checkout.",
+                    fields(("product_id", "quantity"), product_id=text_field(80), quantity=integer_field(0, 100)),
+                    SHOPPING,
+                    lambda conn, principal, args: self.update_cart(conn, principal, args["product_id"], args["quantity"]),
+                    self._cart_update_version, self._cart_update_preview),
             ToolDef("checkout", "Propose a fictional checkout for the current cart. Explicit maximum cents required.",
                     fields(("max_total_cents",), max_total_cents=integer_field()), SHOPPING, self._checkout,
                     self._checkout_versions, self._checkout_authorize),
@@ -552,4 +595,10 @@ class Retail:
         from .merchant import MerchantOperations
 
         MerchantOperations(self).register(registry)
+        registry.add(ToolDef(
+            "investigate_incident", "Read the latest stock shortage, affected orders and current restock need. "
+            "Omit the ID or pass latest for the latest event. Use the event ID for a specific event.",
+            fields(incident_id=text_field(80)), MERCHANT,
+            lambda conn, principal, args: RetailEvents.read_incident(conn, self, principal, args.get("incident_id")),
+        ))
         return registry

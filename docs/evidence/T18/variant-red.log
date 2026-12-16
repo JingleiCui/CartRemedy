@@ -1,0 +1,26 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_product_tool_returns_variant_evidence_without_trace_pagination ______
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-265/test_product_tool_returns_vari0')
+
+    def test_product_tool_returns_variant_evidence_without_trace_pagination(tmp_path):
+        import json
+    
+        retail = Retail(ROOT)
+        with Storage(tmp_path / "variant-evidence.db").connection() as conn:
+            family = retail._product_tool(conn, SHOPPER, {"product_id": "AR-1606-STANDARD-IVORY"})
+        assert family["product_id"] == "AR-1606"
+        assert any(row["option_values"] == {"size": "king", "color": "blush"} for row in family["variants"])
+>       assert len(json.dumps({"status": "ok", "data": family}).encode()) < 6500
+E       assert 6829 < 6500
+E        +  where 6829 = len(b'{"status": "ok", "data": {"product_id": "AR-1606", "title": "ACME Rest Mulberry Silk Pillowcase", "brand": "ACME Res..., {"name": "Scent", "positive_pct": 80, "mentions": 181}, {"name": "Results", "positive_pct": 79, "mentions": 181}]}}}')
+E        +    where b'{"status": "ok", "data": {"product_id": "AR-1606", "title": "ACME Rest Mulberry Silk Pillowcase", "brand": "ACME Res..., {"name": "Scent", "positive_pct": 80, "mentions": 181}, {"name": "Results", "positive_pct": 79, "mentions": 181}]}}}' = <built-in method encode of str object at 0x122afb800>()
+E        +      where <built-in method encode of str object at 0x122afb800> = '{"status": "ok", "data": {"product_id": "AR-1606", "title": "ACME Rest Mulberry Silk Pillowcase", "brand": "ACME Rest..., {"name": "Scent", "positive_pct": 80, "mentions": 181}, {"name": "Results", "positive_pct": 79, "mentions": 181}]}}}'.encode
+E        +        where '{"status": "ok", "data": {"product_id": "AR-1606", "title": "ACME Rest Mulberry Silk Pillowcase", "brand": "ACME Rest..., {"name": "Scent", "positive_pct": 80, "mentions": 181}, {"name": "Results", "positive_pct": 79, "mentions": 181}]}}}' = <function dumps at 0x102c33380>({'status': 'ok', 'data': {'product_id': 'AR-1606', 'title': 'ACME Rest Mulberry Silk Pillowcase', 'brand': 'ACME Rest', 'price': 29.0, ...}})
+E        +          where <function dumps at 0x102c33380> = <module 'json' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/json/__init__.py'>.dumps
+
+tests/test_shopping.py:239: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_shopping.py::test_product_tool_returns_variant_evidence_without_trace_pagination
+1 failed in 0.71s

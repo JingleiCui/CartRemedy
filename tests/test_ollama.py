@@ -59,3 +59,65 @@ def test_server_failure_empty_result_timeout_and_redirect_are_distinct():
             release.set()
             server.shutdown()
             worker.join()
+
+
+def test_provider_context_override_preserves_production_default(monkeypatch):
+    import asyncio
+
+    import httpx
+
+    from cartremedy.runtime.provider import ModelRequest, OllamaProvider
+
+    observed = []
+
+    def respond(request):
+        observed.append(json.loads(request.content)["options"]["num_ctx"])
+        return httpx.Response(200, json={"message": {"content": "ok"}})
+
+    client = httpx.AsyncClient
+
+    def make_client(**kwargs):
+        return client(transport=httpx.MockTransport(respond), **kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", make_client)
+    request = ModelRequest(messages=[], tools=[], max_output=16, request_id="budget")
+    asyncio.run(OllamaProvider().complete(request))
+    asyncio.run(OllamaProvider(context_window=16384).complete(request))
+    assert observed == [8192, 16384]
+
+
+def test_provider_classifies_tool_call_parse_error_and_applies_retry_options(monkeypatch):
+    import asyncio
+
+    import httpx
+
+    from cartremedy.runtime.provider import ModelRequest, OllamaProvider
+
+    sent = []
+
+    def respond(request):
+        body = json.loads(request.content)
+        sent.append(body)
+        if len(sent) == 1:
+            return httpx.Response(500, json={"error": "expected element type <function> but have <parameter>"})
+        if len(sent) == 2:
+            return httpx.Response(500, json={"error": "internal server error"})
+        return httpx.Response(200, json={"message": {"content": "ok"}})
+
+    client = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: client(transport=httpx.MockTransport(respond), **kw))
+    provider = OllamaProvider()
+    tool_req = ModelRequest(
+        messages=[{"role": "user", "content": "hi"}],
+        tools=[{"type": "function", "function": {"name": "find_products"}}],
+        max_output=16, request_id="r1", context_window=16384,
+    )
+    with pytest.raises(ProviderError, match="tool_call_parse_error"):
+        asyncio.run(provider.complete(tool_req))
+    with pytest.raises(ProviderError, match="http_500"):
+        asyncio.run(provider.complete(tool_req))
+    retry_req = tool_req.model_copy(update={"request_id": "r2", "retry_attempt": 1})
+    result = asyncio.run(provider.complete(retry_req))
+    assert result.content == "ok"
+    assert sent[0]["think"] is False and sent[0]["options"]["num_ctx"] == 16384 and sent[0]["options"]["temperature"] == 0
+    assert sent[2]["think"] is True and sent[2]["options"]["temperature"] == 0.6 and sent[2]["options"]["seed"] == 1

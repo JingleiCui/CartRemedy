@@ -24,12 +24,15 @@ def candidates(names_and_descriptions, query, *, max_tools=8):
     query_words = words(query)
     expanded = query_words | set().union(*(words(_ALIASES.get(term, "")) for term in query_words))
     scores = []
+    has_match = False
     for name, description in names_and_descriptions:
         terms = words(name)
         score = 4 * len(expanded & terms) + len(expanded & words(description))
+        has_match |= score > 0
         if terms & {"get", "find", "list", "search"}:
             score += 1
         if score > 0:
             scores.append((-score, name))
-    result = [name for _, name in sorted(scores)[:max_tools]]
-    return set(result) if result else {name for name, _ in names_and_descriptions}
+    if not has_match:
+        return {name for name, _ in names_and_descriptions}
+    return {name for _, name in sorted(scores)[:max_tools]}

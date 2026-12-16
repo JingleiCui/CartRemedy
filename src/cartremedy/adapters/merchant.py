@@ -207,9 +207,9 @@ class MerchantOperations:
         from functools import partial
 
         registry.add(ToolDef("get_overview", "Read sales trends, KPIs and insights.", fields(), MERCHANT, self.overview))
-        registry.add(ToolDef("get_listings", "Read a SKU or the current listing catalog.",
+        registry.add(ToolDef("get_listings", "Read an SKU or the catalog. For aggregated metrics use analyze_sales.",
                              fields(listing_id=text_field(80)), MERCHANT, self.listings))
-        registry.add(ToolDef("analyze_sales", "Run one read-only SQL SELECT over daily_metrics, listings or campaigns.",
+        registry.add(ToolDef("analyze_sales", "Answer aggregated questions with one read-only SQL SELECT. Use listings(listing_id, title, category, stock) for catalog search and inventory totals. Other tables: daily_metrics, campaigns.",
                              fields(("sql",), sql=text_field(1500)), MERCHANT, self.analyze))
         registry.add(ToolDef(
             "draft_campaign", "Stage a fictional marketing draft for review. Never publishes.",

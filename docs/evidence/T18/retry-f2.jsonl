@@ -1,0 +1,2 @@
+{"server_pid": 85862, "port": 64682}
+{"case": "F2", "result": {"status": "failed", "error": "http_500", "answer": "", "budget": {"max_rounds": 12, "max_tools": 20, "max_output_tokens": 12288, "max_seconds": 600.0, "rounds": 1, "tools": 0, "input_tokens": 0, "output_tokens": 0}, "proposal_id": null}, "calls": [], "tool_results": [], "passed": false}

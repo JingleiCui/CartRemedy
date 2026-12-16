@@ -1,0 +1,95 @@
+INFO:     Started server process [85657]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:20830 (Press CTRL+C to quit)
+INFO:     127.0.0.1:64448 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "OPTIONS /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64477 - "OPTIONS /retail/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64478 - "OPTIONS /sessions/0950deb1bbc8408e96bd835dc58fa1ec/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64479 - "GET /sessions/0950deb1bbc8408e96bd835dc58fa1ec/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "GET /retail/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "OPTIONS /retail/cart/AR-1301 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64478 - "PUT /retail/cart/AR-1301 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64478 - "GET /retail/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64478 - "OPTIONS /retail/cart HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "GET /retail/cart HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "OPTIONS /sessions/0950deb1bbc8408e96bd835dc58fa1ec/proposals HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64478 - "POST /sessions/0950deb1bbc8408e96bd835dc58fa1ec/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64478 - "OPTIONS /proposals/c99ef068c3f94b23a5de880700eac813/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "POST /proposals/c99ef068c3f94b23a5de880700eac813/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "GET /retail/cart HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64448 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64448 - "POST /merchant/fixtures/orders/CR-F1027FE196BB/delivery HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "OPTIONS /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64478 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64478 - "POST /sessions/0950deb1bbc8408e96bd835dc58fa1ec/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64478 - "OPTIONS /proposals/1991f71f9d86478fa569252085ac8683/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "POST /proposals/1991f71f9d86478fa569252085ac8683/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64448 - "GET /retail/orders/CR-F1027FE196BB HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "OPTIONS /retail/memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64478 - "GET /retail/memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64478 - "OPTIONS /retail/memory/colors HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "PUT /retail/memory/colors HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "GET /retail/memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "DELETE /retail/memory/colors HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "GET /retail/memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "OPTIONS /retail/notifications HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64478 - "OPTIONS /retail/subscriptions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "GET /retail/notifications HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64486 - "GET /retail/subscriptions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64486 - "POST /retail/subscriptions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64477 - "GET /retail/subscriptions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64486 - "GET /retail/notifications HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64495 - "OPTIONS /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64495 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64495 - "OPTIONS /merchant/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64496 - "OPTIONS /sessions/ffd19920a5f545d69d72a6f1c81eab8a/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64495 - "GET /merchant/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64497 - "GET /sessions/ffd19920a5f545d69d72a6f1c81eab8a/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64495 - "OPTIONS /sessions/ffd19920a5f545d69d72a6f1c81eab8a/proposals HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64496 - "POST /sessions/ffd19920a5f545d69d72a6f1c81eab8a/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64496 - "OPTIONS /proposals/044c2719291044198f436077969ef97f/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64495 - "POST /proposals/044c2719291044198f436077969ef97f/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64495 - "OPTIONS /merchant/listings HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64496 - "GET /merchant/listings HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64448 - "GET /retail/catalog/AR-1002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64486 - "GET /retail/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "GET /retail/subscriptions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64486 - "GET /retail/notifications HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64486 - "OPTIONS /retail/subscriptions/f6157da1cab34161ad0c286193645f4a HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "DELETE /retail/subscriptions/f6157da1cab34161ad0c286193645f4a HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64477 - "GET /retail/notifications HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64486 - "GET /retail/subscriptions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64496 - "POST /sessions/ffd19920a5f545d69d72a6f1c81eab8a/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64496 - "OPTIONS /proposals/c01703c1c41448dc8950127563a46bec/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64495 - "POST /proposals/c01703c1c41448dc8950127563a46bec/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64448 - "GET /retail/catalog/AR-1301 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64495 - "POST /sessions/ffd19920a5f545d69d72a6f1c81eab8a/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64495 - "OPTIONS /proposals/077c50d691934f139ae7255aa5e83c9e/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64496 - "POST /proposals/077c50d691934f139ae7255aa5e83c9e/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64448 - "GET /retail/catalog/AR-1301 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64496 - "POST /sessions/ffd19920a5f545d69d72a6f1c81eab8a/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64496 - "OPTIONS /proposals/d367f1358bfe471f8404cdd32471f2de/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64495 - "POST /proposals/d367f1358bfe471f8404cdd32471f2de/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64448 - "GET /retail/catalog/AR-1301 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64495 - "POST /sessions/ffd19920a5f545d69d72a6f1c81eab8a/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64495 - "OPTIONS /proposals/55de5f6cbcc54e8eb06837e68f989b2a/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64496 - "POST /proposals/55de5f6cbcc54e8eb06837e68f989b2a/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64448 - "GET /merchant/campaign-drafts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64496 - "OPTIONS /merchant/incidents HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64495 - "GET /merchant/incidents HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64495 - "POST /merchant/incidents HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64495 - "POST /sessions/ffd19920a5f545d69d72a6f1c81eab8a/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64495 - "OPTIONS /proposals/fd56e23160a74373acaa1ffe8c4e25e4/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64496 - "POST /proposals/fd56e23160a74373acaa1ffe8c4e25e4/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64496 - "GET /merchant/incidents HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64496 - "OPTIONS /merchant/incidents/7a8205b9358d48f09c4e52d8b6e76477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64495 - "GET /merchant/incidents/7a8205b9358d48f09c4e52d8b6e76477 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64495 - "OPTIONS /lab/traces/4b430d89dfe04032848cdc29ea7870a7 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64496 - "GET /lab/traces/4b430d89dfe04032848cdc29ea7870a7 HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [85657]

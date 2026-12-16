@@ -117,27 +117,37 @@ class RetailEvents:
             )]
 
     def investigate(self, principal, incident_id):
-        self.retail._scope(principal, "merchant")
         with self.storage.connection() as conn:
-            event = conn.execute("SELECT * FROM business_events WHERE id=? AND kind='inventory_shortage'",
-                                 (incident_id,)).fetchone()
-            if not event:
-                raise Rejected("not_found")
-            store, merchant = self.retail.snapshot(conn)
-            sku = event["product_id"]
-            stock = merchant._state_row(sku)["stock"]
-            affected = []
-            for _, order in store._orders:
-                projected = self.retail._order_view(conn, order)
-                quantity = sum(item["quantity"] for item in projected["items"]
-                               if item["product_id"] == sku and not item["aftercare"])
-                if quantity and order.status in {"processing", "delayed"}:
-                    affected.append({"order_id": order.order_id, "status": order.status.value, "demand": quantity})
-            demand = sum(order["demand"] for order in affected)
-            return {
-                "id": incident_id, "severity": "inventory_shortage", "product_id": sku, "stock": stock,
-                "affected_orders": affected if stock < demand else [],
-                "object_version": self.retail._revision(conn, "inventory", sku),
-                "recommended_restock": max(0, demand - stock),
-                "resolution": "investigate" if stock < demand else "stock_available",
-            }
+            return self.read_incident(conn, self.retail, principal, incident_id)
+
+    @staticmethod
+    def read_incident(conn, retail, principal, incident_id=None):
+        retail._scope(principal, "merchant")
+        if incident_id in (None, "latest"):
+            event = conn.execute(
+                "SELECT * FROM business_events WHERE kind='inventory_shortage' ORDER BY seq DESC LIMIT 1"
+            ).fetchone()
+        else:
+            event = conn.execute(
+                "SELECT * FROM business_events WHERE id=? AND kind='inventory_shortage'", (incident_id,)
+            ).fetchone()
+        if not event:
+            raise Rejected("not_found")
+        store, merchant = retail.snapshot(conn)
+        sku = event["product_id"]
+        stock = merchant._state_row(sku)["stock"]
+        affected = []
+        for _, order in store._orders:
+            projected = retail._order_view(conn, order)
+            quantity = sum(item["quantity"] for item in projected["items"]
+                           if item["product_id"] == sku and not item["aftercare"])
+            if quantity and order.status in {"processing", "delayed"}:
+                affected.append({"order_id": order.order_id, "status": order.status.value, "demand": quantity})
+        demand = sum(order["demand"] for order in affected)
+        return {
+            "id": event["id"], "severity": "inventory_shortage", "product_id": sku, "stock": stock,
+            "affected_orders": affected if stock < demand else [],
+            "object_version": retail._revision(conn, "inventory", sku),
+            "recommended_restock": max(0, demand - stock),
+            "resolution": "investigate" if stock < demand else "stock_available",
+        }

@@ -45,3 +45,27 @@ def test_incident_reads_current_impacted_orders_without_modifying_them(tmp_path)
     assert all(order["status"] in {"processing", "delayed"} for order in affected)
     assert report["stock"] == 0
     assert report["severity"] == "inventory_shortage"
+
+
+def test_registered_incident_tool_is_merchant_scoped(tmp_path):
+    import asyncio
+
+    from cartremedy.governance import Controller
+    from cartremedy.runtime.loop import ToolCall
+
+    storage = Storage(tmp_path / "incident-tool.db")
+    retail = Retail(ROOT)
+    events = RetailEvents(storage, retail)
+    event_id = events.simulate_shortage(M, "AR-1501", 0)
+    registry = retail.registry()
+    for actor, arguments in ((M, {}), (M, {"incident_id": "latest"}), (A, {})):
+        session = storage.create_session(actor, "full")
+        task = storage.create_task(session.id, actor)
+        call = ToolCall(call_id="event", name="investigate_incident", arguments=arguments,
+                        task_id=task.id, revision=task.revision)
+        response = asyncio.run(Controller(storage, registry, actor, task.id).invoke(call))
+        if actor == M:
+            assert response["data"]["id"] == event_id
+            assert {row["order_id"] for row in response["data"]["affected_orders"]} == {"AR-77903"}
+        else:
+            assert response["status"] == "denied"

@@ -1,0 +1,26 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_model_cart_proposal_requires_owner_and_detects_stale_stock ________
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-263/test_model_cart_proposal_requi0')
+
+    def test_model_cart_proposal_requires_owner_and_detects_stale_stock(tmp_path):
+        storage = Storage(tmp_path / "cart-placement.db")
+        retail = Retail(ROOT)
+        session = storage.create_session(SHOPPER)
+        task = storage.create_task(session.id, SHOPPER)
+        registry = retail.registry()
+        control = Controller(storage, registry, SHOPPER, task.id)
+        call = ToolCall(call_id="cart", name="set_cart_quantity", arguments={"product_id": "AR-1301", "quantity": 1},
+                        task_id=task.id, revision=task.revision)
+        draft = asyncio.run(control.invoke(call, publish_for_host=True))
+>       assert draft["status"] == "waiting_approval"
+E       AssertionError: assert 'unknown_tool' == 'waiting_approval'
+E         
+E         - waiting_approval
+E         + unknown_tool
+
+tests/test_shopping.py:217: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_shopping.py::test_model_cart_proposal_requires_owner_and_detects_stale_stock
+1 failed in 0.70s

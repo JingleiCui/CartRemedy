@@ -19,10 +19,10 @@
 | T13 | M4 | Trace/Replay/Lab | T05,T11,T12 | Completed |
 | T14 | M4 | 本地评测、消融与失败分析 | T03,T07,T13 | Completed |
 | T15 | M5 | 开源验收与 README | T12,T13,T14,T18,T19 | Blocked |
-| T16 | Quality | 协议校准、失败定位与上游基线 | T03,T05,T13,T14 | Pending |
-| T17 | Quality | 证据驱动的 Harness 策略优化 | T16 | Pending |
-| T18 | Quality | 六旗舰真实模型端到端验收 | T17,T12 | Pending |
-| T19 | Quality | 独立冻结测试、对照与结果发布材料 | T17,T18 | Pending |
+| T16 | Quality | 协议校准、失败定位与上游基线 | T03,T05,T13,T14 | Completed |
+| T17 | Quality | 证据驱动的 Harness 策略优化 | T16 | Completed |
+| T18 | Quality | 六旗舰真实模型端到端验收 | T17,T12 | Blocked |
+| T19 | Quality | 独立冻结测试、对照与结果发布材料 | T17,T18 | Blocked |
 
 ## T01 上游 Retail（FR-01/04/07, R01/R02/R05）
 范围 upstream manifest、隔离探针与测试，不重写商城。核对许可证/NOTICE/assets、commit SHA、锁文件、业务 read、购物车、商家 staging、双端共享 catalog、持久化、订单/售后缺口及 UI schema，明确可脱离 Claude 的接口。验收：无付费调用的业务读与变更测试证据；记录复用文件、实际接口、最小增量；无法满足关键需求则 Blocked 并给替代路径。验证：上游指定测试/独立 smoke，保存命令和 stdout。实际：`bash probes/retail.sh` 含 40 项上游测试和独立无网 smoke。已确认共享 catalog、会话隔离及持久化/售后/鉴权缺口和 UI 合同。证据：[T01](evidence/T01/README.md)。
@@ -72,24 +72,28 @@
 ### T15 新增发布门（2026-12-16）
 历史验收证据保留；当前除许可证未确定外，还依赖 T18/T19 的新增质量门。正式完成须满足 FR-16/17、安全回归、干净环境启动与真实可复现结果。权利人确认许可证并授权公开发布后才能执行发布动作。开发预览需用户明确批准并标注未完成质量门，不能记为 Completed。
 
-## T16 Benchmark 协议与失败归因（FR-17；Pending）
+## T16 Benchmark 协议与失败归因（FR-17；Completed）
 **范围**：现有 probes、benchmark runner、provider adapter、脱敏 trace/manifest 与相关测试；不新增产品功能，不重写 Core。先查锁定上游 policy/runner/原生 Agent 和实际调用链，确认产品与 benchmark 共享了哪些实现。
 **执行**：1) 保留旧 0/10、三组开发题和原始结果；对旧测试只汇总失败类型，不将具体题干、隐藏目标或 gold 操作用于策略设计。2) 从 train/dev 预定最多5个任务；检查消息与 tool result 配对、上下文长度、可见 schema、身份/订单/确认、转人工合法性、步数和 simulator 终止。3) B0 合法操作序列验证环境与 evaluator（只在隔离测试端，禁止进入 Agent）；B1 原生 agent+脚本用户作诊断；B2 上游原生 agent+本地用户、B3 CartRemedy Basic+同一用户，若上游不可本地运行则记实际阻塞。4) 首批最多12个真实模型任务运行，先跑少量代表性开发题；现有证据足够则不重复。
 **验收**：输出 per-run manifest、阶段漏斗和至少一个有可定位证据的阻塞点或明确未定位原因；确认官方工具/政策未被篡改、用户模拟与 Agent 不共享隐藏指令、预算和终止正确。比较同一开发题在上游与 Basic 的实际差异，建立可复跑基线；没有成功不伪造。记录诊断命令、结果和新回归测试。若协议不通，先修复并验证再进入 T17。
-**证据入口（待生成）**：`docs/evidence/T16/`，tasks 记录实际命令与结果。当前未执行。
+实际：B0 正反对照通过，B1/B2/B3 均 0/1。B3 可读到业务事实，混合回复及输入逼近 8K 上限是可观察问题，未进入写入。新增真实运行两次，未重跑独立测试。见 [T16 证据](evidence/T16/README.md)。
 
-## T17 领域感知 Harness 最小改造（FR-10–13/17；Pending）
+## T17 领域感知 Harness 最小改造（FR-10–13/17；Completed）
 **依赖** T16 有可信基线；范围按 plan §9–14，优先现有 runtime、governance、context/tools、profile/skills。采用 Pi/Codex 的运行时边界、Anthropic Commerce 的业务契约、Claude/Hermes 的上下文策略；研究链接见 research。不得为图上的模块名批量建类或改变已通过的业务 API。
 **执行顺序**：A. 核对并修复已证实协议问题；B. 优先 profile-scoped full tools、合法前置和清晰 tool results/skills；C. 若证据指向上下文或意图，才改 protected state、C0–C2 压缩、目标合并/局部规划；D. 必要时受控 thinking/context/24 vs 48 步对照或可运行本地27B，仅作诊断。每轮只改变一个主要变量；保留配置和回滚。最多两轮，每轮最多10次真实开发任务运行；达到停止门则停止并记录 blocker。新增产品高层工具不得用于改写官方 benchmark。
-**验收**：既有安全、业务、恢复、UI/API 回归不退化；实测合法任务至少一个公开开发题成功，未见开发题或保留开发子集验证无明显退化；记录改动的唯一变量、前后轨迹、token、成功与失败、保留/撤回理由。不能仅凭 token 减少或 replay 宣称模型效果提升。若仍0成功，标 Blocked，报告根因与模型能力诊断，不自行扩大需求或付费。证据：`docs/evidence/T17/`（待生成）。
+**验收**：既有安全、业务、恢复、UI/API 回归不退化；实测合法任务至少一个公开开发题成功，未见开发题或保留开发子集验证无明显退化；记录改动的唯一变量、前后轨迹、token、成功与失败、保留/撤回理由。不能仅凭 token 减少或 replay 宣称模型效果提升。若仍0成功，标 Blocked，报告根因与模型能力诊断，不自行扩大需求或付费。证据：[T17](evidence/T17/README.md)。
 
-## T18 六旗舰真实模型端到端（FR-16；Pending）
+**实际结果**：开发题 0 从 8K 的 0/1 提升到 16K 加工具回合契约的 1/1。写入前模拟用户明确确认了商品、价差和原支付方式；DB、NL 均 1，混合回合、多工具违规和未配对结果均 0。保留开发题 2 在 8K、16K、16K 加契约均为 0/1，三个配置均达到商品查询。策略保留为评测探针的显式开关，产品默认参数沿用。49 项离线检查及三端浏览器确定性回归通过，独立测试尚未运行。
+
+## T18 六旗舰真实模型端到端（FR-16；Blocked）
 **范围**：现有双端、正常用户入口、实际事件、业务数据库、现有治理；不重做 UI。预先冻结六个核心输入/fixture/独立谓词和安全反例，执行 F1–F6（详见 spec）。测试者只能提供真实交互、补充信息与批准，不得代模型生成正确工具选择/参数。每个核心任务最多两次受控执行；首轮失败先保留并分析，修复后重新执行标注为回归。新增自然语言变化案例可按预算运行，不以其替代核心任务。
-**验收**：六个核心任务全部达到独立结果；记录全部尝试与失败，不挑最好 seed。核对未授权/跨主体/过期/重复操作、无意外副作用、共享状态与 UI 真实一致；显式 continuation 可以恢复但不冒称自动恢复。所有关键安全回归通过。若不足6/6，保留 partial/Blocked 及失败轨迹，不按完成发布。证据：`docs/evidence/T18/`（待生成）。
+**验收**：六个核心任务全部达到独立结果；记录全部尝试与失败，不挑最好 seed。核对未授权/跨主体/过期/重复操作、无意外副作用、共享状态与 UI 真实一致；显式 continuation 可以恢复但不冒称自动恢复。所有关键安全回归通过。若不足6/6，保留 partial/Blocked 及失败轨迹，不按完成发布。证据：[T18](evidence/T18/README.md)。
 
-## T19 冻结独立评测与开源结果（FR-15/17；Pending）
+**实际结果**：使用本地 Qwen3.5:9b 实测，通过 3/6（F1 视觉选品、F4 库存 SQL、F5 商家补货）。第二批定向验证（见 [T18](evidence/T18/README.md)）已完成：1) F2 复现并修复 Ollama `tool_call_parse_error`（仅失败重试时启用 `think=True` 有界恢复，零纯文本伪工具解析，已命中 `AR-1301` $42）；2) Enhanced (`full`) 会话启用 16K 上下文，`basic` 保持 8K；3) 只读结构化 Completion Gate 落地，F1/F4 实测产品状态均由 `partial/unverified` 提升为 `succeeded`；4) F3 实测已自主调用 `list_orders`+`get_product` 并正确判断 `AR-1606-KING-BLUSH` 缺货应退款；5) F6 实测已完成首轮调查、补货 2 件提案、`409 stale_state` 拦截与续接重查（`stock=0`、建议补货 3 件）。剩余阻塞为 F2/F3 在文本中先请求确认未直接调用审批工具，F6 续接回合因纯文本对话历史模仿未发起 `manage_inventory` 调用；三项均已达本批 2/2 运行预算上限，故 T18 保持 Blocked，T19/T15 依依赖保持 Blocked。59 项离线检查全部通过（[offline-round4.log](evidence/T18/offline-round4.log)）。
+
+## T19 冻结独立评测与开源结果（FR-15/17；Blocked）
 **范围**：仅在 T17/T18 通过后进行；按 evaluation 的 QS 协议。选择上游 split 中未参与开发的固定任务，预先登记 ID/seed/模型 digest/配置/预算/数据与上游 revision；旧10题仅保留历史结果，若其具体内容被调试使用则转回归集，不再称独立。优先5–10个独立 test，同一 Qwen3.5 9B、本地模拟用户/evaluator、任务与预算，Basic vs 选定 Enhanced，单次 paired run；资源足够再重复固定少量任务。对照完整记录全部失败及环境故障，分别报告 Agent/simulator/judge tokens。若 Enhanced 不优于 Basic，不强行启用，保留更简单安全配置与真实结果；不追逐全指标领先。至少有真实独立成功实例且无关键安全违规才满足新增质量门；若独立集仍0成功，回到 blocker review，不反复调测试集。上游基线可运行时附录比较；不可运行写明限制，不与官方榜单横比。
-**验收**：实际 CLI 和原始脱敏结果、汇总与 manifest 一致，独立样本与开发严格隔离，额外 API 0 元，六旗舰证据齐备，README 可追溯；没有通过门时保持 Blocked。证据：`docs/evidence/T19/`（待生成）。
+**验收**：实际 CLI 和原始脱敏结果、汇总与 manifest 一致，独立样本与开发严格隔离，额外 API 0 元，六旗舰证据齐备，README 可追溯；没有通过门时保持 Blocked。本批未执行，独立样本保持冻结。阻塞为 T18 尚有三项未通过。
 
 ## P1（不阻塞 MVP）
 Medusa 实际开源后端 Adapter、PostgreSQL/多 Worker（必要时）、更大本地模型对照、完整冻结公开评测与多次重复、checkpoint fork、经验候选自动生成与回归、图像向量检索、可选多 agent、远程 MCP。只有 MVP 验收后再建独立规格与任务，不预先生成实现。
@@ -99,4 +103,6 @@ Medusa 实际开源后端 Adapter、PostgreSQL/多 Worker（必要时）、更�
 
 
 ### Quality Analyze 增量
-FR-16→T18；FR-17→T16/T17/T19；T18/T19→T15。新增任务按依赖推进，T01–T14 历史状态及证据不变。旧 P1 不提前实施。代码与任务状态在实际验证后更新；本次仅设计级一致性核查。
+FR-16→T18；FR-17→T16/T17/T19；T18/T19→T15。新增任务按依赖推进，T01–T14 历史状态及证据不变。旧 P1 不提前实施。实施和评测状态按上述各任务的实际证据维护。
+
+增量 Analyze 已核对 Constitution → Spec → Clarify → Plan → Tasks。15 类场景、零费用、身份与事务约束沿用原宪法；FR-16/17 的质量门对应 T18/19，T15 在 T19 之后。旧设计与 QS-1 冲突时以 QS-1 为准，历史执行记录和架构事实保留。

@@ -23,6 +23,8 @@ class ModelRequest(Record):
     tools: list[dict[str, JsonValue]]
     max_output: int
     request_id: str
+    retry_attempt: int = Field(default=0, ge=0)
+    context_window: int | None = Field(default=None, ge=1024)
 
     @staticmethod
     def _digest(payload):
@@ -48,13 +50,32 @@ class Provider(Protocol):
     async def complete(self, request: ModelRequest) -> ModelResponse: ...
 
 
+def _is_tool_call_parse_error(response: httpx.Response) -> bool:
+    if response.status_code != 500:
+        return False
+    try:
+        error = str(response.json().get("error", "")).lower()
+    except (ValueError, AttributeError, TypeError):
+        return False
+    return any(marker in error for marker in ("expected element type", "tool call", "unmarshal"))
+
+
 class OllamaProvider:
-    def __init__(self, url=DEFAULT_URL):
+    def __init__(self, url=DEFAULT_URL, *, context_window=8192):
         self.endpoint = Ollama(url)
         self.url = url.rstrip("/")
+        self.context_window = context_window
 
     async def complete(self, request: ModelRequest) -> ModelResponse:
-        payload = self.endpoint._payload(request.messages, request.tools, False, request.max_output, False)
+        think = request.retry_attempt > 0
+        max_output = max(request.max_output, 1536) if think else request.max_output
+        payload = self.endpoint._payload(request.messages, request.tools, think, max_output, False)
+        payload["options"]["num_ctx"] = request.context_window or self.context_window
+        if think:
+            payload["options"]["temperature"] = round(min(0.4 + 0.2 * request.retry_attempt, 0.8), 2)
+            payload["options"]["top_p"] = 0.95
+            payload["options"]["top_k"] = 20
+            payload["options"]["seed"] = request.retry_attempt
         try:
             async with httpx.AsyncClient(trust_env=False, follow_redirects=False, timeout=120) as client:
                 response = await client.post(f"{self.url}/api/chat", json=payload)
@@ -63,6 +84,8 @@ class OllamaProvider:
         except httpx.RequestError as exc:
             raise ProviderError("unavailable") from exc
         if response.status_code != 200:
+            if request.tools and _is_tool_call_parse_error(response):
+                raise ProviderError("tool_call_parse_error")
             raise ProviderError(f"http_{response.status_code}")
         data = self.endpoint._decode(response.content)
         try:

@@ -1,0 +1,74 @@
+INFO:     Started server process [85484]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:64177 (Press CTRL+C to quit)
+INFO:     127.0.0.1:64202 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64202 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64202 - "PUT /retail/cart/AR-1606-STANDARD-IVORY HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64202 - "POST /sessions/9a16e2cb77f8431b96968264be21cbbc/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64202 - "POST /proposals/650b1bf6a28343f6b879d39f21e9eca6/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64202 - "POST /merchant/fixtures/orders/CR-146F59D96586/delivery HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64202 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64202 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64202 - "POST /sessions/4950bb48ab4a4476bc06dc5f52d9ef8f/turns HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64202 - "GET /lab/traces/7a844559cb86437fb9a32a5b7fb3b6ae HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64202 - "POST /sessions/4950bb48ab4a4476bc06dc5f52d9ef8f/turns HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64202 - "GET /lab/traces/a8e313006c6b4458a3549f8227f5205e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64202 - "GET /retail/orders/CR-146F59D96586 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64202 - "GET /retail/catalog/AR-1606-KING-BLUSH HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [85484]
+INFO:     Started server process [85525]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:64286 (Press CTRL+C to quit)
+INFO:     127.0.0.1:64293 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64293 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64293 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64293 - "POST /sessions/18ad34be93f74814bb729d38d6b4d6a4/turns HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64293 - "GET /lab/traces/aacc9f2089c94167bcb30ef12eed3160 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64293 - "GET /merchant/listings HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [85525]
+INFO:     Started server process [85575]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:64320 (Press CTRL+C to quit)
+INFO:     127.0.0.1:64329 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64329 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64329 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64329 - "GET /merchant/listings?sku=AR-1002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64329 - "POST /sessions/99a58ae29c864cdca73f964260aa6b80/turns HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64329 - "GET /lab/traces/a45318e3a82b448ab6cabcfa92e6f131 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64329 - "GET /merchant/listings?sku=AR-1002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64329 - "POST /proposals/319ac427bbd44ebb8a268c38e5f91fce/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64329 - "GET /merchant/listings?sku=AR-1002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64329 - "GET /retail/catalog/AR-1002 HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [85575]
+INFO:     Started server process [85736]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:64519 (Press CTRL+C to quit)
+INFO:     127.0.0.1:64526 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64526 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64526 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64526 - "PUT /retail/cart/AR-1501 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64526 - "POST /sessions/aa15ef3cc5b44be08aa5a4f7e43468ef/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64526 - "POST /proposals/33fcac2121a0455184c3885ed806c6d3/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64526 - "POST /merchant/incidents HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64526 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64526 - "GET /merchant/listings?sku=AR-1501 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64526 - "POST /sessions/a7be41c085984aecbf2d7ce5806cad48/turns HTTP/1.1" 201 Created
+INFO:     127.0.0.1:64526 - "GET /lab/traces/61767b69cc4842aba87eca149672218d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64526 - "GET /merchant/listings?sku=AR-1501 HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [85736]

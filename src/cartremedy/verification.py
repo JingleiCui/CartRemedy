@@ -1,5 +1,6 @@
 """Independent readback of explicit, machine-verifiable goals."""
 
+from collections import Counter
 import json
 import re
 from decimal import Decimal
@@ -20,7 +21,52 @@ class StockTotalGoal(Record):
     kind: Literal["stock_total"]
 
 
-ReadGoal = Annotated[CatalogGoal | StockTotalGoal, Field(discriminator="kind")]
+class CategoryStockGoal(Record):
+    kind: Literal["category_stock"]
+    descending: bool = True
+
+
+ReadGoal = Annotated[CatalogGoal | StockTotalGoal | CategoryStockGoal, Field(discriminator="kind")]
+
+_WRITE_INTENT = re.compile(
+    r"(?:买一|购买|下单|结账|加入购物车|购物车|换成|换货|退货|退款|取消订单|补货|调价|促销|营销|提案|审核|确认再|方案)"
+    r"|\b(?:buy|purchase|checkout|order|add to cart|exchange|refund|return|cancel|restock|update|propose|approve|campaign)\b",
+    re.IGNORECASE,
+)
+
+_PRICE_RE = re.compile(
+    r"(?:\$\s*(\d[\d,]*(?:\.\d{1,2})?))|(?:(\d[\d,]*(?:\.\d{1,2})?)\s*(?:美元|USD\b))",
+    re.IGNORECASE,
+)
+
+
+def infer_read_goal(text: str, principal, constraints) -> ReadGoal | None:
+    if _WRITE_INTENT.search(text):
+        return None
+    lowered = text.lower()
+    if principal.role == "shopping":
+        limits = [
+            constraint.predicate["usd_budget_cents"]
+            for constraint in constraints
+            if constraint.explicit and "usd_budget_cents" in constraint.predicate
+        ]
+        asks_catalog = any(
+            marker in lowered
+            for marker in ("现货", "可买", "商品", "价格", "推荐", "in stock", "available", "recommend", "price")
+        )
+        if limits and asks_catalog:
+            return CatalogGoal(kind="catalog", max_price_cents=min(limits), in_stock=True)
+        return None
+    if principal.role == "merchant":
+        if re.search(r"(?:每个.*类目|按类目).*(?:库存|stock)|(?:stock|inventory).*by category", lowered):
+            descending = any(
+                marker in lowered
+                for marker in ("最多", "降序", "从多到少", "从高到低", "放在前面", "highest", "most", "desc")
+            )
+            return CategoryStockGoal(kind="category_stock", descending=descending)
+        if re.search(r"总库存|total\s+stock", lowered):
+            return StockTotalGoal(kind="stock_total")
+    return None
 
 
 def _results(history, names):
@@ -39,13 +85,16 @@ def business_goal(goal, storage, retail, principal):
         if isinstance(goal, CatalogGoal):
             if principal.role != "shopping":
                 return False
-            prices = {cents(Decimal(amount.replace(",", ""))) for amount in
-                      re.findall(r"\$\s*(\d[\d,]*(?:\.\d{1,2})?)", answer)}
+            prices = {
+                cents(Decimal((m.group(1) or m.group(2)).replace(",", "")))
+                for m in _PRICE_RE.finditer(answer)
+            }
             quotes = [item for result in _results(history, {"find_products", "recommend_products"})
                       for item in result.get("products", [])]
             if not quotes:
                 return False
             confirmed = False
+            answer_lower = answer.lower()
             with storage.connection() as conn:
                 for quote in quotes:
                     current = retail.product(conn, quote["product_id"])
@@ -55,14 +104,34 @@ def business_goal(goal, storage, retail, principal):
                     if price > goal.max_price_cents or cents(quote["price"]) != price:
                         return False
                     exact_sku = re.search(r"(?<![\w-])" + re.escape(current["product_id"]) + r"(?![\w-])", answer)
-                    confirmed |= bool(exact_sku and price in prices)
+                    exact_title = current["title"].lower() in answer_lower
+                    confirmed |= bool((exact_sku or exact_title) and price in prices)
             return confirmed
         if principal.role != "merchant":
             return False
         with storage.connection() as conn:
             _, merchant = retail.snapshot(conn)
-            total = sum(item.stock for item in merchant.all_listings())
-        results = _results(history, {"analyze_sales"})
+            listings = merchant.all_listings()
+        results = list(_results(history, {"analyze_sales"}))
+        if isinstance(goal, CategoryStockGoal):
+            totals = Counter()
+            for item in listings:
+                totals[item.category] += item.stock
+            matched_rows = any(
+                len(result.get("rows", [])) == len(totals)
+                and all(isinstance(row, list) and len(row) == 2 for row in result["rows"])
+                and dict(result["rows"]) == totals
+                and (not goal.descending or [row[1] for row in result["rows"]] == sorted(totals.values(), reverse=True))
+                for result in results
+            )
+            if not matched_rows:
+                return False
+            answer_lower = answer.lower()
+            return all(
+                category.lower() in answer_lower and re.search(rf"(?<!\d){stock}(?!\d)", answer)
+                for category, stock in totals.items()
+            )
+        total = sum(item.stock for item in listings)
         figures = {int(value.replace(",", "")) for value in re.findall(r"\b\d[\d,]*\b", answer) if value.strip(",")}
         return total in figures and any(result.get("rows") == [[total]] for result in results)
 

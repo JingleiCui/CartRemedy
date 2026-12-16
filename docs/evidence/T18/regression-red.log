@@ -1,0 +1,47 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_______________ test_registered_incident_tool_is_merchant_scoped _______________
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-260/test_registered_incident_tool_0')
+
+    def test_registered_incident_tool_is_merchant_scoped(tmp_path):
+        import asyncio
+    
+        from cartremedy.governance import Controller
+        from cartremedy.runtime.loop import ToolCall
+    
+        storage = Storage(tmp_path / "incident-tool.db")
+        retail = Retail(ROOT)
+        events = RetailEvents(storage, retail)
+        event_id = events.simulate_shortage(M, "AR-1501", 0)
+        registry = retail.registry()
+        for actor in (M, A):
+            session = storage.create_session(actor, "full")
+            task = storage.create_task(session.id, actor)
+            call = ToolCall(call_id="event", name="investigate_incident", arguments={},
+                            task_id=task.id, revision=task.revision)
+            response = asyncio.run(Controller(storage, registry, actor, task.id).invoke(call))
+            if actor == M:
+>               assert response["data"]["id"] == event_id
+                       ^^^^^^^^^^^^^^^^
+E               KeyError: 'data'
+
+tests/test_events.py:68: KeyError
+_ test_candidate_routing_keeps_role_tools_when_description_has_no_token_matches _
+
+    def test_candidate_routing_keeps_role_tools_when_description_has_no_token_matches():
+        from cartremedy.runtime.candidates import candidates
+    
+        tools = [("get_cart", "Read the cart"), ("aftercare", "Prepare an order exchange")]
+>       assert candidates(tools, "请把已交付的订单换货。") == {"get_cart", "aftercare"}
+E       AssertionError: assert {'get_cart'} == {'aftercare', 'get_cart'}
+E         
+E         Extra items in the right set:
+E         'aftercare'
+E         Use -v to get more diff
+
+tests/test_runtime.py:110: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_events.py::test_registered_incident_tool_is_merchant_scoped
+FAILED tests/test_runtime.py::test_candidate_routing_keeps_role_tools_when_description_has_no_token_matches
+2 failed in 1.02s

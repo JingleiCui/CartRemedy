@@ -41,6 +41,12 @@ _USD_BUDGET = re.compile(
     re.IGNORECASE,
 )
 
+_ZH_USD_BUDGET = re.compile(
+    r"(?:(?:预算|总价|价格)\s*(?:不(?:得)?超过|最高|最多)?\s*(?:\$|USD\s*)?(?P<a1>\d{1,7}(?:\.\d{1,2})?)\s*(?:美元|USD)(?:\s*(?:以内|以下))?)"
+    r"|(?:不(?:得)?超过\s*(?:\$|USD\s*)?(?P<a2>\d{1,7}(?:\.\d{1,2})?)\s*(?:美元|USD))",
+    re.IGNORECASE,
+)
+
 
 def text_budget(text: str) -> int | None:
     limits = []
@@ -51,6 +57,9 @@ def text_budget(text: str) -> int | None:
         if match["bound"].lower() in {"under", "below"}:
             cents -= 1
         limits.append(max(0, cents))
+    for match in _ZH_USD_BUDGET.finditer(text):
+        amount = match["a1"] or match["a2"]
+        limits.append(max(0, int(Decimal(amount) * 100)))
     return min(limits, default=None)
 
 

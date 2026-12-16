@@ -1,0 +1,3 @@
+time=2026-12-16T19:47:53.401+08:00 level=WARN source=qwen3coder.go:87 msg="qwen tool call parsing failed" error="expected element type <function> but have <parameter>"
+time=2026-12-16T19:47:53.402+08:00 level=WARN source=qwen35.go:115 msg="qwen3.5 tool call parsing failed" error="expected element type <function> but have <parameter>"
+[GIN] 2026/12/16 - 19:47:53 | 500 |  4.472305208s |       127.0.0.1 | POST     "/api/chat"

@@ -17,8 +17,8 @@ from acceptance import ROOT, host, require, token_headers
 
 
 @contextmanager
-def web(surface, port):
-    log_path = ROOT / "docs/evidence/T12" / f"{surface}.log"
+def web(surface, port, directory):
+    log_path = directory / f"{surface}.log"
     with log_path.open("w") as log:
         process = subprocess.Popen([ROOT / "apps/web.sh", f"start-{surface}"], cwd=ROOT,
                                    stdout=log, stderr=subprocess.STDOUT)
@@ -201,11 +201,12 @@ def merchant_model_and_replay(page):
 
 def main():
     buyer, merchant = secrets.token_urlsafe(), secrets.token_urlsafe()
-    directory = ROOT / "docs/evidence/T12"
+    directory = Path(os.environ.get("CARTREMEDY_BROWSER_EVIDENCE", ROOT / "docs/evidence/T12"))
+    directory.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="cartremedy-browser-") as state, ExitStack() as stack:
         api = stack.enter_context(host(Path(state) / "test.db", 20830, buyer, merchant, directory / "host.log"))
-        consumer_url = stack.enter_context(web("storefront", 20831))
-        merchant_url = stack.enter_context(web("merchant", 20832))
+        consumer_url = stack.enter_context(web("storefront", 20831, directory))
+        merchant_url = stack.enter_context(web("merchant", 20832, directory))
         playwright = stack.enter_context(sync_playwright())
         chromium = os.environ.get("CARTREMEDY_CHROMIUM")
         browser = playwright.chromium.launch(executable_path=chromium)

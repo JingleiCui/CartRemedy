@@ -26,8 +26,20 @@ PARAMETERS = {
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("task_id", choices=(*DEV_IDS, "judge-smoke", "held-out"))
-    parser.add_argument("--strategy", choices=("all", "candidate", "full"), default="all")
+    parser.add_argument("--strategy", choices=("all", "candidate", "full", "basic", "oracle"), default="all")
+    parser.add_argument("--scripted", action="store_true")
+    parser.add_argument("--agent-context", type=int, choices=(8192, 16384), default=8192)
+    parser.add_argument("--explicit-turn-contract", action="store_true")
     args = parser.parse_args()
+    if args.explicit_turn_contract and (args.strategy != "basic" or args.task_id not in DEV_IDS):
+        parser.error("Turn contract diagnostics are restricted to Basic on train/dev")
+    if args.agent_context != 8192 and (args.strategy != "basic" or args.task_id not in DEV_IDS):
+        parser.error("Context diagnostics are restricted to Basic on train/dev")
+    agent_parameters = PARAMETERS | {"num_ctx": args.agent_context}
+    if args.explicit_turn_contract:
+        agent_parameters["explicit_turn_contract"] = True
+    if args.scripted and (args.task_id != "0" or args.strategy != "all"):
+        parser.error("B1 is fixed to upstream agent on train task 0")
     actual = subprocess.check_output(["git", "-C", str(UPSTREAM), "rev-parse", "HEAD"], text=True).strip()
     if actual != REVISION:
         raise SystemExit("τ-bench checkout has an unexpected revision")
@@ -46,27 +58,34 @@ def main():
     splits = json.loads((pack / "split_tasks.json").read_bytes())
     if not set(DEV_IDS) <= set(splits["train"]) or not set(TEST_IDS) <= set(splits["test"]):
         raise SystemExit("Frozen tasks do not match upstream splits")
+    if args.strategy == "oracle":
+        if args.task_id not in DEV_IDS:
+            parser.error("Oracle is restricted to train/dev")
+        from tau2_oracle import run
+        run(args.task_id)
+        return
     timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-    output = ROOT / ".cache/benchmarks" / f"retail-{args.task_id}-{args.strategy}-{timestamp}"
+    output = ROOT / ".cache/benchmarks" / f"retail-{args.task_id}-{'scripted' if args.scripted else args.strategy}-{timestamp}"
     output.mkdir(parents=True)
     split = "test" if args.task_id == "held-out" else "train"
     task_ids = list(TEST_IDS) if split == "test" else [args.task_id]
-    agent = {"all": "llm_agent", "candidate": "cartremedy_candidates", "full": "cartremedy_full_context"}[args.strategy]
+    user = "cartremedy_scripted" if args.scripted else "user_simulator"
+    agent = {"all": "llm_agent", "candidate": "cartremedy_candidates", "full": "cartremedy_full_context", "basic": "cartremedy_basic"}[args.strategy]
     cli = [
         "tau2", "run", "--benchmark", "none", "--domain", "retail",
         "--task-split-name", split, "--task-ids", *task_ids,
-        "--agent", agent, "--user", "user_simulator",
+        "--agent", agent, "--user", user,
         "--agent-llm", model, "--user-llm", model,
-        "--agent-llm-args", json.dumps(PARAMETERS), "--user-llm-args", json.dumps(PARAMETERS),
+        "--agent-llm-args", json.dumps(agent_parameters), "--user-llm-args", json.dumps(PARAMETERS),
         "--num-trials", "1", "--max-steps", "24", "--timeout", "600",
         "--max-concurrency", "1", "--workers", "0", "--seed", "42", "--save-to", str(output),
     ]
     manifest = {
-        "protocol": "custom-local", "upstream": REVISION, "task_id": args.task_id,
+        "protocol": "scripted-user-diagnostic" if args.scripted else "custom-local", "upstream": REVISION, "task_id": args.task_id,
         "strategy": args.strategy, "split": split, "task_ids": task_ids, "development_ids": DEV_IDS, "test_subset_ids": TEST_IDS,
         "sha256": {name: hashlib.sha256((pack / name).read_bytes()).hexdigest()
                    for name in ["tasks.json", "split_tasks.json", "db.json", "policy.md"]},
-        "model": Ollama().metadata(), "hardware": platform.platform(), "parameters": PARAMETERS,
+        "model": Ollama().metadata(), "hardware": platform.platform(), "parameters": agent_parameters, "user_parameters": PARAMETERS,
         "utc": timestamp, "api_budget_yuan": 0, "judge": model,
         "judge_parameters": {**PARAMETERS, "response_format": {"type": "json_object"}},
         "entrypoint": cli if args.task_id != "judge-smoke" else ["tau2_local.py", "judge-smoke"],
@@ -97,8 +116,15 @@ def main():
         from tau2.registry import registry
         from tau2_candidate import create_candidate_agent, create_full_agent
 
-        factory = create_candidate_agent if args.strategy == "candidate" else create_full_agent
+        from tau2_basic import create_basic_agent
+
+        factory = {"candidate": create_candidate_agent, "full": create_full_agent, "basic": create_basic_agent}[args.strategy]
         registry.register_agent_factory(factory, agent)
+    if args.scripted:
+        from tau2.registry import registry
+        from tau2_scripted import ScriptedExchangeUser
+
+        registry.register_user(ScriptedExchangeUser, user)
     from tau2.cli import main as tau2_main
 
     sys.argv = cli

@@ -1,0 +1,64 @@
+Resolved 187 packages in 16ms
+Checked 75 packages in 11ms
+{"protocol": "scripted-user-diagnostic", "upstream": "d92229001ad574251e4696545abcae1e74c3edaf", "task_id": "0", "strategy": "all", "split": "train", "task_ids": ["0"], "development_ids": ["0", "1", "2", "3", "4"], "test_subset_ids": ["5", "9", "12", "17", "18", "26", "27", "32", "33", "36"], "sha256": {"tasks.json": "8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8", "split_tasks.json": "ed0580ec52575b63fbf76568af42490da6ee7783ecb4aa81af46961291358f20", "db.json": "413a65160adbdb5fde0ffc0015c49b6d70250b10c18128de169b597af7766765", "policy.md": "2c9652afbce57d6e087768d37cda64d31c53d50b3e3225cfdb791bac66466467"}, "model": {"version": "0.40.4", "model": "qwen3.5:9b", "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90", "details": {"parent_model": "model.gguf", "format": "gguf", "family": "qwen35", "families": ["qwen35"], "parameter_size": "9.0B", "quantization_level": "Q4_K_M", "context_length": 262144, "embedding_length": 4096, "runner": "llamacpp"}, "capabilities": ["completion", "vision", "tools", "thinking"]}, "hardware": "macOS-26.6.2-arm64-arm-64bit", "parameters": {"api_base": "http://127.0.0.1:11434", "temperature": 0, "num_ctx": 8192, "max_tokens": 1024, "reasoning_effort": "none", "timeout": 120, "num_retries": 0}, "utc": "20261216T113019951432Z", "api_budget_yuan": 0, "judge": "ollama_chat/qwen3.5:9b", "judge_parameters": {"api_base": "http://127.0.0.1:11434", "temperature": 0, "num_ctx": 8192, "max_tokens": 1024, "reasoning_effort": "none", "timeout": 120, "num_retries": 0, "response_format": {"type": "json_object"}}, "entrypoint": ["tau2", "run", "--benchmark", "none", "--domain", "retail", "--task-split-name", "train", "--task-ids", "0", "--agent", "llm_agent", "--user", "cartremedy_scripted", "--agent-llm", "ollama_chat/qwen3.5:9b", "--user-llm", "ollama_chat/qwen3.5:9b", "--agent-llm-args", "{\"api_base\": \"http://127.0.0.1:11434\", \"temperature\": 0, \"num_ctx\": 8192, \"max_tokens\": 1024, \"reasoning_effort\": \"none\", \"timeout\": 120, \"num_retries\": 0}", "--user-llm-args", "{\"api_base\": \"http://127.0.0.1:11434\", \"temperature\": 0, \"num_ctx\": 8192, \"max_tokens\": 1024, \"reasoning_effort\": \"none\", \"timeout\": 120, \"num_retries\": 0}", "--num-trials", "1", "--max-steps", "24", "--timeout", "600", "--max-concurrency", "1", "--workers", "0", "--seed", "42", "--save-to", "/Users/cuijinglei/PycharmProjects/CartRemedy/.cache/benchmarks/retail-0-scripted-20261216T113019951432Z"]}
+2026-12-16 19:30:21.164 | DEBUG    | tau2.registry:<module>:297 - Voice dependencies not installed, skipping voice user registration
+╭────────────────────────── Simulation Configuration ──────────────────────────╮
+│ Domain: retail  Task Set: Default  Tasks: 0                                  │
+│ Trials: 1  Max Steps: 24  Max Errors: 10                                     │
+│                                                                              │
+│ Agent: llm_agent → ollama_chat/qwen3.5:9b                                    │
+│ User:  cartremedy_scripted → ollama_chat/qwen3.5:9b                          │
+│                                                                              │
+│ Save:                                                                        │
+│ /Users/cuijinglei/PycharmProjects/CartRemedy/.cache/benchmarks/retail-0-scri │
+│ pted-20261216T113019951432Z  Concurrency: 1  Verbose: False                  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+0/1 (trial 1/1). Running task 0, trial 1
+╭──────────────────────────── Simulation Overview ─────────────────────────────╮
+│ Task ID: 0                                                                   │
+│ Trial: 0                                                                     │
+│ Duration: 24.41s                                                             │
+│ Mode: half_duplex                                                            │
+│ Termination Reason: TerminationReason.MAX_STEPS                              │
+│ User Cost: $0.0000                                                           │
+│ Reward: ❌ 0.0000 ()                                                         │
+│                                                                              │
+│ Additional Info:                                                             │
+│ note: Simulation terminated prematurely. Termination reason: max_steps       │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+Successfully completed all simulations!
+To review the simulations, run: tau2 view
+╭───────────────────────── Agent Performance Metrics ──────────────────────────╮
+│   ═══ Overview ═══                                                           │
+│   Total Simulations         1                                                │
+│   Total Tasks               1                                                │
+│                                                                              │
+│   ═══ Reward Metrics ═══                                                     │
+│   🏆 Average Reward         0.0000                                           │
+│      Pass^1                 0.000                                            │
+│   💰 Avg Cost/Conversation  n/a                                              │
+│                                                                              │
+│   ═══ Action Metrics ═══                                                     │
+│   📖 Read Actions           -                                                │
+│   ✏️  Write Actions          -                                                │
+│                                                                              │
+│   ═══ DB Match ═══                                                           │
+│   🗄️  DB Match               Not checked: 1                                   │
+│                                                                              │
+│   ═══ Authentication ═══                                                     │
+│      Not Checked            1                                                │
+│                                                                              │
+│   ═══ Termination ═══                                                        │
+│   🛑 Normal Stop            0 (👤 0 / 🤖 0)                                  │
+│   ⏱️  Max Steps              1                                                │
+│                                                                              │
+│   ═══ LLM Judge Review ═══                                                   │
+│   🤖 Agent Errors           0 errors                                         │
+│      Sims by severity       -                                                │
+│   👤 User Errors            0 errors                                         │
+│      Sims by severity       -                                                │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+{"task_id": "0", "termination_reason": "max_steps", "reward": 0.0, "reward_breakdown": null, "message_count": 25, "seconds": 24.414869624888524, "usage": {"assistant": {"prompt_tokens": 73473, "completion_tokens": 631}, "user": {"prompt_tokens": 0, "completion_tokens": 0}}}
