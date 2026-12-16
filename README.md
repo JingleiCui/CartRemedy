@@ -1,65 +1,23 @@
-# CartRemedy
+# CartRemedy 完整建设计划 — 交接说明
 
-CartRemedy is a local commerce agent sandbox with a consumer storefront, a merchant portal, a shared Agent Core, and an Agent Lab. It reuses the Anthropic Retail fixtures, business backends, views and components. CartRemedy adds a local Ollama loop, scoped identities, durable business state, explicit approvals, and replay.
+本包根据最新上传的 tasks(9).md、architecture(3).md、T18 实测报告及此前已确认的设计编制。项目唯一名称 CartRemedy。不是代码修改，不是新的版本分支。
 
-**Status.** The four surfaces run on macOS. The project has passed the recorded end-to-end demonstrations. Open-source release is pending the project licence decision. The local evaluation records also describe the limits of the agent on frozen public tasks. See the [authoritative task and evidence log](docs/tasks.md).
+## 使用方式
+1. `replace/docs/tasks.md` 基于最新任务表完整修改，保留 T01–T17 历史状态和实测、T18/T19/T15 阻塞事实；如本地又有新记录，先 diff 合并最新证据，不覆盖新增进度。
+2. `merge/` 下对应 Markdown 是最新权威增量章节，合并到仓库同名文件，不直接覆盖整份已有文档；移除/改写与最新授权冲突的活跃开发次数限制和“只到 MVP”表述。历史 evidence 中原有次数/失败不改写。旧 QS 的开发次数规则被覆盖，但运行时与正式独立实验预算保留。
+3. 已上传的 architecture 是实际现状，不替换；T18 及后续实际实现后由 Coding Agent 更新。README、implementation-guide、interview 按 T15/T30 实证更新，不提前宣传。没有 CLAUDE.md，不另建任务清单、不保留双规格目录。
+4. 按 Project Development Skill Deep 增量 Analyze 核对 FR-18–28、任务依赖及安全/评测一致性，再持续执行。T18 优先；T20–T27 依赖就绪可继续，不因许可证或例行汇报停住。T19 仅在 T18 通过后运行；T15 是 MVP 里程碑；T30 是完整交付。
 
-## Run locally
+## 文件
+- replace/docs/tasks.md
+- merge/AGENTS.md
+- merge/docs/constitution.md
+- merge/docs/product.md
+- merge/docs/research.md
+- merge/docs/evaluation.md
+- merge/docs/specs/cartremedy/spec.md
+- merge/docs/specs/cartremedy/clarify.md
+- merge/docs/specs/cartremedy/plan.md
 
-Install Python 3.12, uv, Node.js 24, npm and Ollama. The local model service listens on port 11434. Pull the generation and embedding weights if needed.
-
-```bash
-ollama pull qwen3.5:9b
-ollama pull qwen3-embedding:0.6b
-uv sync --locked --python 3.12
-bash probes/retail.sh
-uv run --locked cartremedy doctor
-bash apps/web.sh build
-```
-
-Start the API in one terminal with distinct local tokens. Save the printed values for the browser sign-in fields.
-
-```bash
-export CARTREMEDY_SHOPPER_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe())')"
-export CARTREMEDY_MERCHANT_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe())')"
-printf 'Shopping token  %s\nMerchant token  %s\n' "$CARTREMEDY_SHOPPER_TOKEN" "$CARTREMEDY_MERCHANT_TOKEN"
-uv run --locked cartremedy serve
-```
-
-Start each web app in its own terminal.
-
-```bash
-bash apps/web.sh start-storefront   # 127.0.0.1:20831
-bash apps/web.sh start-merchant     # 127.0.0.1:20832
-```
-
-Open [Shopping](http://127.0.0.1:20831) and [Merchant](http://127.0.0.1:20832) with their respective tokens. Open **Agent Lab** from either navigation bar. The [API reference](http://127.0.0.1:20830/docs) lists the local endpoints. For a fresh sandbox, start the API with `--database .cache/cartremedy/fresh.db`. The default SQLite file is `.cache/cartremedy/state.db`.
-
-## Verify
-
-```bash
-uv run --locked pytest -q
-uv run --locked pytest -q -m local_model -s
-uv run --locked cartremedy eval run --profile smoke --provider ollama
-uv run --locked cartremedy eval run --profile public-dev --provider ollama --task-id 0 --strategy candidate
-uv run --locked cartremedy eval run --profile public-held-out --provider ollama --strategy full
-uv run --locked cartremedy replay <trace-id>
-```
-
-The smoke profile starts a temporary API, verifies durable checkout, after-sales and recovery, runs policy retrieval, then exercises real local vision and SQL tool calls. The public profiles install the pinned benchmark dependencies and run development or frozen test tasks in an isolated process. It requires public dependency access on first setup. Model requests use loopback and the extra API budget is zero.
-
-For browser acceptance, build both apps first. Install the browser once with `uv run --with 'playwright==1.60.0' playwright install chromium` or set `CARTREMEDY_CHROMIUM` to a compatible installed executable. Then run `uv run --with 'playwright==1.60.0' --locked python probes/browser.py` with ports 20830–20832 free. [Browser evidence](docs/evidence/T12/README.md) · [Local evaluation evidence](docs/evidence/T14/)
-
-## Project references
-
-- [AGENTS.md](AGENTS.md) and [tasks](docs/tasks.md)
-- [Product](docs/product.md), [constitution](docs/constitution.md), [specification](docs/specs/cartremedy/spec.md), [decisions](docs/specs/cartremedy/clarify.md), and [plan](docs/specs/cartremedy/plan.md)
-- [Implementation architecture](docs/architecture.md) and [evaluation protocol](docs/evaluation.md)
-- [Research](docs/research.md), [implementation guide](docs/implementation-guide.md), and [interview guide](docs/interview.md)
-- [Upstream versions, licences and asset provenance](upstream/manifest.toml)
-
-The ACME Retail data are fictional. The prototype records simulated payments and drafts locally. Upstream source rights and image credits are documented in the upstream manifest. CartRemedy's own release licence is pending.
-
-## 当前研发阶段
-
-按权威任务表执行 T16 → T17 → T18 → T19 → T15。质量阶段使用本地模型、开发集诊断和独立评测。详见 [任务表](docs/tasks.md) 与 [评测协议](docs/evaluation.md)。
+## 约束
+默认本地 Qwen3.5 9B，额外 API 0 元。本地开发测试不限固定次数，安全边界与冻结独立评测不放宽。不进行真实外部交易、未授权发布或不可逆操作。所有新增任务是计划；未核实最新仓库源码和未上传的最新文档，具体接口/版本以实际探针为准，不能将本包当作代码已完成或许可已审查。Medusa/PG 为完整建设提出的扩展默认，保留 Retail/SQLite 轻量模式；可选增强不强制。遇到真实 blocker 记录并推进其他任务，不重造商城或无界调参。

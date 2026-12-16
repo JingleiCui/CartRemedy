@@ -1,29 +1,8 @@
-# CartRemedy — Coding Agent 入口
+## 最新开发授权与连续执行（覆盖旧 QS 批次限制）
 
-## 当前开发入口：质量优化阶段
-- 项目唯一名称 CartRemedy，权威规格目录 `docs/specs/cartremedy/`。仓库内的规格链接均指向此目录。不要更改上游自己的版本标记、历史证据路径或数据 hash。
-- T01–T14 已有历史验收，当前按 `docs/tasks.md` 先 T16，再 T17、T18、T19、T15。初始 M0 不重新执行，除非证据失效或具体兼容问题。T15 不仅有许可证阻塞，还有新增质量门。
-- 先分析现有失败与上游原生 Agent；不重写已有 Runtime、不批量增加模块、不新增业务范围。读取当前任务相关 plan/evaluation 节、必要上游源码和日志即可。`docs/research.md` 的 Quality 部分给出源码机制与采用边界。
-- 默认本地 Qwen3.5:9b，额外 API 预算0元；不自动切换云端。真实模型与确定性回归严格区分；优先利用现有 Replay。开发阶段只用 train/dev，独立测试不得调参。达到任务停止门时记录 blocker；不得以无效重复消耗本地计算或 Coding Agent usage。
-- 已有权限、审批、事务、回执和身份隔离不降级。实际模型驱动六旗舰和独立对照满足门槛才验收；历史0/10必须保留。许可证、公开发布或不可逆操作另需授权。无需新增 CLAUDE.md。
-
-本仓库采用 Project Development Skill 的 Deep 路径。初始规格冻结于 2026-12-16；规格以设计交接为起点。实际代码、上游锁定与验收结果从 docs/tasks.md 继续。
-
-## 启动工作
-1. 检查当前目录、Git 状态、用户改动、适用仓库指令及实际可用技能。读取 `docs/constitution.md` 和 `docs/tasks.md`；新接手先核对 spec、clarify、plan 的相关章节和 Analyze 结果。已有有效阶段产物不重复生成。
-2. 从首个依赖就绪的 Pending 任务继续；M0 的上游接口探针属于隔离验证，禁止未通过就大规模生成代码。任务 ID、验收、依赖以 tasks 为唯一状态入口。
-3. 阅读对应规格、计划和必要源码；研究文档按需读取。不要把所有文档、上游仓库、旧聊天和完整日志反复注入上下文。不要引入 ScholarShip、TripPal 源码。
-4. 新功能优先契约测试/TDD，先验证失败情形，再实现最小可维护改动；每批记录实际命令、结果和证据路径。可用 Superpowers 时按其适用流程协调，不重复已有效的规格产物。
-5. 已授权范围内继续下一就绪任务。遇到实际架构/权限/预算/契约阻塞，记录证据和最小建议；不擅自扩大范围或变更权威规格。普通实现细节可自行决定。
-
-## 绝对约束
-- 默认 `ollama` / `qwen3.5:9b`，本机 loopback；付费模型调用默认为禁止。不得读取用户真实订单或使用真实支付、邮件、外部写操作。下载公开依赖与运行本地服务不等于付费 API 授权。
-- 共享上游业务环境，不重写完整商城；复用 Anthropic Commerce Agents Retail 示例及核心业务契约，统一业务状态；上游源码保留许可和来源，不宣称原创。
-- 核心 Loop 不依赖 LangGraph。业务副作用必须经过主体身份、权限、证据、状态版本、授权及幂等校验；无法确定外部写入结果时先对账，不盲目重试。
-- τ-bench 答案与评价器不进入 Agent 的上下文、工具、知识库或记忆。回放不替代真实模型评测，禁止伪造分数、成功轨迹或完成状态。
-- 不新增 CLAUDE.md；不强制引入 Redis/Celery/ES/微服务。不擅自 commit、push、发布、部署或删除用户文件。
-
-## 本地验证入口
-先按 README 准备上游。运行 `uv sync --locked --python 3.12`、`uv run --locked pytest -q`、`uv run --locked cartremedy doctor`、`uv run --locked cartremedy eval run --profile smoke --provider ollama` 和 `uv run --locked cartremedy replay <trace-id>`。默认 API 20830、Shopping 20831、Merchant 20832、Ollama 11434，服务绑定 loopback。
-
-`docs/specs/cartremedy/spec.md` 是预期行为，`clarify.md` 是决策记录，`plan.md` 是技术契约，`docs/evaluation.md` 是评测协议；`docs/research.md`、`implementation-guide.md`、`interview.md` 是参考与学习材料，不是第二套规格。实际架构在实现后更新 `docs/architecture.md`；任务状态足够恢复时不建额外交接文档。
+- 项目唯一名称 CartRemedy，唯一规格目录 `docs/specs/cartremedy/`，任务权威 `docs/tasks.md`。本轮授权覆盖完整建设 T18–T30 及 T15 里程碑；不再止于 MVP。保留原有代码、历史状态、用户修改和真实证据；不创建 CLAUDE.md、不重复生成规格。
+- 先核对仓库、最新任务及相关 evidence，按依赖持续执行；首选 T18 修通，再 T19，T15 准备；其他依赖就绪的 Full 任务可推进。任务状态与证据在实际完成时写回，不因例行汇报中断。无需为本地无付费测试、普通修复、公开依赖下载逐次询问。一个真实 blocker 不应阻塞无关任务。
+- 不再设置开发每场景两次、固定批次数、每批模型调用次数或重新授权门。每次试验有新修复/假设/对照价值，失败保留；无进展的同配置重复不得空转。产品运行时仍限制单任务步数、超时、工具、token 和有界重试；独立评测必须预登记预算且冻结。零付费 API，禁止远程模型 fallback；本地资源可行时允许诊断模型对照，不擅自改变正式实验。
+- 优先现有 Trace、Replay、自动化回归、成熟开源实现；按任务只读取相关 spec/plan/source，避免整个仓库反复分析。基于真实业务需要采用 Codex/Pi/Anthropic Commerce/Hermes/RAGFlow 等机制，保留可核实的版本、许可、引用与个人贡献边界。不要以来源名义编造未读实现。
+- 保持真实身份/权限/审批/版本/幂等/对账/验证；禁止注入测试答案、改 evaluator 或将模拟当真模型。发布、push、付费、真实外部写入、不可逆操作或改变核心范围/验收门必须另获授权；许可证未确认只阻塞发布，不阻塞本地开发。
+- 完成 T30 后冻结交付，不无限新增功能。当前真实架构只由代码和证据更新；plan 为目标，tasks 为进度，spec 为行为，evaluation 为实验，其他文件不另维护状态。
