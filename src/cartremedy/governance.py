@@ -33,6 +33,8 @@ class ToolDef:
     version: Handler | None = None
     authorize: Handler | None = None
     parallel_read: bool = False
+    remote: bool = False
+    reconcile: Callable | None = None
 
     def native_schema(self):
         return {"type": "function", "function": {
@@ -147,9 +149,30 @@ class Controller:
             with self.storage.connection() as conn:
                 if getattr(conn, "dialect", "sqlite") == "sqlite":
                     conn.execute("PRAGMA query_only = ON")
-                return await self._read(conn, tool, call)
+                read_result = await self._read(conn, tool, call)
+            if read_result.get("status") == "ok" and task and task.plan:
+                self._advance_plan_on_read(call.name, call.arguments, read_result)
+            return read_result
         except Rejected as exc:
             return {"status": str(exc)}
+
+    def _advance_plan_on_read(self, tool_name: str, arguments: dict, result: dict) -> None:
+        from .planner import advance_step_on_read
+
+        with self.storage.connection(write=True) as conn:
+            row = self.storage._task(conn, self.task_id, self.principal)
+            if row is None:
+                return
+            state = TaskState.model_validate_json(row["state"])
+            new_plan, completed_step_id = advance_step_on_read(state.plan, tool_name, arguments, result)
+            if completed_step_id is None:
+                return
+            updated = state.model_copy(update={"plan": new_plan})
+            conn.execute("UPDATE tasks SET state = ? WHERE id = ?", (updated.model_dump_json(), self.task_id))
+            self.storage._append(
+                conn, row, uuid4().hex, "plan_step_completed",
+                {"step_id": completed_step_id, "tool": tool_name}, allow_duplicate=False,
+            )
 
     def _read_page(self, call):
         if call.task_id != self.task_id or not self.storage.get_task(call.task_id, self.principal):
@@ -214,7 +237,12 @@ class Controller:
                 return [{"status": "stale_state"} for call in calls]
             state = TaskState.model_validate_json(task["state"])
             bounded = [self._apply_budget(call, state) for call in calls]
-            return await asyncio.gather(*(self._read(conn, tool, call) for tool, call in zip(tools, bounded)))
+            results = await asyncio.gather(*(self._read(conn, tool, call) for tool, call in zip(tools, bounded)))
+        if state.plan:
+            for call, res in zip(bounded, results):
+                if res.get("status") == "ok":
+                    self._advance_plan_on_read(call.name, call.arguments, res)
+        return results
 
     def _validate(self, call):
         tool = self.registry.get(call.name)
@@ -229,6 +257,12 @@ class Controller:
             return {"status": "stale_state"}
         if not self.registry.valid(call.name, call.arguments):
             return {"status": "invalid_schema", "detail": self.registry.first_error(call.name, call.arguments)}
+        if tool.version is not None and task.plan:
+            from .planner import check_dependencies
+
+            unmet = check_dependencies(task.plan, call.name, call.arguments)
+            if unmet is not None:
+                return unmet
         return None
 
     def _stage(self, tool, call, publish_for_host):
@@ -273,11 +307,24 @@ class Controller:
     @staticmethod
     def pending_state(state, staged):
         proposal_id = staged["proposal_id"]
-        step = PlanStep(id=proposal_id, action_type=staged["proposal"]["tool"],
-                        goal_ids=[goal.id for goal in state.goals], status="pending",
-                        condition=staged["proposal"]["expected_versions"])
+        tool_name = staged["proposal"]["tool"]
+        matched_idx = next(
+            (idx for idx, s in enumerate(state.plan) if s.status == "pending" and s.action_type == tool_name),
+            None,
+        )
+        if matched_idx is not None:
+            new_plan = list(state.plan)
+            existing = new_plan[matched_idx]
+            new_plan[matched_idx] = existing.model_copy(update={
+                "condition": {**existing.condition, "proposal_id": proposal_id, "expected_versions": staged["proposal"]["expected_versions"]},
+            })
+        else:
+            step = PlanStep(id=proposal_id, action_type=tool_name,
+                            goal_ids=[goal.id for goal in state.goals], status="pending",
+                            condition={"proposal_id": proposal_id, **staged["proposal"]["expected_versions"]})
+            new_plan = [*state.plan, step]
         return state.model_copy(update={
-            "status": "waiting_approval", "pending_approval": proposal_id, "plan": [*state.plan, step],
+            "status": "waiting_approval", "pending_approval": proposal_id, "plan": new_plan,
         })
 
     @staticmethod
@@ -291,8 +338,15 @@ class Controller:
         return {"status": "waiting_approval", "proposal_id": proposal["id"], "digest": proposal["digest"],
                 "proposal": json.loads(proposal["body"])}
 
-    def decide(self, proposal_id, digest, approved):
+    def decide(self, proposal_id, digest, approved, *, job=None):
+        from .durable import PgJobQueue
+
+        is_pg = getattr(self.storage, "dialect", "sqlite") == "postgresql"
+        remote_ctx = None
+
         with self.storage.connection(write=True) as conn:
+            if job is not None and is_pg:
+                PgJobQueue.verify_fence(conn, job)
             task = self.storage._task(conn, self.task_id, self.principal)
             proposal = conn.execute(
                 "SELECT * FROM proposals WHERE id = ? AND task_id = ?", (proposal_id, self.task_id),
@@ -302,9 +356,31 @@ class Controller:
             if digest != proposal["digest"]:
                 raise Rejected("digest_mismatch")
             body = json.loads(proposal["body"])
+            # Check idempotency_key BEFORE executing any effect
+            key_receipt = conn.execute(
+                "SELECT id, proposal_id, result FROM receipts WHERE idempotency_key = ?",
+                (proposal["idempotency_key"],),
+            ).fetchone()
+            if key_receipt is not None:
+                prior_data = json.loads(key_receipt["result"])
+                if key_receipt["proposal_id"] != proposal_id or prior_data.get("args_digest") not in (None, digest):
+                    raise Rejected("idempotency_conflict")
+                if approved:
+                    if job is not None and is_pg:
+                        conn.execute(
+                            "UPDATE task_jobs SET status = 'succeeded', lease_owner = NULL, lease_until = NULL, updated_at = NOW() WHERE id = ?",
+                            (job.job_id,),
+                        )
+                    return prior_data
+                raise Rejected("already_applied")
             prior = self._existing(conn, proposal)
             if prior["status"] == "applied":
                 if approved:
+                    if job is not None and is_pg:
+                        conn.execute(
+                            "UPDATE task_jobs SET status = 'succeeded', lease_owner = NULL, lease_until = NULL, updated_at = NOW() WHERE id = ?",
+                            (job.job_id,),
+                        )
                     return prior
                 raise Rejected("already_applied")
             if prior["status"] == "rejected":
@@ -324,6 +400,11 @@ class Controller:
                 self.storage._append(conn, task, uuid4().hex, "proposal_rejected",
                                      {"proposal_id": proposal_id}, allow_duplicate=False)
                 self._finish_task(conn, task, proposal_id, "cancelled")
+                if job is not None and is_pg:
+                    conn.execute(
+                        "UPDATE task_jobs SET status = 'cancelled', lease_owner = NULL, lease_until = NULL, updated_at = NOW() WHERE id = ?",
+                        (job.job_id,),
+                    )
                 return {"status": "rejected", "proposal_id": proposal_id}
             if now >= datetime.fromisoformat(body["expires_at"]):
                 raise Rejected("expired")
@@ -338,22 +419,124 @@ class Controller:
             if tool.authorize:
                 tool.authorize(conn, self.principal, arguments)
             conn.execute("INSERT INTO approvals VALUES (?, ?, ?)", (proposal_id, "approved", now.isoformat()))
-            data = tool.handler(conn, self.principal, arguments)
-            receipt = {
-                "status": "applied", "receipt_id": uuid4().hex, "proposal_id": proposal_id,
-                "idempotency_key": proposal["idempotency_key"], "args_digest": digest,
-                "data": data, "observed_version": tool.version(conn, self.principal, arguments),
-            }
+
+            if tool.remote:
+                intent_payload = {
+                    "proposal_id": proposal_id,
+                    "tool": tool.name,
+                    "digest": digest,
+                    "idempotency_key": proposal["idempotency_key"],
+                    "expected_versions": body["expected_versions"],
+                }
+                self.storage._append(conn, task, uuid4().hex, "operation_intent", intent_payload, allow_duplicate=False)
+                remote_ctx = (tool, arguments, body, proposal["idempotency_key"])
+            else:
+                data = tool.handler(conn, self.principal, arguments)
+                receipt = {
+                    "status": "applied", "receipt_id": uuid4().hex, "proposal_id": proposal_id,
+                    "idempotency_key": proposal["idempotency_key"], "args_digest": digest,
+                    "data": data, "observed_version": tool.version(conn, self.principal, arguments),
+                }
+                conn.execute("INSERT INTO receipts VALUES (?, ?, ?, ?)",
+                             (receipt["receipt_id"], proposal_id, proposal["idempotency_key"], canonical(receipt)))
+                if is_pg:
+                    conn.execute(
+                        "INSERT INTO outbox_events(id, topic, dedup_key, payload) VALUES (?, ?, ?, ?) "
+                        "ON CONFLICT (dedup_key) DO NOTHING",
+                        (uuid4().hex, "proposal_applied", f"proposal_applied:{proposal_id}", canonical(receipt)),
+                    )
+                self.storage._append(conn, task, uuid4().hex, "proposal_applied",
+                                     {"proposal_id": proposal_id, "receipt_id": receipt["receipt_id"]},
+                                     allow_duplicate=False)
+                pending_goals = any(goal.status == "open" and goal.predicate.get("operation") != body["tool"]
+                                    for goal in state.goals)
+                status = "partial" if pending_goals or data.get("status") == "partial" else "succeeded"
+                self._finish_task(conn, task, proposal_id, status, receipt["receipt_id"])
+                if job is not None and is_pg:
+                    conn.execute(
+                        "UPDATE task_jobs SET status = 'succeeded', lease_owner = NULL, lease_until = NULL, updated_at = NOW() WHERE id = ?",
+                        (job.job_id,),
+                    )
+                return receipt
+
+        # Remote external tool execution OUTSIDE local DB transaction
+        tool, arguments, body, idempotency_key = remote_ctx
+        reconciled = False
+        try:
+            data = tool.handler(None, self.principal, arguments)
+        except Exception as exc:
+            # Outcome unknown: attempt readback reconciliation via real remote API if supported
+            if tool.reconcile is not None:
+                try:
+                    rec = tool.reconcile(None, self.principal, arguments, body)
+                except Exception:
+                    rec = None
+                if rec and rec.get("confirmed"):
+                    data = rec.get("data", rec)
+                    reconciled = True
+                else:
+                    return self._mark_effect_unknown(proposal_id, idempotency_key, str(exc), job=job, is_pg=is_pg)
+            else:
+                return self._mark_effect_unknown(proposal_id, idempotency_key, str(exc), job=job, is_pg=is_pg)
+
+        observed = None
+        try:
+            observed = tool.version(None, self.principal, arguments)
+        except Exception:
+            observed = body["expected_versions"]
+        receipt = {
+            "status": "applied", "receipt_id": uuid4().hex, "proposal_id": proposal_id,
+            "idempotency_key": idempotency_key, "args_digest": digest,
+            "data": data, "observed_version": observed, "reconciled": reconciled,
+        }
+        with self.storage.connection(write=True) as conn:
+            if job is not None and is_pg:
+                PgJobQueue.verify_fence(conn, job)
+            task = self.storage._task(conn, self.task_id, self.principal)
+            state = TaskState.model_validate_json(task["state"])
             conn.execute("INSERT INTO receipts VALUES (?, ?, ?, ?)",
-                         (receipt["receipt_id"], proposal_id, proposal["idempotency_key"], canonical(receipt)))
+                         (receipt["receipt_id"], proposal_id, idempotency_key, canonical(receipt)))
+            if is_pg:
+                conn.execute(
+                    "INSERT INTO outbox_events(id, topic, dedup_key, payload) VALUES (?, ?, ?, ?) "
+                    "ON CONFLICT (dedup_key) DO NOTHING",
+                    (uuid4().hex, "proposal_applied", f"proposal_applied:{proposal_id}", canonical(receipt)),
+                )
             self.storage._append(conn, task, uuid4().hex, "proposal_applied",
-                                 {"proposal_id": proposal_id, "receipt_id": receipt["receipt_id"]},
+                                 {"proposal_id": proposal_id, "receipt_id": receipt["receipt_id"], "reconciled": reconciled},
                                  allow_duplicate=False)
             pending_goals = any(goal.status == "open" and goal.predicate.get("operation") != body["tool"]
                                 for goal in state.goals)
-            status = "partial" if pending_goals or data.get("status") == "partial" else "succeeded"
+            status = "partial" if pending_goals or (isinstance(data, dict) and data.get("status") == "partial") else "succeeded"
             self._finish_task(conn, task, proposal_id, status, receipt["receipt_id"])
-            return receipt
+            if job is not None and is_pg:
+                conn.execute(
+                    "UPDATE task_jobs SET status = 'succeeded', lease_owner = NULL, lease_until = NULL, updated_at = NOW() WHERE id = ?",
+                    (job.job_id,),
+                )
+        return receipt
+
+    def _mark_effect_unknown(self, proposal_id: str, idempotency_key: str, error_detail: str, *, job=None, is_pg: bool = False) -> dict:
+        payload = {
+            "status": "effect_unknown",
+            "reconciliation_required": True,
+            "proposal_id": proposal_id,
+            "idempotency_key": idempotency_key,
+            "detail": error_detail[:300],
+            "manual_action_required": True,
+        }
+        with self.storage.connection(write=True) as conn:
+            task = self.storage._task(conn, self.task_id, self.principal)
+            if task is not None:
+                state = TaskState.model_validate_json(task["state"])
+                updated = state.model_copy(update={"status": "partial", "pending_approval": None})
+                self.storage._checkpoint(conn, task, updated, uuid4().hex, "effect_unknown", payload)
+            if job is not None and is_pg:
+                conn.execute(
+                    "UPDATE task_jobs SET status = 'effect_unknown', lease_owner = NULL, lease_until = NULL, updated_at = NOW() WHERE id = ?",
+                    (job.job_id,),
+                )
+        return payload
 
     def _finish_task(self, conn, row, proposal_id, status, receipt_id=None):
         state = TaskState.model_validate_json(row["state"])
@@ -361,7 +544,8 @@ class Controller:
             return
         plan = [
             step.model_copy(update={"status": "completed" if receipt_id else "skipped", "receipt_id": receipt_id})
-            if step.id == proposal_id else step for step in state.plan
+            if (step.id == proposal_id or step.condition.get("proposal_id") == proposal_id) else step
+            for step in state.plan
         ]
         goals = [
             goal.model_copy(update={"status": "satisfied"}) if goal.predicate and status == "succeeded" else goal

@@ -85,10 +85,15 @@ async def run_turn(
                     return finish("budget_exhausted", "output_token_limit")
                 # Count UTF-8 bytes conservatively for English and CJK text. Image bytes are kept out
                 # of the textual estimate; the request reserves a separate context allowance.
+                budget_limit = 21000 if image else 26000
                 textual = [{key: value for key, value in message.items() if key != "images"} for message in history]
                 size = len(json.dumps([textual, tools.schemas], ensure_ascii=False).encode())
-                if size > (21000 if image else 26000):
-                    return finish("budget_exhausted", "context_budget")
+                if size > budget_limit:
+                    history = _compact_history(history, budget_limit, tools.schemas)
+                    textual = [{key: value for key, value in message.items() if key != "images"} for message in history]
+                    size = len(json.dumps([textual, tools.schemas], ensure_ascii=False).encode())
+                    if size > budget_limit:
+                        return finish("budget_exhausted", "context_budget")
                 request_id = f"{task_id}:{revision}:{budget.rounds + 1}"
                 request = ModelRequest(
                     messages=history, tools=tools.schemas, request_id=request_id,
@@ -180,3 +185,23 @@ async def run_turn(
         return finish("failed", exc.code)
     except TimeoutError:
         return finish("budget_exhausted", "deadline")
+
+
+def _compact_history(history: list[dict], limit_bytes: int, schemas: list[dict]) -> list[dict]:
+    """Deterministically archive older tool outputs while preserving system prompt, user request, and assistant/tool pairing."""
+    compacted = [dict(msg) for msg in history]
+    # Keep system (0), initial user (1), and the last 4 messages intact; shrink older tool results first.
+    protected_tail = max(2, len(compacted) - 4)
+    for idx in range(2, protected_tail):
+        msg = compacted[idx]
+        if msg.get("role") == "tool" and isinstance(msg.get("content"), str) and len(msg["content"]) > 300:
+            stub = {
+                "status": "archived",
+                "tool_name": msg.get("tool_name"),
+                "preview": msg["content"][:200],
+            }
+            compacted[idx] = {**msg, "content": json.dumps(stub, ensure_ascii=False)}
+            textual = [{k: v for k, v in m.items() if k != "images"} for m in compacted]
+            if len(json.dumps([textual, schemas], ensure_ascii=False).encode()) <= limit_bytes:
+                return compacted
+    return compacted

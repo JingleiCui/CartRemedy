@@ -79,3 +79,79 @@ def test_build_plan_skips_simple_lookups_and_plans_conditional_workflows():
     checkout_plan = build_plan("shopping", "买一张瑜伽垫，确认再结账", g, c)
     assert [s.action_type for s in checkout_plan] == ["find_products", "set_cart_quantity", "checkout"]
     assert checkout_plan[-1].condition == {"max_total_cents": 8000}
+
+
+def test_local_replan_rejects_unknown_dependency_instead_of_silently_dropping():
+    with pytest.raises(ValueError, match="missing_dependency"):
+        local_replan(
+            [],
+            [PlanStep(id="s2", action_type="manage_inventory", dependency_ids=["nonexistent_dep"])],
+        )
+
+
+def test_controller_enforces_plan_prerequisites_and_advances_on_live_read(tmp_path):
+    import asyncio
+    from uuid import uuid4
+    from cartremedy.governance import Controller, ToolDef, ToolRegistry
+    from cartremedy.runtime.loop import ToolCall
+    from cartremedy.runtime.state import Principal
+    from cartremedy.storage import Storage
+
+    storage = Storage(tmp_path / "plan_enforce.db")
+    merchant = Principal(actor_id="op-1", role="merchant", tenant_id="acme-retail")
+    session = storage.create_session(merchant, profile="full")
+    task = storage.create_task(session.id, merchant)
+    plan = [
+        PlanStep(id="investigate", action_type="investigate_incident", status="pending"),
+        PlanStep(id="stage_restock", action_type="manage_inventory", dependency_ids=["investigate"], status="pending"),
+    ]
+    task = storage.checkpoint(task.model_copy(update={"status": "running", "plan": plan}), merchant, uuid4().hex, "turn_started")
+
+    reg = ToolRegistry()
+    reg.add(ToolDef(
+        name="investigate_incident", description="investigate", schema={"type": "object", "properties": {}},
+        roles=frozenset({"merchant"}), handler=lambda conn, p, a: {"incident": "inc-1", "sku": "AR-1002"},
+    ))
+    reg.add(ToolDef(
+        name="manage_inventory", description="restock", schema={"type": "object", "properties": {"sku": {"type": "string"}}},
+        roles=frozenset({"merchant"}),
+        handler=lambda conn, p, a: {"sku": a["sku"], "stock": 5},
+        version=lambda conn, p, a: {"sku": a["sku"], "rev": 1},
+    ))
+
+    ctrl = Controller(storage, reg, merchant, task.id)
+    # 1. Attempting high-risk write BEFORE prerequisite read must be blocked
+    blocked = asyncio.run(ctrl.invoke(ToolCall(call_id="c1", name="manage_inventory", arguments={"sku": "AR-1002"}, task_id=task.id, revision=task.revision)))
+    assert blocked["status"] == "prerequisite_unmet"
+    assert "investigate" in blocked["missing_dependencies"]
+
+    # 2. Running prerequisite read completes the step and emits plan_step_completed
+    read_res = asyncio.run(ctrl.invoke(ToolCall(call_id="c2", name="investigate_incident", arguments={}, task_id=task.id, revision=task.revision)))
+    assert read_res["status"] == "ok"
+    updated_task = storage.get_task(task.id, merchant)
+    assert updated_task.plan[0].status == "completed"
+
+    # 3. Now high-risk write is permitted and stages waiting_approval
+    staged = asyncio.run(ctrl.invoke(ToolCall(call_id="c3", name="manage_inventory", arguments={"sku": "AR-1002"}, task_id=task.id, revision=task.revision)))
+    assert staged["status"] == "waiting_approval"
+
+
+def test_compact_history_preserves_constraints_and_tool_pairing():
+    from cartremedy.runtime.loop import _compact_history
+
+    history = [
+        {"role": "system", "content": "SYSTEM_CONSTRAINTS: USD budget ceiling 8000 cents."},
+        {"role": "user", "content": "Find items under $80"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "tc-1", "type": "function", "function": {"name": "find_products", "arguments": "{}"}}]},
+        {"role": "tool", "tool_name": "find_products", "tool_call_id": "tc-1", "content": "X" * 9000},
+        {"role": "assistant", "content": "Recent step", "tool_calls": [{"id": "tc-2", "type": "function", "function": {"name": "get_cart", "arguments": "{}"}}]},
+        {"role": "tool", "tool_name": "get_cart", "tool_call_id": "tc-2", "content": "{\"status\":\"ok\"}"},
+        {"role": "assistant", "content": "Ready to check out"},
+        {"role": "user", "content": "Please proceed"},
+    ]
+    compacted = _compact_history(history, limit_bytes=4000, schemas=[])
+    assert compacted[0]["content"] == history[0]["content"]
+    assert compacted[1]["content"] == history[1]["content"]
+    assert compacted[3]["tool_call_id"] == "tc-1"
+    assert "archived" in compacted[3]["content"]
+    assert compacted[5]["content"] == history[5]["content"]

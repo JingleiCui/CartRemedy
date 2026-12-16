@@ -40,25 +40,104 @@ def ready_steps(steps: list[PlanStep]) -> list[PlanStep]:
     ]
 
 
+def _arg_target(arguments: dict | None) -> str:
+    if not isinstance(arguments, dict):
+        return ""
+    for key in ("target", "listing_id", "product_id", "sku", "order_id", "incident_id"):
+        if arguments.get(key):
+            return str(arguments[key])
+    return ""
+
+
 def _step_key(step: PlanStep) -> tuple[str, str]:
-    target = str(step.condition.get("target") or step.condition.get("listing_id") or step.condition.get("product_id") or "")
+    target = str(
+        step.condition.get("target")
+        or step.condition.get("listing_id")
+        or step.condition.get("product_id")
+        or step.condition.get("sku")
+        or step.condition.get("order_id")
+        or ""
+    )
     return (step.action_type, target)
 
 
+def check_dependencies(steps: list[PlanStep], tool_name: str, arguments: dict | None = None) -> dict | None:
+    """Enforce DAG prerequisites before executing a high-risk action tool."""
+    if not steps:
+        return None
+    by_id = {step.id: step for step in steps}
+    completed = {step.id for step in steps if step.status == "completed"}
+    arg_target = _arg_target(arguments)
+    candidates = [s for s in steps if s.status == "pending" and s.action_type == tool_name]
+    if not candidates:
+        return None
+    matched = None
+    if arg_target:
+        matched = next((s for s in candidates if _step_key(s)[1] == arg_target), None)
+    if matched is None:
+        matched = next((s for s in candidates if not _step_key(s)[1]), candidates[0])
+    missing = [dep for dep in matched.dependency_ids if dep not in completed]
+    if not missing:
+        return None
+    req_actions = [by_id[dep].action_type for dep in missing if dep in by_id]
+    return {
+        "status": "prerequisite_unmet",
+        "step_id": matched.id,
+        "action_type": tool_name,
+        "missing_dependencies": missing,
+        "required_actions": req_actions,
+        "message": f"Complete prerequisite step(s) {req_actions} before calling {tool_name}.",
+    }
+
+
+def advance_step_on_read(steps: list[PlanStep], tool_name: str, arguments: dict | None, result: dict) -> tuple[list[PlanStep], str | None]:
+    """Advance a matching ready read step to completed only on successful live read results."""
+    if not steps or result.get("status") != "ok":
+        return steps, None
+    completed = {step.id for step in steps if step.status == "completed"}
+    arg_target = _arg_target(arguments)
+    ready_matches = [
+        s for s in steps
+        if s.status == "pending" and s.action_type == tool_name and all(d in completed for d in s.dependency_ids)
+    ]
+    if not ready_matches:
+        return steps, None
+    chosen = next((s for s in ready_matches if arg_target and _step_key(s)[1] == arg_target), ready_matches[0])
+    updated = [
+        s.model_copy(update={"status": "completed"}) if s.id == chosen.id else s
+        for s in steps
+    ]
+    return updated, chosen.id
+
+
 def local_replan(existing: list[PlanStep], proposed: list[PlanStep]) -> list[PlanStep]:
-    """Preserve all completed steps and receipts; replace only pending/failed steps without collapsing distinct targets."""
+    """Preserve all completed steps and receipts; replace only pending/failed steps without collapsing distinct targets or silently dropping unknown dependencies."""
     preserved = [step for step in existing if step.status == "completed"]
     preserved_ids = {step.id for step in preserved}
     preserved_keys = {_step_key(step) for step in preserved}
+    dropped_ids = {
+        step.id for step in proposed
+        if step.id in preserved_ids or _step_key(step) in preserved_keys
+    }
     kept_proposed = [
         step for step in proposed
         if step.id not in preserved_ids and _step_key(step) not in preserved_keys
     ]
-    valid_ids = preserved_ids | {step.id for step in kept_proposed}
-    merged = list(preserved) + [
-        step.model_copy(update={"dependency_ids": [dep for dep in step.dependency_ids if dep in valid_ids]})
-        for step in kept_proposed
-    ]
+    # Only remap dependencies that pointed to a step deduplicated against an already-completed step;
+    # never silently strip unknown/missing dependencies.
+    key_to_preserved_id = {_step_key(step): step.id for step in preserved}
+    proposed_by_id = {step.id: step for step in proposed}
+    remapped = []
+    for step in kept_proposed:
+        new_deps = []
+        for dep in step.dependency_ids:
+            if dep in dropped_ids and dep in proposed_by_id:
+                mapped = key_to_preserved_id.get(_step_key(proposed_by_id[dep]), dep)
+                new_deps.append(mapped)
+            else:
+                new_deps.append(dep)
+        remapped.append(step.model_copy(update={"dependency_ids": new_deps}))
+    merged = list(preserved) + remapped
     validate_dag(merged)
     return merged
 

@@ -83,7 +83,8 @@ def test_reconcile_and_recover_handles_pre_write_post_receipt_and_waiting_tasks(
 
     assert storage.get_task(t_pre.id, SHOPPER).status == "partial"
     reconciled = storage.get_task(t_post.id, SHOPPER)
-    assert reconciled.status == "succeeded" and "prop-1" in reconciled.completed_steps
+    # Never declare succeeded solely from receipts without independent verification
+    assert reconciled.status == "partial" and "prop-1" in reconciled.completed_steps
     assert storage.get_task(t_wait.id, SHOPPER).status == "waiting_approval"
 
 

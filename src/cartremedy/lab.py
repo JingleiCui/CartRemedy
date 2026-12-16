@@ -135,6 +135,56 @@ def summarize_trace(events: list[dict], *, failure_source: str = "natural") -> d
     }
 
 
+def capture_scoped_snapshot(storage, principal: Principal) -> dict:
+    """Capture a scope-filtered snapshot of retail_state and cart_lines authorized for principal."""
+    retail_rows: list[dict] = []
+    cart_rows: list[dict] = []
+    with storage.connection() as conn:
+        for row in conn.execute("SELECT kind, id, owner, revision, body FROM retail_state"):
+            kind = row["kind"]
+            owner = row["owner"]
+            if principal.role == "merchant":
+                allowed = True
+            else:
+                # Shopping principals only see public catalog/inventory/promotions and their own orders
+                allowed = (kind in ("product", "inventory", "promotion")) or (kind == "order" and owner == principal.actor_id)
+            if allowed:
+                retail_rows.append({
+                    "kind": kind, "id": row["id"], "owner": owner,
+                    "revision": int(row["revision"]), "body": row["body"],
+                })
+        for row in conn.execute(
+            "SELECT owner, product_id, quantity FROM cart_lines WHERE owner = ?",
+            (principal.actor_id,),
+        ):
+            cart_rows.append({
+                "owner": row["owner"], "product_id": row["product_id"], "quantity": int(row["quantity"]),
+            })
+    return {
+        "version": 1,
+        "scope_role": principal.role,
+        "scope_actor": principal.actor_id,
+        "retail_state": retail_rows,
+        "cart_lines": cart_rows,
+    }
+
+
+def _load_snapshot_into_sandbox(fork_storage, snapshot: dict) -> None:
+    with fork_storage.connection(write=True) as fk_conn:
+        fk_conn.execute("DELETE FROM retail_state")
+        fk_conn.execute("DELETE FROM cart_lines")
+        for row in snapshot.get("retail_state", []):
+            fk_conn.execute(
+                "INSERT INTO retail_state(kind, id, owner, revision, body) VALUES (?, ?, ?, ?, ?)",
+                (row["kind"], row["id"], row["owner"], row["revision"], row["body"]),
+            )
+        for row in snapshot.get("cart_lines", []):
+            fk_conn.execute(
+                "INSERT INTO cart_lines(owner, product_id, quantity) VALUES (?, ?, ?)",
+                (row["owner"], row["product_id"], row["quantity"]),
+            )
+
+
 async def fork_task(
     storage,
     retail,
@@ -145,14 +195,21 @@ async def fork_task(
     profile: str = "full",
     strategy_version: str = "fork-v1",
     system_prompt_note: str = "",
+    mode: str = "historical_checkpoint",
 ) -> dict:
-    """Safely fork a stored task into an isolated SQLite copy and re-execute with a live provider.
+    """Safely fork a stored task into an isolated SQLite sandbox and re-execute with a live provider.
 
+    - mode='historical_checkpoint': restores the exact scoped business_snapshot captured when the task started;
+      explicitly rejects old checkpoints that lack a historical snapshot (never fakes history).
+    - mode='current_snapshot': copies only the principal's currently authorized scope into an isolated sandbox.
     Never writes to the original storage database.
     """
     from .governance import Controller
     from .storage import Storage
     from .verification import business_goal, has_write_intent, infer_read_goal
+
+    if mode not in ("historical_checkpoint", "current_snapshot"):
+        raise Divergence(f"unsupported_fork_mode:{mode}")
 
     original_events = redact([e.model_dump(mode="json") for e in storage.trace(task_id, principal)])
     start = next((e["payload"] for e in original_events if e["type"] == "turn_started"), None)
@@ -161,27 +218,28 @@ async def fork_task(
     if start.get("image"):
         raise Divergence("image_payload_omitted")
 
+    historical_snap = start.get("business_snapshot")
+    if mode == "historical_checkpoint" and not isinstance(historical_snap, dict):
+        raise Divergence("historical_snapshot_unavailable")
+
     original_summary = summarize_trace(original_events)
     run_id = uuid4().hex
     started = time.monotonic()
 
     with tempfile.TemporaryDirectory(prefix="cartremedy-fork-") as tmp:
         fork_db = Path(tmp) / "fork.db"
-        if getattr(storage, "dialect", "sqlite") == "postgresql":
-            # Snapshot current authorized retail overlays into an isolated SQLite sandbox (zero writes to PG!).
-            fork_storage = Storage(fork_db)
-            with storage.connection() as pg_conn, fork_storage.connection(write=True) as fk_conn:
-                for row in pg_conn.execute("SELECT kind, id, owner, revision, body FROM retail_state"):
-                    fk_conn.execute("INSERT INTO retail_state VALUES (?, ?, ?, ?, ?)",
-                                    (row["kind"], row["id"], row["owner"], row["revision"], row["body"]))
-                for row in pg_conn.execute("SELECT owner, product_id, quantity FROM cart_lines WHERE owner = ?", (principal.actor_id,)):
-                    fk_conn.execute("INSERT INTO cart_lines VALUES (?, ?, ?)",
-                                    (row["owner"], row["product_id"], row["quantity"]))
-            snapshot_mode = "pg_current_snapshot_isolated"
+        fork_storage = Storage(fork_db)
+        if mode == "historical_checkpoint":
+            _load_snapshot_into_sandbox(fork_storage, historical_snap)
+            snapshot_mode = "historical_checkpoint_isolated"
         else:
-            shutil.copy2(storage.path, fork_db)
-            fork_storage = Storage(fork_db)
-            snapshot_mode = "sqlite_current_snapshot_isolated"
+            current_snap = capture_scoped_snapshot(storage, principal)
+            _load_snapshot_into_sandbox(fork_storage, current_snap)
+            snapshot_mode = (
+                "pg_current_snapshot_isolated"
+                if getattr(storage, "dialect", "sqlite") == "postgresql"
+                else "sqlite_current_snapshot_isolated"
+            )
         fork_session = fork_storage.create_session(principal, profile)
         fork_task_state = fork_storage.create_task(fork_session.id, principal)
         fork_events: list[dict] = []

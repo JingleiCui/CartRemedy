@@ -1,23 +1,64 @@
-# CartRemedy 完整建设计划 — 交接说明
+# CartRemedy
 
-本包根据最新上传的 tasks(9).md、architecture(3).md、T18 实测报告及此前已确认的设计编制。项目唯一名称 CartRemedy。不是代码修改，不是新的版本分支。
+CartRemedy is a local-first, governed dual-end commerce agent system (**Shopping** + **Merchant** + **Agent Lab**) built on a framework-agnostic runtime, **PostgreSQL 17 + pgvector** durable job queue and multi-worker fencing, hybrid RAG, transactional approval governance, and optional **Medusa v2** independent commerce backend.
 
-## 使用方式
-1. `replace/docs/tasks.md` 基于最新任务表完整修改，保留 T01–T17 历史状态和实测、T18/T19/T15 阻塞事实；如本地又有新记录，先 diff 合并最新证据，不覆盖新增进度。
-2. `merge/` 下对应 Markdown 是最新权威增量章节，合并到仓库同名文件，不直接覆盖整份已有文档；移除/改写与最新授权冲突的活跃开发次数限制和“只到 MVP”表述。历史 evidence 中原有次数/失败不改写。旧 QS 的开发次数规则被覆盖，但运行时与正式独立实验预算保留。
-3. 已上传的 architecture 是实际现状，不替换；T18 及后续实际实现后由 Coding Agent 更新。README、implementation-guide、interview 按 T15/T30 实证更新，不提前宣传。没有 CLAUDE.md，不另建任务清单、不保留双规格目录。
-4. 按 Project Development Skill Deep 增量 Analyze 核对 FR-18–28、任务依赖及安全/评测一致性，再持续执行。T18 优先；T20–T27 依赖就绪可继续，不因许可证或例行汇报停住。T19 仅在 T18 通过后运行；T15 是 MVP 里程碑；T30 是完整交付。
+- **License**: Original CartRemedy code is licensed under **GNU AGPL v3.0 (`AGPL-3.0-only`)** — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Source**: <https://github.com/JingleiCui/CartRemedy>
+- **Authoritative Docs**: [docs/tasks.md](docs/tasks.md) · [docs/architecture.md](docs/architecture.md) · [docs/evaluation.md](docs/evaluation.md)
 
-## 文件
-- replace/docs/tasks.md
-- merge/AGENTS.md
-- merge/docs/constitution.md
-- merge/docs/product.md
-- merge/docs/research.md
-- merge/docs/evaluation.md
-- merge/docs/spec.md
-- merge/docs/clarify.md
-- merge/docs/plan.md
+## Architecture & Component Boundaries
 
-## 约束
-默认本地 Qwen3.5 9B，额外 API 0 元。本地开发测试不限固定次数，安全边界与冻结独立评测不放宽。不进行真实外部交易、未授权发布或不可逆操作。所有新增任务是计划；未核实最新仓库源码和未上传的最新文档，具体接口/版本以实际探针为准，不能将本包当作代码已完成或许可已审查。Medusa/PG 为完整建设提出的扩展默认，保留 Retail/SQLite 轻量模式；可选增强不强制。遇到真实 blocker 记录并推进其他任务，不重造商城或无界调参。
+- `docker-compose.yml` provides the **PostgreSQL 17 + pgvector** database service only (it does not containerize Ollama, API, Worker, or Next.js UIs).
+- **Formal default mode (`--storage postgres`)**: FastAPI host (`cartremedy serve --external-worker`) enqueues turns and approved write jobs into PostgreSQL `task_jobs`; one or more standalone `cartremedy worker` OS processes claim jobs with `FOR UPDATE SKIP LOCKED`, maintain DB-clock lease heartbeats, and execute local writes inside a single short fenced transaction.
+- **Explicit lightweight mode (`--storage lite`)**: Single-process SQLite mode retained for offline CI and quick local checks.
+- **Commerce backends**: Default `--backend retail` (pinned local Retail sandbox) or `--backend medusa` (isolated local Medusa v2.18.0 community starter).
+- **Local models**: Ollama (`qwen3.5:9b` + `qwen3-embedding:0.6b`), 0 API cost, no remote model fallback.
+
+## Quick Start (Formal PostgreSQL 17 + Independent Worker)
+
+### 1. Prerequisites
+- Python 3.12 + `uv`
+- Docker Desktop (for `pgvector/pgvector:pg17`)
+- Local [Ollama](https://ollama.com/) with `qwen3.5:9b` and `qwen3-embedding:0.6b` pulled
+
+### 2. Install & Migrate
+```bash
+uv sync --locked --python 3.12
+docker compose up -d
+uv run --locked alembic upgrade head
+```
+
+### 3. Start API + Independent Worker (or use `scripts/run-local.sh`)
+```bash
+export CARTREMEDY_DATABASE_URL="postgresql+psycopg://cartremedy:cartremedy_dev_password@127.0.0.1:55432/cartremedy"
+export CARTREMEDY_SHOPPER_TOKEN="local-shopper-token"
+export CARTREMEDY_MERCHANT_TOKEN="local-merchant-token"
+
+# Terminal 1: API host (enqueues durable jobs to PG)
+uv run --locked cartremedy serve --storage postgres --external-worker --port 20830
+
+# Terminal 2: Standalone durable worker (claims jobs with SKIP LOCKED + fencing)
+uv run --locked cartremedy worker --worker-id worker-1 --lease-ttl 30
+```
+
+Health check:
+```bash
+curl -fsS http://127.0.0.1:20830/health
+```
+
+### 4. Dual-End UI (Shopping :20831, Merchant & Lab :20832)
+```bash
+bash scripts/run-local.sh start-ui
+# Stop all local processes:
+bash scripts/run-local.sh stop
+```
+
+### 5. Lightweight SQLite Mode & Offline Tests
+```bash
+uv run --locked pytest -q
+uv run --locked cartremedy serve --storage lite --database .cache/cartremedy/state.db --port 20830
+```
+
+## Verification & Evidence
+- All task statuses and acceptance evidence are indexed in [docs/tasks.md](docs/tasks.md) and stored under `docs/evidence/`.
+- Historical benchmark results (`tau2-bench` T19) and product held-out evaluations (T29) are reported separately under their frozen configurations without cross-set claims.

@@ -19,6 +19,14 @@ def main():
     serve.add_argument("--backend", choices=["retail", "medusa"], default="retail")
     serve.add_argument("--retail", type=Path, default=Path(".cache/upstream/commerce"))
     serve.add_argument("--port", type=int, default=20830)
+    serve.add_argument("--external-worker", action="store_true",
+                       help="Do not start an embedded PG worker; rely on standalone `cartremedy worker` processes.")
+    worker_cmd = subcommands.add_parser("worker", help="run a standalone durable PostgreSQL Agent Worker")
+    worker_cmd.add_argument("--database-url", default=None)
+    worker_cmd.add_argument("--backend", choices=["retail", "medusa"], default="retail")
+    worker_cmd.add_argument("--retail", type=Path, default=Path(".cache/upstream/commerce"))
+    worker_cmd.add_argument("--worker-id", default=None)
+    worker_cmd.add_argument("--lease-ttl", type=int, default=30)
     replay = subcommands.add_parser("replay", help="replay one stored trace offline")
     replay.add_argument("trace_id")
     replay.add_argument("--database", type=Path, default=Path(".cache/cartremedy/state.db"))
@@ -37,6 +45,12 @@ def main():
         return serve_api(
             args.database, args.port, args.retail,
             storage_mode=args.storage, database_url=args.database_url, backend=args.backend,
+            external_worker=args.external_worker,
+        )
+    if args.command == "worker":
+        return run_worker(
+            args.retail, database_url=args.database_url, backend=args.backend,
+            worker_id=args.worker_id, lease_ttl=args.lease_ttl,
         )
     try:
         for record in run_checks():
@@ -47,12 +61,12 @@ def main():
     return 0 if record["passed"] else 1
 
 
-def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=None, backend="retail"):
+def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=None, backend="retail", external_worker=False):
     import uvicorn
 
     from .adapters.commerce import Retail
     from .api import create_app
-    from .durable import reconcile_and_recover
+    from .durable import reconcile_and_recover, redact_dsn
     from .runtime.provider import OllamaProvider
     from .runtime.state import Principal
     from .storage import Storage
@@ -78,11 +92,12 @@ def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=
             storage = PostgresStorage(url)
             storage.check_health()
         except Exception as exc:
-            print(f"Formal PostgreSQL storage unavailable ({url}): {exc}", file=sys.stderr)
+            print(f"Formal PostgreSQL storage unavailable ({redact_dsn(url)}): {exc}", file=sys.stderr)
             return 1
     else:
         storage = Storage(path)
     reconcile_and_recover(storage)
+    use_embedded = (not external_worker) and (os.environ.get("CARTREMEDY_EXTERNAL_WORKER", "") != "1")
 
     if backend == "medusa":
         from .adapters.medusa import MedusaAdapter
@@ -94,13 +109,56 @@ def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=
             print("Set CARTREMEDY_MEDUSA_PUBLISHABLE_KEY for Medusa backend.", file=sys.stderr)
             return 2
         adapter = MedusaAdapter(medusa_url, publishable_key=pub_key, admin_token=admin_tok)
-        app = create_app(storage, identities, provider=OllamaProvider(), registry=adapter.registry(), retail=None)
+        app = create_app(
+            storage, identities, provider=OllamaProvider(), registry=adapter.registry(),
+            retail=None, embedded_worker=use_embedded,
+        )
     else:
         if not retail_path.is_dir():
             print("Prepare the pinned Retail checkout with bash probes/retail.sh.", file=sys.stderr)
             return 2
-        app = create_app(storage, identities, provider=OllamaProvider(), retail=Retail(retail_path))
+        app = create_app(
+            storage, identities, provider=OllamaProvider(), retail=Retail(retail_path),
+            embedded_worker=use_embedded,
+        )
     uvicorn.run(app, host="127.0.0.1", port=port)
+    return 0
+
+
+def run_worker(retail_path, *, database_url=None, backend="retail", worker_id=None, lease_ttl=30):
+    import asyncio
+    from .adapters.commerce import Retail
+    from .durable import reconcile_and_recover, redact_dsn
+    from .runtime.provider import OllamaProvider
+    from .storage.postgres import DEFAULT_PG_URL, PostgresStorage
+    from .worker import AgentWorker
+
+    url = database_url or os.environ.get("CARTREMEDY_DATABASE_URL", DEFAULT_PG_URL)
+    try:
+        storage = PostgresStorage(url)
+        storage.check_health()
+    except Exception as exc:
+        print(f"Worker PostgreSQL unavailable ({redact_dsn(url)}): {exc}", file=sys.stderr)
+        return 1
+    reconcile_and_recover(storage)
+    if backend == "medusa":
+        from .adapters.medusa import MedusaAdapter
+
+        medusa_url = os.environ.get("CARTREMEDY_MEDUSA_URL", "http://127.0.0.1:9000")
+        pub_key = os.environ.get("CARTREMEDY_MEDUSA_PUBLISHABLE_KEY", "")
+        admin_tok = os.environ.get("CARTREMEDY_MEDUSA_ADMIN_TOKEN", "")
+        adapter = MedusaAdapter(medusa_url, publishable_key=pub_key, admin_token=admin_tok)
+        retail, registry = None, adapter.registry()
+    else:
+        retail = Retail(retail_path)
+        registry = retail.registry(storage)
+    worker = AgentWorker(storage, OllamaProvider(), registry, retail, worker_id=worker_id, lease_ttl=lease_ttl)
+    print(json.dumps({"event": "worker_started", "worker_id": worker.worker_id, "pid": os.getpid(),
+                      "backend": backend, "dsn": redact_dsn(url)}), flush=True)
+    try:
+        asyncio.run(worker.run_forever())
+    except KeyboardInterrupt:
+        return 0
     return 0
 
 

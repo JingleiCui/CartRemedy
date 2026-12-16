@@ -1,6 +1,10 @@
 [project]
 name = "cartremedy"
 version = "0.1.0"
+description = "Governed dual-end commerce agent runtime with PostgreSQL durable execution, pgvector RAG, and Agent Lab."
+readme = "README.md"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.14,<2",

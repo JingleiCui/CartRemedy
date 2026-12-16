@@ -176,6 +176,22 @@ class MedusaAdapter:
         return {"backend": BACKEND_ID, "inventory_item_id": inventory_item_id,
                 "location_id": self.location_id, "stocked_quantity": stocked_quantity}
 
+    def reconcile_inventory_update(self, inventory_item_id: str, target_quantity: int) -> dict:
+        level = self.get_inventory_level(inventory_item_id)
+        if level["stocked_quantity"] == target_quantity:
+            return {"confirmed": True, "data": level}
+        return {"confirmed": False, "observed": level}
+
+    def reconcile_cart_complete(self, cart_id: str) -> dict:
+        with self._client("shopping") as client:
+            resp = client.get(f"/store/carts/{cart_id}")
+        if resp.status_code != 200:
+            return {"confirmed": False, "http_status": resp.status_code}
+        cart = resp.json().get("cart", {})
+        if cart.get("completed_at"):
+            return {"confirmed": True, "data": {"backend": BACKEND_ID, "cart_id": cart_id, "status": "completed"}}
+        return {"confirmed": False, "cart_id": cart_id}
+
     def unsupported_aftercare(self, *_args, **_kwargs):
         raise Rejected("unsupported_on_medusa")
 
@@ -198,6 +214,7 @@ class MedusaAdapter:
             lambda _c, _p, a: self.create_cart_and_add(a["variant_id"], a["quantity"], a.get("cart_id")),
             lambda _c, _p, a: {"backend": BACKEND_ID, "variant_id": a["variant_id"], "quantity": a["quantity"]},
             lambda _c, _p, a: {"backend": BACKEND_ID, "action": "add_to_cart", **a},
+            remote=True,
         ))
         reg.add(ToolDef(
             "medusa_complete_cart", "Stage completing a Medusa cart into a simulated order (requires approval).",
@@ -207,6 +224,8 @@ class MedusaAdapter:
             lambda _c, _p, a: self.complete_cart(a["cart_id"], idempotency_key=_digest(a)),
             lambda _c, _p, a: {"backend": BACKEND_ID, "cart_id": a["cart_id"]},
             lambda _c, _p, a: {"backend": BACKEND_ID, "action": "complete_cart", "cart_id": a["cart_id"]},
+            remote=True,
+            reconcile=lambda _c, _p, a, _b: self.reconcile_cart_complete(a["cart_id"]),
         ))
         reg.add(ToolDef(
             "medusa_update_inventory", "Stage updating stocked_quantity for a Medusa inventory item (requires approval).",
@@ -217,5 +236,7 @@ class MedusaAdapter:
             lambda _c, _p, a: self.update_inventory_level(a["inventory_item_id"], a["stocked_quantity"]),
             lambda _c, _p, a: self.get_inventory_level(a["inventory_item_id"]),
             lambda _c, _p, a: {"backend": BACKEND_ID, "action": "update_inventory", **a},
+            remote=True,
+            reconcile=lambda _c, _p, a, _b: self.reconcile_inventory_update(a["inventory_item_id"], a["stocked_quantity"]),
         ))
         return reg

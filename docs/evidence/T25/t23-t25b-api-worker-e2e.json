@@ -1,0 +1,59 @@
+{
+  "passed": true,
+  "dsn_redacted": "postgresql+psycopg://cartremedy:***@127.0.0.1:55432/cartremedy",
+  "api_pid": 29606,
+  "worker_1_pid": 29607,
+  "worker_2_pid": 29608,
+  "health": {
+    "status": "ready",
+    "provider": true,
+    "retail": true
+  },
+  "normal_api_turn": {
+    "task_id": "a1a3082e45d34235addb3c89af430787",
+    "proposal_id": "cb205f27074144a0b157f615a551ccf3",
+    "claimed_by": {
+      "job_id": "935069cd298e47ba9b1e4c1b5e45f841",
+      "worker_id": "worker-2",
+      "pid": 29608,
+      "fencing_epoch": 1,
+      "attempt": 1
+    },
+    "job_paused_status": "waiting_approval",
+    "stock_before_approval": 0,
+    "stock_while_waiting_approval": 0
+  },
+  "fenced_approval_apply": {
+    "receipt_id": "2caedb0ff3364466a4b1565242ed311b",
+    "apply_job": {
+      "id": "5b75e775aec24b469a63dbd4e5d9c3e0",
+      "status": "succeeded",
+      "fencing_epoch": 1,
+      "attempt_count": 1
+    },
+    "outbox_count": 1,
+    "stock_after_approval": 4,
+    "duplicate_approval_same_receipt": true
+  },
+  "crash_recovery": {
+    "crashed_worker": "worker-1 (SIGKILL)",
+    "crash_task_id": "94431f1542e34665b0d3d5093dc44222",
+    "crash_job_id": "9eca11dc5d844ba4a7ae0710bd338109",
+    "recovered_job_status": "partial",
+    "recovered_fencing_epoch": 2,
+    "recovered_by": {
+      "job_id": "9eca11dc5d844ba4a7ae0710bd338109",
+      "worker_id": "worker-2",
+      "pid": 29608,
+      "fencing_epoch": 2,
+      "attempt": 2
+    },
+    "stale_worker_rejected": true,
+    "stale_effect_blocked": true
+  },
+  "idempotency_conflict_before_effect": {
+    "rejected": true,
+    "effect_blocked": true,
+    "final_stock": 4
+  }
+}

@@ -305,6 +305,10 @@ export default function Workspace({ role, productVisual }: { role: Session["prin
           {receipt && <p className="cr-receipt" role="status">{receipt}</p>}
         </aside>
       </main>
+      <footer style={{ padding: "12px 24px", fontSize: "12px", color: "#666", borderTop: "1px solid #e5e5e5" }}>
+        CartRemedy · Licensed under GNU AGPL-3.0-only ·{" "}
+        <a href="https://github.com/JingleiCui/CartRemedy" target="_blank" rel="noreferrer">Corresponding Source</a>
+      </footer>
     </>}
   </div>;
 }

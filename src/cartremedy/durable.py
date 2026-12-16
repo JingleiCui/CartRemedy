@@ -3,10 +3,16 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 import json
+import re
 from uuid import uuid4
 
 from .runtime.state import TaskState
 from .storage import Conflict
+
+
+def redact_dsn(dsn: str) -> str:
+    """Mask password in database URLs before printing or logging."""
+    return re.sub(r"://([^:/@]+):([^@]+)@", r"://\1:***@", dsn)
 
 
 @dataclass(frozen=True)
@@ -88,10 +94,11 @@ class LeaseManager:
 
 
 def reconcile_and_recover(storage) -> dict:
-    """Scan non-terminal tasks after restart: reconcile committed receipts, pause waiting tasks, mark interrupted running tasks partial."""
+    """Scan non-terminal tasks after restart: preserve committed receipts as partial (never claim succeeded without independent verification), pause waiting tasks, and requeue expired PG jobs."""
     reconciled_receipts: list[str] = []
     interrupted_to_partial: list[str] = []
     paused_waiting: list[str] = []
+    requeued_jobs: list[str] = []
 
     with storage.connection(write=True) as conn:
         rows = conn.execute(
@@ -113,8 +120,8 @@ def reconcile_and_recover(storage) -> dict:
             ).fetchall()
             if receipts:
                 completed = list(dict.fromkeys([*task.completed_steps, *(r["proposal_id"] for r in receipts)]))
-                has_open_other = any(s.status == "pending" for s in task.plan)
-                new_status = "partial" if has_open_other else "succeeded"
+                # Never mark succeeded purely from receipts/plan; require independent verification or continuation.
+                new_status = "partial"
                 updated = task.model_copy(update={
                     "status": new_status,
                     "completed_steps": completed,
@@ -122,7 +129,11 @@ def reconcile_and_recover(storage) -> dict:
                 })
                 storage._checkpoint(
                     conn, row, updated, uuid4().hex, "task_reconciled",
-                    {"receipt_ids": [r["id"] for r in receipts], "status": new_status},
+                    {
+                        "receipt_ids": [r["id"] for r in receipts],
+                        "status": new_status,
+                        "requires_independent_verification": True,
+                    },
                 )
                 conn.execute("DELETE FROM task_leases WHERE task_id = ?", (task.id,))
                 reconciled_receipts.append(task.id)
@@ -135,10 +146,14 @@ def reconcile_and_recover(storage) -> dict:
                 conn.execute("DELETE FROM task_leases WHERE task_id = ?", (task.id,))
                 interrupted_to_partial.append(task.id)
 
+    if getattr(storage, "dialect", "sqlite") == "postgresql":
+        requeued_jobs = PgJobQueue(storage).requeue_expired_running()
+
     return {
         "reconciled_receipts": reconciled_receipts,
         "interrupted_to_partial": interrupted_to_partial,
         "paused_waiting": paused_waiting,
+        "requeued_jobs": requeued_jobs,
     }
 
 
@@ -218,7 +233,7 @@ class PgJobQueue:
             return changed.rowcount == 1
 
     def pause(self, job: ClaimedJob, new_status: str) -> bool:
-        if new_status not in ("waiting_approval", "waiting_user", "cancelled", "partial", "failed"):
+        if new_status not in ("waiting_approval", "waiting_user", "effect_unknown", "cancelled", "partial", "failed"):
             raise ValueError(f"Unsupported pause status: {new_status}")
         with self.storage.connection(write=True) as conn:
             changed = conn.execute(
@@ -227,6 +242,59 @@ class PgJobQueue:
                 (new_status, job.job_id, job.worker_id, job.fencing_epoch),
             )
             return changed.rowcount == 1
+
+    def complete(self, job: ClaimedJob, final_status: str = "succeeded") -> bool:
+        mapped = {
+            "succeeded": "succeeded",
+            "partial": "partial",
+            "waiting_approval": "waiting_approval",
+            "waiting_user": "waiting_user",
+            "effect_unknown": "effect_unknown",
+            "cancelled": "cancelled",
+            "budget_exhausted": "failed",
+            "failed": "failed",
+        }.get(final_status, "failed")
+        with self.storage.connection(write=True) as conn:
+            changed = conn.execute(
+                "UPDATE task_jobs SET status = ?, lease_owner = NULL, lease_until = NULL, updated_at = NOW() "
+                "WHERE id = ? AND lease_owner = ? AND fencing_epoch = ?",
+                (mapped, job.job_id, job.worker_id, job.fencing_epoch),
+            )
+            return changed.rowcount == 1
+
+    def get_job(self, job_id: str) -> dict | None:
+        with self.storage.connection() as conn:
+            row = conn.execute(
+                "SELECT id, task_id, session_id, status, lease_owner, fencing_epoch, attempt_count, input_json "
+                "FROM task_jobs WHERE id = ?",
+                (job_id,),
+            ).fetchone()
+            return dict(row) if row is not None else None
+
+    def cancel_task_jobs(self, task_id: str) -> int:
+        with self.storage.connection(write=True) as conn:
+            changed = conn.execute(
+                "UPDATE task_jobs SET status = 'cancelled', lease_owner = NULL, lease_until = NULL, updated_at = NOW() "
+                "WHERE task_id = ? AND status IN ('ready', 'running')",
+                (task_id,),
+            )
+            return changed.rowcount
+
+    @staticmethod
+    def verify_fence(conn, job: ClaimedJob) -> None:
+        row = conn.execute(
+            "SELECT status, lease_owner, fencing_epoch, (lease_until > NOW()) AS live "
+            "FROM task_jobs WHERE id = ? FOR UPDATE",
+            (job.job_id,),
+        ).fetchone()
+        if (
+            row is None
+            or row["status"] != "running"
+            or row["lease_owner"] != job.worker_id
+            or int(row["fencing_epoch"]) != job.fencing_epoch
+            or not bool(row["live"])
+        ):
+            raise Conflict("fenced_worker")
 
     def commit_fenced_effect(
         self,
@@ -238,26 +306,32 @@ class PgJobQueue:
         idempotency_key: str,
         outbox_topic: str,
         outbox_dedup_key: str,
+        args_digest: str | None = None,
     ) -> dict:
-        """Atomically verify owner/epoch/expiry in PG, run local business effect, persist receipt + outbox, and complete job."""
+        """Atomically verify owner/epoch/expiry in PG, check idempotency BEFORE executing effect_fn, persist receipt + outbox, and complete job."""
         with self.storage.connection(write=True) as conn:
-            row = conn.execute(
-                "SELECT status, lease_owner, fencing_epoch, (lease_until > NOW()) AS live "
-                "FROM task_jobs WHERE id = ? FOR UPDATE",
-                (job.job_id,),
+            self.verify_fence(conn, job)
+            existing = conn.execute(
+                "SELECT id, proposal_id, result FROM receipts WHERE idempotency_key = ?",
+                (idempotency_key,),
             ).fetchone()
-            if (
-                row is None
-                or row["status"] != "running"
-                or row["lease_owner"] != job.worker_id
-                or int(row["fencing_epoch"]) != job.fencing_epoch
-                or not bool(row["live"])
-            ):
-                raise Conflict("fenced_worker")
+            if existing is not None:
+                prior_result = json.loads(existing["result"])
+                if args_digest is not None and prior_result.get("args_digest") not in (None, args_digest):
+                    raise Conflict("idempotency_conflict")
+                if existing["proposal_id"] != proposal_id:
+                    raise Conflict("idempotency_conflict")
+                conn.execute(
+                    "UPDATE task_jobs SET status = 'succeeded', lease_owner = NULL, lease_until = NULL, updated_at = NOW() "
+                    "WHERE id = ?",
+                    (job.job_id,),
+                )
+                return prior_result
             effect_result = effect_fn(conn)
+            if args_digest is not None and isinstance(effect_result, dict) and "args_digest" not in effect_result:
+                effect_result = {**effect_result, "args_digest": args_digest}
             conn.execute(
-                "INSERT INTO receipts(id, proposal_id, idempotency_key, result) VALUES (?, ?, ?, ?) "
-                "ON CONFLICT (idempotency_key) DO NOTHING",
+                "INSERT INTO receipts(id, proposal_id, idempotency_key, result) VALUES (?, ?, ?, ?)",
                 (receipt_id, proposal_id, idempotency_key, json.dumps(effect_result, ensure_ascii=False)),
             )
             conn.execute(
