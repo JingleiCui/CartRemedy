@@ -1,0 +1,12 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______ test_local_revision_leaves_completed_receipts_and_unrelated_steps _______
+
+    def test_local_revision_leaves_completed_receipts_and_unrelated_steps():
+>       from cartremedy.task_contract import InventoryRevision, apply_inventory_revision
+E       ImportError: cannot import name 'InventoryRevision' from 'cartremedy.task_contract' (/Users/cuijinglei/PycharmProjects/CartRemedy/src/cartremedy/task_contract.py)
+
+tests/test_t22_harness_bcd.py:217: ImportError
+=========================== short test summary info ============================
+FAILED tests/test_t22_harness_bcd.py::test_local_revision_leaves_completed_receipts_and_unrelated_steps
+1 failed, 8 deselected in 0.12s

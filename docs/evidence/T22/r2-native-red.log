@@ -1,0 +1,12 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_native_contract_rejects_cross_resource_and_unplanned_write ________
+
+    def test_native_contract_rejects_cross_resource_and_unplanned_write():
+>       from cartremedy.task_contract import ContractCandidate, validate_contract
+E       ModuleNotFoundError: No module named 'cartremedy.task_contract'
+
+tests/test_t22_harness_bcd.py:161: ModuleNotFoundError
+=========================== short test summary info ============================
+FAILED tests/test_t22_harness_bcd.py::test_native_contract_rejects_cross_resource_and_unplanned_write
+1 failed, 5 deselected in 0.16s

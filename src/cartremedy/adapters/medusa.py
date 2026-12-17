@@ -1,7 +1,6 @@
 """Isolated Medusa v2 Store/Admin REST adapter (separate backend namespace, no Retail dual-write)."""
 
 import hashlib
-import json
 from typing import Any
 
 import httpx
@@ -178,9 +177,7 @@ class MedusaAdapter:
 
     def reconcile_inventory_update(self, inventory_item_id: str, target_quantity: int) -> dict:
         level = self.get_inventory_level(inventory_item_id)
-        if level["stocked_quantity"] == target_quantity:
-            return {"confirmed": True, "data": level}
-        return {"confirmed": False, "observed": level}
+        return {"confirmed": False, "observed": level, "target_quantity": target_quantity}
 
     def reconcile_cart_complete(self, cart_id: str) -> dict:
         with self._client("shopping") as client:

@@ -1,0 +1,37 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+__________ test_unrelated_clarification_answer_and_pure_goal_deletion __________
+
+    def test_unrelated_clarification_answer_and_pure_goal_deletion():
+        from cartremedy.runtime.state import ClarificationQuestion
+    
+        goal = Goal(id="a", source_message_id="old", text="Look up stock", target_ref="AR-1002")
+        question = ClarificationQuestion(id="q", intent_revision=2, missing_field="target_ref",
+                                         prompt="Which item?", options=["AR-1002", "AR-1003"])
+        inputs = dict(previous_goals=[goal], previous_constraints=[], previous_plan=[],
+                      previous_intent_revision=2, hard_constraints={}, inferred_constraints={},
+                      role="merchant", user_msg_id="new", base_goal=goal.model_copy(update={"id": "new"}))
+        _, _, _, questions, _, _, waiting = apply_intent_update(
+            **inputs, previous_questions=[question], text="Thanks for helping")
+>       assert waiting.id == "q" and questions[0].status == "open"
+               ^^^^^^^^^^
+E       AttributeError: 'NoneType' object has no attribute 'id'
+
+tests/test_t22_harness_bcd.py:146: AttributeError
+___________ test_structured_read_cannot_complete_from_arguments_only ___________
+
+    def test_structured_read_cannot_complete_from_arguments_only():
+        step = PlanStep(id="read", action_type="get_listings", target_ref="AR-1002",
+                        condition={"predicate": "inventory_stock"})
+        wrong = {"status": "ok", "data": {"listing": {"listing_id": "AR-1003", "stock": 17}}}
+>       assert advance_step_on_read([step], "get_listings", {"listing_id": "AR-1002"}, wrong) == ([step], None)
+E       AssertionError: assert ([PlanStep(id...n=0)], 'read') == ([PlanStep(id...ion=0)], None)
+E         
+E         At index 0 diff: [PlanStep(id='read', goal_ids=[], dependency_ids=[], action_type='get_listings', target_ref='AR-1002', condition={'predicate': 'inventory_stock'}, status='completed', receipt_id=None, evidence_id=None, version=0)] != [PlanStep(id='read', goal_ids=[], dependency_ids=[], action_type='get_listings', target_ref='AR-1002', condition={'predicate': 'inventory_stock'}, status='pending', receipt_id=None, evidence_id=None, version=0)]
+E         Use -v to get more diff
+
+tests/test_t22_harness_bcd.py:156: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_t22_harness_bcd.py::test_unrelated_clarification_answer_and_pure_goal_deletion
+FAILED tests/test_t22_harness_bcd.py::test_structured_read_cannot_complete_from_arguments_only
+2 failed, 3 deselected in 0.18s

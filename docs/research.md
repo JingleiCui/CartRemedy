@@ -1,5 +1,7 @@
 # CartRemedy 技术研究与源码依据
 
+本轮最新证据与源码位置见文末「最新精确设计的源码映射（基线 2ec7d25）」；旧基线保留为研究历史。
+
 ## 当前优先研究结论（2026-12-17）
 
 固定 CartRemedy 基线 [168d86b](https://github.com/JingleiCui/CartRemedy/commit/168d86b2ddadca5fe8096805d00bce2a4449066f)。研究以单项机制质量、实际公开证据及本地9B适配性为准，不把模型排行榜等同于 Harness 质量，不把官方产品行为推断为闭源内部算法。以下是实施选择，不是新功能已实现的声明。原有 ED-R 源码与历史研究保留在下方。全部采用设计借鉴或现有合法依赖，不复制未审查许可证的源码；没有要求 Coding Agent 再查整个上游仓库。
@@ -165,3 +167,37 @@
 | Lab | [lab.py L115–180](https://github.com/JingleiCui/CartRemedy/blob/328f4e293c9854bf08985be42fbaedd00d39d02b/src/cartremedy/lab.py#L115-L180) | fork_task 复制当前 SQLite 文件、创建新 task 并真实重执行；不能由此证明历史 checkpoint 快照恢复及 WAL 一致性。T26 补齐 PG 隔离。 |
 
 这些是定向审查，不需要 Coding Agent 再全仓阅读上游。其他未核验内部接口在实现当前任务时定向检查。原始研究编号 R01–R05 的历史探针仍见 T01–T03；ED-R 编号仅用于本轮源码机制。
+
+## 最新精确设计的源码映射（基线 2ec7d25）
+
+本节补充前文 HR-R/ED-R，不重复搜集项目数量。最新仓库 [2ec7d25](https://github.com/JingleiCui/CartRemedy/commit/2ec7d25801427456ff1bfd528bd1246547f4bb67) 已读取关键源文件与报告。再次从固定 commit 核对 Codex compact.rs 94–170、Pi agent-loop.ts 390–430、Magentic-One _magentic.py 108–247、AgentEvals match.py 24–111 的具体实现；其他公开参考保留原已核实边界，不声称新做全仓逐行研究。以下仅借鉴设计，不搬运上游源码，不因品牌/国家直接评估模型排名。
+
+| 首要机制 / 已核对位置 | 具体机制（上游） | CartRemedy 确定的落点与区别 |
+|---|---|---|
+| Codex [`build_compaction_replacement_history` / `assemble_compaction_history`](https://github.com/openai/codex/blob/d073668a9141b501cb5e84ac8399e251906da919/codex-rs/core/src/compact.rs#L94-L170) | 从当前 world state 构建初始 context，分离 prefix 与更新后的 context，再放回 compacted history | worker.py 不重复旧拼接；context_compiler.py 的 L0–L5 单一来源、原始 history 与 compiled view 分离；不复制 Rust 实现；plan §13.5 |
+| Pi [`streamAssistantResponse`](https://github.com/earendil-works/pi/blob/f47b24b8b015c9c7c7387425cb863da1becd7cd6/packages/agent/src/agent-loop.ts#L390-L430) | `transformContext` 在 convertToLlm/实际请求前执行，带取消 signal | runtime/loop.py 使用统一 compiler hook，在发送前冻结 messages/schemas、验证 digest；不新增第二个 Runtime |
+| Claude Code 官方 Context Engineering、Harnesses（HR-R02） | 按需信息获取、紧凑工具结果、长期任务进展持久化；是公开工程原则，不等同内部源码 | L3 证据/Skill/能力选择、`read_tool_page` 按需获取；业务资源版本由 host 校验 |
+| OpenHands `events_to_messages` 与 `RollingCondenser`（HR-R04） | 事件日志转换模型消息，区分软/硬压缩 | 原始事件不丢；完整 tool group 与来源 refs；soft/hard budgets；Replay 验证实际投影 |
+| Oh My Pi 固定设计（HR-R05） | 分级压缩、完整回合边界、归档来源 | C1–C3 与 source IDs；不建通用会话树 |
+| Magentic-One [`ORCHESTRATOR_TASK_LEDGER_FACTS_PROMPT`、`PLAN_PROMPT`、`PROGRESS_LEDGER_PROMPT`](https://github.com/microsoft/agent-framework/blob/3a3e3137b454fbf08c73897dc1b23f67b40e0ca9/python/packages/orchestrations/agent_framework_orchestrations/_magentic.py#L108-L247) | 给定/核实、待查、待计算、猜测分离；规划与进展/循环判断分开，停滞后更新事实和计划 | 单 Agent 结构化候选、双账本共享 TaskState、进展签名与事件触发局部重规划；使用确定性业务谓词，不复制多智能体编排与上游 prompt |
+| Codex Goal / Claude Plan Mode（HR-R01/02） | 明确结果、成功条件、用户干预、调查与执行分离（公开机制） | typed Goal Contract、原生 `propose_task_contract` 单候选；无权写入；host 约束和审批；不声称复刻闭源模型意图算法 |
+| AgentEvals [`create_trajectory_match_evaluator`](https://github.com/langchain-ai/agentevals/blob/946ad15b9f2ce9bc9843edd2bb773bd07d78ca7e/python/agentevals/trajectory/match.py#L24-L111) | strict/unordered/subset/superset 匹配，可自定义每工具参数匹配 | 轨迹偏序、资源/参数谓词与独立业务 oracle 分离；不强迫唯一合法工具路径；严格 Scorer 不接受 caller 自评布尔 |
+| LangSmith [`ExperimentResultRow` / `ExperimentResults`](https://github.com/langchain-ai/langsmith-sdk/blob/290f06a628dffb2ca690e389dc48b629f5623312/python/langsmith/evaluation/_runner.py#L545-L629)、Langfuse/Phoenix/Inspect AI（HR-R07–10） | 按样本记录实验，独立 scorer，Trace 及可视对照 | PG scoped versioned cases/runs/sample results、独立沙箱、实验 UI、人工 annotation；不依赖云端、不部署三套平台 |
+| DeepSeek Harness（HR-R06） | 固定设计文档的事件来源/结构化问题 | 仅补充 source refs、question id/revision；不作为主架构或引入其 Runtime |
+
+### 当前仓库必须修改的准确入口
+
+| 现有文件/函数（固定提交） | 证据与本轮决策 |
+|---|---|
+| [intent.py](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/src/cartremedy/intent.py)：`apply_intent_update`、`detect_complexity` | 实际 deterministic，所有 open question 被任意文本标 answered、删目标仍追加 base_goal。保留合法快路径；Worker 原生候选与严格差量按 §13.3 |
+| [api.py L141–244](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/src/cartremedy/api.py#L141-L244)、[runtime/provider.py](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/src/cartremedy/runtime/provider.py) | API 直接规则+模板；真实 `ModelRequest`/`ProposedCall` 可支持 native function 候选，无需另接 LLM 框架；注意 think 重试实际输出预留 |
+| [planner.py](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/src/cartremedy/planner.py)：`validate_plan_candidate`、`build_plan`、`check_dependencies`、`derive_progress` | 有校验器但已检查正常调用链仍 build_plan；无 pending 同类/缺 target 的边界，goal_ids 仅最后一项；模板中库存多资源可能生成补货步骤。按 §13.4 强化真实模型候选、资源证据和停滞签名 |
+| [governance.py L106–215](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/src/cartremedy/governance.py#L106-L215) | `Controller.schemas` 现有 role/selected，`_read_page` 已按 call_id 查当前 task trace；`_advance_plan_on_read` 主要 status+args 绑定，尚需 actual returned data 与 predicate；复用入口 |
+| [worker.py L100–158](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/src/cartremedy/worker.py#L100-L158)、[context_compiler.py](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/src/cartremedy/context_compiler.py)、[runtime/loop.py L84–217](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/src/cartremedy/runtime/loop.py#L84-L217) | 旧 prompt+新 protected block 重复；history 被编译视图替换；schema 多次读取；归档 stub 缺 call ref；估算非实际上界；重复 fingerprint 直接停。按 §13.5 与 progress hook 修复 |
+| [verification.py](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/src/cartremedy/verification.py) | CatalogGoal 只需确认任一商品、库存合计等有限 verifier；不能覆盖所有组合目标；按 §13.4 增加真实资源映射和独立完成谓词 |
+| [governance.py L390–530](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/src/cartremedy/governance.py#L390-L530) | 先 expiry/version 再 prior_intent，可能拦截已发生远端效果的恢复；早退 checkpoint 与 worker/入队边界见 R1。不是重新写整个事务系统 |
+| [lab.py L315–508](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/src/cartremedy/lab.py#L315-L508)、[api.py L467–493](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/src/cartremedy/api.py#L467-L493) | scorer 接收 caller 的布尔，首异常误分类已恢复错误，JSON 存储全局且覆盖同 ID，merchant role 不代表 owner scope；按 §13.6 使用小型 PG 数据模型与现有队列 |
+| [gate_f_harness_eval.py](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/probes/gate_f_harness_eval.py)、[harness-v2-comparison.json](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/docs/evidence/T29/harness-v2-comparison.json) | partial+非空 pass；两策略各1 succeeded、1 waiting_user、2 partial；输入 +11.04%。保留旧 smoke，不宣称严格100%或优越性；evaluation §7.4–7.6 |
+| [Context screenshot](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/docs/evidence/T30/screenshots/lab-context-inspector-pg.png)、[Experiments screenshot](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/docs/evidence/T30/screenshots/lab-experiments-pg.png) | 实际页面主要原始 JSON，已亲自查看图片；按 §13.6.3 做可操作工作台，保留旧 UI shell，非单纯美化 |
+
+研究结论转化为 §13 明确协议；Coding Agent 只需按任务定位相关源码及实现，不再次浏览所有旗舰仓库。未实测的新机制必须按真实结果更新 architecture/evidence，不能把上游能力直接等同于 CartRemedy 实现。

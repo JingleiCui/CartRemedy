@@ -127,3 +127,12 @@ def test_kb_pdf_extraction_and_ocr_degradation(tmp_path):
         roles={"shopping", "merchant"}, content=_minimal_pdf(None),
     ))
     assert empty_pdf["status"] == "degraded" and empty_pdf["degraded_reason"] == "ocr_unavailable"
+
+
+def test_single_chunk_exact_lexical_match_is_retrievable(tmp_path):
+    kb = KnowledgeBase(Storage(tmp_path / "single.db"), embed_fn=fake_embed)
+    asyncio.run(kb.ingest(MERCHANT, doc_id="policy", content="Espresso warranty turnaround is fifteen days."))
+    outcome = asyncio.run(kb.query(MERCHANT, "espresso turnaround", mode="bm25"))
+    assert outcome["chunks"][0]["doc_id"] == "policy"
+    unrelated = asyncio.run(kb.query(MERCHANT, "galaxy", mode="bm25"))
+    assert unrelated["status"] == "no_evidence"

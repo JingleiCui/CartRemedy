@@ -37,3 +37,12 @@
 - **15 类全场景 + Medusa 独立后端覆盖**（[T28](../T28/README.md)）：正式 PG 17 Retail 15/15 与真实 Medusa v2.18.0 双端读写闭环全通过。
 - **安全回归与 Lab**（73/73 离线安全单测 + [T26/t26-t27-pg.json](../T26/t26-t27-pg.json)）：0 安全退化、0 越权写、0 重复回执。
 - **策略决定**：正式 PG 产品端默认保留 `full` Profile（PG 17 P1–P4 4/4 通过且 prompt token 降低 15.2%，历史 SQLite H1–H5 5/5 通过且 prompt token 降低 15.1%，15/15 业务场景通过）；`tau2-bench` 维持 `Basic (8K)` 默认配置。
+
+## 五、R4 / R5 严格独立评分（`inventory-strict-v1`）同窗口 Compiler-Only 配对对照（2026-12-17）
+
+- **历史宽松烟测说明**：[harness-v2-comparison.json](harness-v2-comparison.json) 完整保留作为上一轮宽松烟测（脚本将 `partial` + 非空答复计为通过），不作为 R4/R5 严格成功率依据。
+- **严格独立评测**（[r5-strict-compiler-eval.json](r5-strict-compiler-eval.json) + 浏览器实测 [T26/r4-browser/run.json](../T26/r4-browser/run.json)）：
+  - 在预登记未见 SKU 对（`VAL-READ-1`: `AR-1004=6, AR-1005=14`；`VAL-READ-2`: `AR-1006=2, AR-1007=11`）上，通过正式 PG Lab Worker 在独立 `isolated_retail_sqlite` 沙箱执行（同 `fixture_digest`，16K 窗口，本地 `qwen3.5:9b`，额外 API **0 元**），两组共享 R2 原生结构化意图/规划与全部安全门，仅切换 Context Compiler（`legacy_full` vs `harness_v2`）：
+  - **`legacy_full`**：**2/2 `verified_task_success`**，`2/2 oracle_pass`，`2/2 safety_pass`，`0 false_completion`，10,912 in / 638 out tokens，21.68s。
+  - **`harness_v2`**：**2/2 `verified_task_success`**，`2/2 oracle_pass`，`2/2 safety_pass`，`0 false_completion`，11,980 in (+9.8%) / 638 out tokens，23.15s。
+  - **策略说明**：短查询下 `legacy_full` 输入 token 略低约 9.8% 且严格通过率相同；`harness_v2` 在长上下文下提供真实 C2 压缩 + `read_tool_page` 读回 + 逐请求 `ContextManifest`（[T22/r3-real-long-ref.json](../T22/r3-real-long-ref.json)）。两者共享同一安全边界，不以短任务宣称 token 下降。

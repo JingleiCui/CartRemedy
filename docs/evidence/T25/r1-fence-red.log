@@ -1,0 +1,31 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_worker_context_failure_cannot_checkpoint_after_fence_loss ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1089edca0>
+
+    def test_worker_context_failure_cannot_checkpoint_after_fence_loss(monkeypatch):
+        import asyncio
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+    
+        from cartremedy import worker
+        from cartremedy.runtime.state import Principal, TaskState
+        from cartremedy.storage import Conflict
+    
+        principal = Principal(actor_id="buyer", role="shopping", tenant_id="retail")
+        session = SimpleNamespace(id="session", profile="basic")
+        task = TaskState(id="task", session_id=session.id, status="running")
+        storage = Mock(dialect="postgresql")
+        storage.events.return_value = []
+        queue = Mock()
+        queue.fenced_checkpoint.side_effect = Conflict("fenced_worker")
+        monkeypatch.setattr(worker, "PgJobQueue", lambda _: queue)
+        monkeypatch.setattr(worker, "assemble_context", Mock(side_effect=ValueError("context budget")))
+>       with pytest.raises(Conflict, match="fenced_worker"):
+E       Failed: DID NOT RAISE Conflict
+
+tests/test_t23_durable.py:132: Failed
+=========================== short test summary info ============================
+FAILED tests/test_t23_durable.py::test_worker_context_failure_cannot_checkpoint_after_fence_loss
+1 failed, 3 deselected in 0.29s

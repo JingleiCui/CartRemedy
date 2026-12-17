@@ -52,12 +52,15 @@ class MerchantOperations:
 
     async def listings(self, conn, principal, args):
         operator = self.retail._operator(principal)
-        _, merchant = self.retail.snapshot(conn)
+        store, merchant = self.retail.snapshot(conn)
         if "listing_id" in args:
             listing = await merchant.get_listing(operator, args["listing_id"])
             if not listing:
                 raise Rejected("not_found")
-            return {"listing": listing.model_dump(mode="json")}
+            product = store.product(listing.listing_id)
+            root_id = product.variant_of or product.product_id
+            return {"listing": listing.model_dump(mode="json"),
+                    "inventory_revision": self.retail._revision(conn, "product", root_id)}
         return {"listings": [listing.model_dump(mode="json") for listing in merchant.all_listings()]}
 
     def analyze(self, conn, principal, args):
@@ -160,6 +163,12 @@ class MerchantOperations:
     def _apply(self, action, conn, principal, arguments):
         return asyncio.run(self._changes(conn, principal, action, arguments, True))
 
+    def _read_inventory_effect(self, conn, principal, args):
+        self.retail._operator(principal)
+        _, merchant = self.retail.snapshot(conn)
+        return {listing.listing_id: listing.stock for listing in merchant.all_listings()
+                if listing.listing_id in args["skus"]}
+
     def _versions(self, conn, principal, arguments):
         self.retail._operator(principal)
         store, merchant = self.retail.snapshot(conn)
@@ -243,4 +252,5 @@ class MerchantOperations:
                 tool_name, f"Preview {action} changes for explicit merchant approval.",
                 fields(("items",), items={"type": "array", "items": schema, "minItems": 1, "maxItems": 12}),
                 MERCHANT, partial(self._apply, action), self._versions, partial(self._preview, action),
+                read_effect=self._read_inventory_effect if action == "inventory" else None,
             ))

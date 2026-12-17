@@ -1,0 +1,45 @@
+{
+  "health": {
+    "status": "ready",
+    "provider": true,
+    "retail": true
+  },
+  "inventory": {
+    "sku": "AR-1002",
+    "before": 0,
+    "waiting": 0,
+    "after": 4
+  },
+  "receipt": "9b4b1bb9846846838006dba24dfe26bd",
+  "duplicate_approval_same_receipt": true,
+  "sse": "proposal_applied",
+  "kb_ingest": {
+    "doc_id": "local-clean-check",
+    "version": 1,
+    "chunk_count": 1,
+    "sha256": "ca4938705bcff13126415338f50c09d1fa1b26f95413fe4772f37cd5dd62f2ca",
+    "status": "active",
+    "degraded_reason": null
+  },
+  "kb_query": {
+    "status": "ok",
+    "mode": "bm25",
+    "dense_engine": "python",
+    "chunks": [
+      {
+        "chunk_id": "local-clean-check:v1:0",
+        "doc_id": "local-clean-check",
+        "version": 1,
+        "source": "local-clean-check",
+        "location": "section:root:part:1",
+        "text": "[root]\nThe Hartwell local inventory turnaround is forty hours.",
+        "digest": "0f5ac320c388cad5ee953e8607e0066aa95e11001b97a70dedd4a4be2d4b2543",
+        "score": 2.0,
+        "bm25_rank": 1,
+        "dense_rank": null
+      }
+    ],
+    "untrusted_data": true
+  },
+  "lab_formal_tables_readable": true
+}

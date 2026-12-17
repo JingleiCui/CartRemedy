@@ -1,6 +1,7 @@
 """T24 Medusa remote write unknown-outcome reconciliation & manual-stop safety tests."""
 
 import asyncio
+from datetime import datetime, timedelta
 import json
 from uuid import uuid4
 
@@ -15,8 +16,8 @@ from cartremedy.storage import Storage
 MERCHANT = Principal(actor_id="op-medusa", role="merchant", tenant_id="acme-retail")
 
 
-def test_medusa_remote_write_response_lost_reconciles_via_readback(tmp_path):
-    """When Medusa inventory write succeeds remotely but response drops, readback reconciles into a receipt without blind retry."""
+def test_medusa_remote_write_response_lost_does_not_claim_attribution(tmp_path):
+    """Matching inventory after a dropped response cannot establish effect attribution."""
     state = {"stocked_quantity": 10, "post_calls": 0}
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -53,12 +54,12 @@ def test_medusa_remote_write_response_lost_reconciles_via_readback(tmp_path):
     assert staged["status"] == "waiting_approval"
 
     receipt = ctrl.decide(staged["proposal_id"], staged["digest"], True)
-    assert receipt["status"] == "applied"
-    assert receipt["reconciled"] is True
-    assert receipt["data"]["stocked_quantity"] == 15
+    assert receipt["status"] == "effect_unknown"
+    assert receipt["manual_action_required"] is True
+    assert state["stocked_quantity"] == 15
     assert state["post_calls"] == 1  # Zero blind retry!
     events = [e.type for e in storage.trace(task.id, MERCHANT)]
-    assert "operation_intent" in events and "proposal_applied" in events
+    assert "operation_intent" in events and "effect_unknown" in events
 
 
 def test_medusa_remote_write_unconfirmed_stops_at_effect_unknown(tmp_path):
@@ -131,11 +132,11 @@ def test_medusa_prior_intent_recovery_reconciles_without_re_sending_http_or_dupl
     task = storage.create_task(session.id, MERCHANT)
     task = storage.checkpoint(task.model_copy(update={"status": "running"}), MERCHANT, uuid4().hex, "turn_started")
 
-    # Stage while stocked_quantity was 20, targeting 20 (simulating remote commit already landed before crash)
+    # Stage at 20, then simulate a remote effect changing the version before recovery
     ctrl = Controller(storage, adapter.registry(), MERCHANT, task.id)
     staged = asyncio.run(ctrl.invoke(
         ToolCall(call_id="c-a2", name="medusa_update_inventory",
-                 arguments={"inventory_item_id": "iitem_rec", "stocked_quantity": 20},
+                 arguments={"inventory_item_id": "iitem_rec", "stocked_quantity": 25},
                  task_id=task.id, revision=task.revision),
         publish_for_host=True,
     ))
@@ -147,9 +148,13 @@ def test_medusa_prior_intent_recovery_reconciles_without_re_sending_http_or_dupl
     with storage.connection(write=True) as conn:
         conn.execute("INSERT INTO approvals VALUES (?, 'approved', '2026-12-17T00:00:00+00:00')", (staged["proposal_id"],))
 
+    state["stocked_quantity"] = 25
+
     # Recovery decide() must NOT call POST and must NOT fail on duplicate approval
+    expired_clock = datetime.fromisoformat(staged["proposal"]["expires_at"]) + timedelta(seconds=1)
+    ctrl = Controller(storage, adapter.registry(), MERCHANT, task.id, clock=lambda: expired_clock)
     receipt = ctrl.decide(staged["proposal_id"], staged["digest"], True)
-    assert receipt["status"] == "applied"
-    assert receipt["reconciled"] is True
+    assert receipt["status"] == "effect_unknown"
+    assert receipt["manual_action_required"] is True
     assert state["post_calls"] == 0
     assert state["get_calls"] >= 2

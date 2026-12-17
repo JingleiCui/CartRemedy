@@ -203,16 +203,32 @@ class PgJobQueue:
         task_revision: int = 0,
         max_attempts: int = 3,
     ) -> str:
-        job_id = uuid4().hex
         with self.storage.connection(write=True) as conn:
-            conn.execute(
-                "INSERT INTO task_jobs(id, task_id, session_id, priority, status, max_attempts, task_revision, input_json, dedup_key) "
-                "VALUES (?, ?, ?, ?, 'ready', ?, ?, ?, ?) ON CONFLICT (dedup_key) DO NOTHING",
-                (job_id, task_id, session_id, priority, max_attempts, task_revision,
-                 json.dumps(input_data or {}, ensure_ascii=False), dedup_key),
-            )
-            row = conn.execute("SELECT id FROM task_jobs WHERE dedup_key = ?", (dedup_key,)).fetchone()
+            return self._enqueue(conn, task_id, session_id, dedup_key, input_data, priority, task_revision, max_attempts)
+
+    @staticmethod
+    def _enqueue(conn, task_id, session_id, dedup_key, input_data, priority, task_revision, max_attempts):
+        encoded = json.dumps(input_data or {}, ensure_ascii=False, sort_keys=True)
+        conn.execute(
+            "INSERT INTO task_jobs(id, task_id, session_id, priority, status, max_attempts, task_revision, input_json, dedup_key) "
+            "VALUES (?, ?, ?, ?, 'ready', ?, ?, ?, ?) ON CONFLICT (dedup_key) DO NOTHING",
+            (uuid4().hex, task_id, session_id, priority, max_attempts, task_revision, encoded, dedup_key),
+        )
+        row = conn.execute("SELECT id, task_id, session_id, input_json FROM task_jobs WHERE dedup_key = ?", (dedup_key,)).fetchone()
+        if row["task_id"] != task_id or row["session_id"] != session_id or json.loads(row["input_json"]) != (input_data or {}):
+            raise Conflict("job_dedup_conflict")
         return str(row["id"])
+
+    def start_turn(self, task, principal, event_id, payload, input_data, intent_delta=None):
+        with self.storage.connection(write=True) as conn:
+            row = self.storage._task(conn, task.id, principal)
+            if row is None or row["session_id"] != task.session_id:
+                raise Conflict("task_missing")
+            task = self.storage._checkpoint(conn, row, task, event_id, "turn_started", payload)
+            if intent_delta is not None:
+                self.storage._append(conn, row, uuid4().hex, "intent_updated", intent_delta, allow_duplicate=False)
+            job_id = self._enqueue(conn, task.id, task.session_id, f"turn:{task.id}:0", input_data, 0, task.revision, 3)
+            return task, job_id
 
     def claim_next(self, worker_id: str, *, ttl_seconds: int = 30) -> ClaimedJob | None:
         with self.storage.connection(write=True) as conn:
@@ -255,7 +271,7 @@ class PgJobQueue:
         with self.storage.connection(write=True) as conn:
             changed = conn.execute(
                 "UPDATE task_jobs SET status = ?, lease_owner = NULL, lease_until = NULL, updated_at = NOW() "
-                "WHERE id = ? AND lease_owner = ? AND fencing_epoch = ?",
+                "WHERE id = ? AND lease_owner = ? AND fencing_epoch = ? AND status = 'running' AND lease_until > NOW()",
                 (new_status, job.job_id, job.worker_id, job.fencing_epoch),
             )
             return changed.rowcount == 1
@@ -274,7 +290,7 @@ class PgJobQueue:
         with self.storage.connection(write=True) as conn:
             changed = conn.execute(
                 "UPDATE task_jobs SET status = ?, lease_owner = NULL, lease_until = NULL, updated_at = NOW() "
-                "WHERE id = ? AND lease_owner = ? AND fencing_epoch = ?",
+                "WHERE id = ? AND lease_owner = ? AND fencing_epoch = ? AND status = 'running' AND lease_until > NOW()",
                 (mapped, job.job_id, job.worker_id, job.fencing_epoch),
             )
             return changed.rowcount == 1
@@ -288,14 +304,46 @@ class PgJobQueue:
             ).fetchone()
             return dict(row) if row is not None else None
 
-    def cancel_task_jobs(self, task_id: str) -> int:
+    def cancel_task_jobs(self, task_id: str, principal) -> str | None:
         with self.storage.connection(write=True) as conn:
+            row = self.storage._task(conn, task_id, principal)
+            if row is None:
+                return None
             changed = conn.execute(
                 "UPDATE task_jobs SET status = 'cancelled', lease_owner = NULL, lease_until = NULL, updated_at = NOW() "
                 "WHERE task_id = ? AND status IN ('ready', 'running')",
                 (task_id,),
             )
-            return changed.rowcount
+            if not changed.rowcount:
+                return None
+            row = self.storage._task(conn, task_id, principal)
+            state = TaskState.model_validate_json(row["state"])
+            intent = conn.execute(
+                "SELECT 1 FROM events WHERE task_id = ? AND type = 'operation_intent' LIMIT 1",
+                (task_id,),
+            ).fetchone()
+            payload = {"cancelled_jobs": changed.rowcount}
+            if intent:
+                payload.update({"status": "effect_unknown", "manual_action_required": True})
+                state = state.model_copy(update={"status": "partial", "pending_approval": None})
+                self.storage._checkpoint(conn, row, state, uuid4().hex, "effect_unknown", payload)
+                return "effect_unknown"
+            state = state.model_copy(update={"status": "cancelled", "pending_approval": None})
+            self.storage._checkpoint(conn, row, state, uuid4().hex, "task_cancelled", payload)
+            return "cancelling"
+
+    def fail_orphaned_turns(self) -> int:
+        with self.storage.connection(write=True) as conn:
+            rows = conn.execute(
+                "SELECT t.* FROM tasks t WHERE t.status = 'running' "
+                "AND NOT EXISTS (SELECT 1 FROM task_jobs j WHERE j.task_id = t.id) "
+                "FOR UPDATE OF t SKIP LOCKED"
+            ).fetchall()
+            for row in rows:
+                state = TaskState.model_validate_json(row["state"]).model_copy(update={"status": "failed"})
+                self.storage._checkpoint(conn, row, state, uuid4().hex, "turn_complete",
+                                         {"status": "failed", "error": "missing_durable_job"})
+            return len(rows)
 
     @staticmethod
     def verify_fence(conn, job: ClaimedJob) -> None:
@@ -396,6 +444,6 @@ class PgJobQueue:
         with self.storage.connection(write=True) as conn:
             self.verify_fence(conn, job)
             row = self.storage._task(conn, job.task_id, principal)
-            if row is None:
+            if row is None or task.id != job.task_id or task.session_id != job.session_id:
                 raise Conflict("task_missing")
             return self.storage._checkpoint(conn, row, task, event_id, kind, payload)

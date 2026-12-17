@@ -56,7 +56,8 @@ async def run_turn(
     context_window: int | None = None,
     max_parse_retries: int = 2,
     nudge_unverified: bool = False,
-    compile_context: Callable[[list[dict], str, str, int], tuple[list[dict], dict]] | None = None,
+    after_results: Callable | None = None,
+    compile_context: Callable[[list[dict], str, list[dict], int], tuple[list[dict], dict]] | None = None,
 ) -> TurnResult:
     history = [*(prior_messages or []), {"role": "user", "content": user_text}]
     if image:
@@ -85,17 +86,19 @@ async def run_turn(
                 if remaining_tokens <= 0:
                     return finish("budget_exhausted", "output_token_limit")
                 request_id = f"{task_id}:{revision}:{budget.rounds + 1}"
-                max_out = min(1024, remaining_tokens)
+                max_out = min(1536 if parse_retries else 1024, remaining_tokens)
+                schemas = tools.schemas
+                request_messages = history
                 manifest_payload = None
                 if compile_context is not None:
-                    schema_digest = ModelRequest(messages=[], tools=tools.schemas, max_output=max_out, request_id=request_id).schema_digest()
                     try:
-                        history, manifest_payload = compile_context(history, request_id, schema_digest, max_out)
-                    except ValueError:
-                        return finish("budget_exhausted", "context_budget")
+                        request_messages, manifest_payload = compile_context(history, request_id, schemas, max_out)
+                    except ValueError as exc:
+                        code = "context_integrity" if str(exc).startswith("context_integrity") else "context_budget"
+                        emit("context_rejected", {"request_id": request_id, "code": code, "detail": str(exc)})
+                        return finish("failed" if code == "context_integrity" else "budget_exhausted", code)
                     manifest_event = dict(manifest_payload)
-                    if history and history[0].get("role") == "system":
-                        manifest_event["compiled_system_prompt"] = history[0]["content"]
+                    manifest_event["compiled_messages"] = request_messages
                     emit("context_compiled", manifest_event)
                     if manifest_payload.get("compaction_stage", "C0") != "C0":
                         emit("context_compacted", {
@@ -116,12 +119,12 @@ async def run_turn(
                         if size > budget_limit:
                             return finish("budget_exhausted", "context_budget")
                 request = ModelRequest(
-                    messages=history, tools=tools.schemas, request_id=request_id,
+                    messages=request_messages if compile_context else history, tools=schemas, request_id=request_id,
                     max_output=max_out,
                     retry_attempt=parse_retries, context_window=context_window,
                 )
                 budget = budget.model_copy(update={"rounds": budget.rounds + 1})
-                emit("model_request", {"request_id": request_id, "schemas": tools.schemas,
+                emit("model_request", {"request_id": request_id, "schemas": schemas,
                                        "schema_digest": request.schema_digest(), "context_digest": request.context_digest(),
                                        "max_output": request.max_output})
                 started = time.monotonic()
@@ -179,7 +182,7 @@ async def run_turn(
 
                 fingerprint = json.dumps([call.model_dump(exclude={"provider_id"}) for call in response.calls],
                                          sort_keys=True, ensure_ascii=False)
-                if fingerprint == last_batch:
+                if fingerprint == last_batch and after_results is None:
                     return finish("partial", "stagnation")
                 last_batch = fingerprint
                 invocations = [
@@ -189,24 +192,34 @@ async def run_turn(
                 ]
                 batch = getattr(tools, "invoke_read_batch", None)
                 parallel_results = await batch(invocations) if batch is not None else None
+                batch_results = []
                 for index, (call, invocation) in enumerate(zip(response.calls, invocations)):
                     budget = budget.model_copy(update={"tools": budget.tools + 1})
                     emit("tool_call", invocation.model_dump(mode="json"))
                     result = parallel_results[index] if parallel_results is not None else await tools.invoke(invocation)
                     emit("tool_result", {"call_id": invocation.call_id, **result})
+                    batch_results.append(result)
                     if result.get("status") == "unknown_tool" and hasattr(tools, "expand") and tools.expand():
                         emit("tool_candidates_expanded", {"reason": "unknown_tool"})
                     if result.get("status") == "waiting_approval":
                         return finish("waiting_approval").model_copy(update={"proposal_id": result.get("proposal_id")})
                     content = json.dumps(result, ensure_ascii=False, allow_nan=False)
-                    if len(content.encode()) > 6500:
+                    if compile_context is None and len(content.encode()) > 6500:
                         content = json.dumps({"status": result.get("status"), "ref": invocation.call_id,
                                               "message": "Result retained in trace. Repeat with a narrower query.",
                                               "preview": content[:1600]}, ensure_ascii=False)
                     message = {"role": "tool", "tool_name": call.name, "content": content}
                     if call.provider_id is not None:
                         message["tool_call_id"] = call.provider_id
+                    if compile_context is not None:
+                        message["_trace_call_id"] = invocation.call_id
                     history.append(message)
+                if after_results is not None:
+                    budget, revision, guidance, stop = await after_results(invocations, batch_results, budget, revision)
+                    if stop:
+                        return finish("partial", stop)
+                    if guidance:
+                        history.append({"role": "system", "content": guidance})
             return finish("budget_exhausted", "round_limit")
     except ProviderError as exc:
         emit("provider_error", {"request_id": request_id, "error": exc.code})

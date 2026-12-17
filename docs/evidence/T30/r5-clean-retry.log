@@ -1,0 +1,7 @@
+Using CPython 3.13.18
+Creating virtual environment at: .venv
+error: Failed to download `sqlalchemy==2.1.10`
+  cause: Network connectivity is disabled, but the requested data wasn't found in the cache: https://files.pythonhosted.org/packages/a3/c4/e75eb2a58d214ff69626227f0da66e02828ab896db4487a0375b10f068dc/sqlalchemy-2.1.10-cp313-cp313-macosx_11_0_arm64.whl
+
+hint: `sqlalchemy` (v2.1.10) was included because `cartremedy` (v0.1.0) depends on `sqlalchemy`
+Stopped local CartRemedy processes.

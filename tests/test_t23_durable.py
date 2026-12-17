@@ -109,3 +109,93 @@ def test_event_replay_deduplicates_notifications_and_respects_cancel(tmp_path):
         events.publish(conn, "restocked", "AR-1002", event_id="evt-2")
     assert events.consume() == 0
     assert len(events.notifications(SHOPPER)) == 1
+
+
+def test_worker_context_failure_cannot_checkpoint_after_fence_loss(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from cartremedy import worker
+    from cartremedy.runtime.state import Principal, TaskState
+    from cartremedy.storage import Conflict
+
+    principal = Principal(actor_id="buyer", role="shopping", tenant_id="retail")
+    session = SimpleNamespace(id="session", profile="basic")
+    task = TaskState(id="task", session_id=session.id, status="running")
+    storage = Mock(dialect="postgresql")
+    storage.events.return_value = []
+    queue = Mock()
+    queue.fenced_checkpoint.side_effect = Conflict("fenced_worker")
+    monkeypatch.setattr(worker, "PgJobQueue", lambda _: queue)
+    monkeypatch.setattr(worker, "assemble_context", Mock(side_effect=ValueError("context budget")))
+    with pytest.raises(Conflict, match="fenced_worker"):
+        asyncio.run(worker.execute_turn_runtime(
+            storage, None, None, None, principal, session, task, text="test", image=None,
+            goal_id="goal", effective_goal=None, parent=None, job=object(),
+        ))
+    storage.checkpoint.assert_not_called()
+
+
+def test_pg_turn_submission_rollback_and_cancel_fence(monkeypatch):
+    import os
+
+    from cartremedy.durable import PgJobQueue
+    from cartremedy.storage.postgres import PostgresStorage
+
+    dsn = os.environ.get("CARTREMEDY_R1_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("Requires a dedicated migrated PostgreSQL test database")
+    storage = PostgresStorage(dsn)
+    queue = PgJobQueue(storage)
+    session = storage.create_session(SHOPPER, "basic")
+    initial = storage.create_task(session.id, SHOPPER)
+    running = initial.model_copy(update={"status": "running"})
+    with monkeypatch.context() as failure:
+        def abort(*args):
+            raise RuntimeError("interrupted before inserting the job")
+
+        failure.setattr(queue, "_enqueue", abort)
+        with pytest.raises(RuntimeError, match="interrupted"):
+            queue.start_turn(running, SHOPPER, uuid4().hex, {"text": "test"}, {"text": "test"})
+    assert storage.get_task(initial.id, SHOPPER).status == "created"
+    assert storage.trace(initial.id, SHOPPER) == []
+    task, job_id = queue.start_turn(running, SHOPPER, uuid4().hex, {"text": "test"}, {"text": "test"})
+    assert queue.get_job(job_id)["input_json"] == '{"text": "test"}'
+    job = queue.claim_next("r1-test")
+    assert job.job_id == job_id
+    assert queue.cancel_task_jobs(task.id, SHOPPER) == "cancelling"
+    with pytest.raises(Conflict, match="fenced_worker"):
+        queue.fenced_checkpoint(job, task.model_copy(update={"status": "succeeded"}), SHOPPER,
+                                uuid4().hex, "turn_complete", {})
+    assert storage.get_task(task.id, SHOPPER).status == "cancelled"
+
+
+def test_worker_heartbeat_error_cancels_active_inference():
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from cartremedy.worker import AgentWorker
+
+    def heartbeat(*args, **kwargs):
+        raise RuntimeError("database connection lost")
+
+    async def run():
+        worker = AgentWorker.__new__(AgentWorker)
+        worker.lease_ttl = 1
+        worker.queue = Mock(heartbeat=heartbeat)
+        cancelled = asyncio.Event()
+
+        async def inference(*args):
+            try:
+                await asyncio.Event().wait()
+            finally:
+                cancelled.set()
+
+        worker._process_turn = inference
+        job = SimpleNamespace(input_data={"principal": SHOPPER.model_dump(mode="json")})
+        assert await asyncio.wait_for(worker.process_job(job), 3) == "fenced_or_cancelled"
+        assert cancelled.is_set()
+
+    asyncio.run(run())

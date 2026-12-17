@@ -37,9 +37,99 @@
 | T29 | Full | 全量场景质量、安全与成本评测 | T19,T26,T28 | Completed |
 | T30 | Full | 完整项目交付、文档与可复现演示 | T29 | Blocked |
 
-## 本轮执行门：核心 Harness 深化与最终可靠性交付（基线 168d86b）
+## 当前冻结前执行门（基线 2ec7d25；优先于以下所有历史门）
 
-当前任务状态以本文件顶部表格和本节子门为准。下方“上一轮最终交付补强清单”和全部历史任务、证据仅供溯源；不要求重新执行。当前仓库 [168d86b](https://github.com/JingleiCui/CartRemedy/commit/168d86b2ddadca5fe8096805d00bce2a4449066f) 的 81 项离线回归、PG/Retail 15/15、六旗舰6/6、Medusa 双端、PG 多进程、产品保留集4/4（Enhanced prompt token -15.2%）、τ-bench 1/5 均为既往实测；保留原始结果，不当作本轮新增验收。用户已选择 AGPL-3.0-only，LICENSE 已有，用户已自行推送该提交；正式公开 Release 与实际仓库可见性待用户管理，Coding Agent 不执行任何 commit/push/release。技术验收独立完成，不因 Git 停止。
+当前基线 [2ec7d25](https://github.com/JingleiCui/CartRemedy/commit/2ec7d25801427456ff1bfd528bd1246547f4bb67)。上一轮 A1–G 全部曾被开发者标记完成；保留这一事实及原始证据，本节重新开启**仅有明确源码/证据缺口的验收**，不是全面重做。依赖只按本节 R1–R5（均属原任务，不新增 T31）：R1 安全边界先于 R2 权威状态写入；R2→R3；R4 的严格 scorer 反例可提前，Lab 执行/UI 依赖 R2/R3；R5 依赖全部。旧任务依赖均为历史建设关系，不据此循环等待。已选 AGPL-3.0-only，用户已经自行推送；公开可见性/Release 由用户管理，禁止 Coding Agent commit/push/release。保持本地零付费、有限任务预算、审批权限与评测冻结。
+
+| 子门 | 所属任务 | 状态 | 前置 | 证据 |
+|---|---|---|---|---|
+| R1 可靠性边界 | T23/T24/T25-B | Completed | 现有 PG/Medusa | evidence/T24、T25 |
+| R2 真正的语义意图/模型规划 | T22 | Completed | R1、已有 TaskState | evidence/T22 |
+| R3 上下文去重与真实压缩 | T22 | Completed | R1/R2 契约 | evidence/T22 |
+| R4 严格评分、Lab 闭环和可读界面 | T26/T29 | Completed | R2/R3 数据契约 | evidence/T26、T29 |
+| R5 受影响路径、交付与冻结 | T28/T29/T15/T30 | Completed（技术交付冻结；Git/发布由用户管理） | R1–R4 | evidence/T28、T29、T30 |
+
+### 上一轮新增实际记录（2026-12-17）
+
+- A1/A2：新增 fenced_append_event/checkpoint、丢租约取消、耗尽失败、prior operation_intent、stale_intent。真实 PG 两独立 Worker + SIGKILL epoch=2 接管证据 [T25](evidence/T25/t23-t25b-api-worker-e2e.json)；不据此声称所有取消与远端断点已覆盖。Medusa 普通读写历史证据保留，新增对账主要见测试。
+- B/C/D：intent.py 规则目标/约束/澄清差量，context_compiler.py 每请求 C1–C3/manifest，planner.py 资源检查及 progress；API、Worker、Controller 接入。真正模型结构化语义候选与动态规划调用链尚待 R2；本轮不删除正确规则。
+- E：lab.py Inspector、case draft、scorer、JSON 实验存储；[实际 PG 受影响回归](evidence/T28/final-affected-regression.json) 历史起点 fork 读3、源库17，fork/replay partial；实际 Lab Context/Experiments 截图在 evidence/T30/screenshots/。
+- F：[原始同窗口实验](evidence/T29/harness-v2-comparison.json)：两组宽松检查4/4，各 succeeded 1、waiting_user 1、partial 2；9260 vs10282 输入（+11.04%）、455 vs471 输出、24.748 vs25.613秒；不认定严格成功率或策略优越性。脚本按 partial+非空判通过，两个策略共享当前 intent/planner；原 JSON 保留。旧 τ-bench 1/5、六旗舰6/6、PG Retail 15/15、PG P1–P4 4/4与-15.2% 仍为原配置历史证据。
+- G：86 passed（开发者报告，未独立重跑）；第三方 Commerce Agents 归属已修正，AGPL-3.0-only 已落盘；T30 历史截图与锁文件记录保留。已推送但发布状态待用户，不能以 Git 授权解释技术缺口。
+
+### R1｜可靠执行的最后边界（T23/T24/T25-B）
+
+仅定向改 worker.py、durable.py、api.py、governance.py、Medusa adapter。A1 主路径已有 fence：补 execute_turn_runtime 中 assemble_context 异常早退直接 storage.checkpoint 的分支；确认所有有效事件/提案/终态短事务统一 fence + revision，不允许丢租约后更新。API create/checkpoint/enqueue 分离的崩溃窗口：使用现有事务或持久可重建输入+幂等补投，缺输入则明确失败而非无 job 的永远 running。核验 apply_proposal 慢远端 HTTP 的租约保持或安全结果未知，禁止假定 cancel 能撤销已发送外部请求。保留 PG/lite 及已有进程探针；不改业务架构。
+
+A2：Controller.decide（基线 L390–530）在识别既有 operation_intent 前比较 expected_versions，远端效果已发生时会变版本而阻止对账。先做身份/记录摘要/既有授权/持有权检查，识别 prior intent 后进入独立只读对账，不能用首次执行的旧版本门禁拦截恢复；首次执行仍必须校验 expiry、授权、版本。恢复分支不得重复 approval 或远端写；无法归因到本次操作则 effect_unknown/manual_action_required，不能仅凭同数量或发送 Idempotency-Key 宣称 exactly-once。安全对账可记录实际已发生效果，但不扩大授权。必须在真实本地 Medusa sandbox 注入“远端效果发生、本地 receipt 未提交”的进程中断，独立读回效果、计远端写次数、接管后无第二次写；无法确定时安全停亦为安全反例通过，不算业务成功。已有 test_t24_medusa_reconcile.py 扩充版本变化的反例。
+
+验收：确定性反例覆盖早退、取消/失效、无 job 恢复；真实 PG 受影响路径复用 probes/t23_t25b_real_worker_e2e.py（旧 Worker 恢复不得有效写）；真实 Medusa 断点。保留过去证据，不需要重复3进程独立原语实验。任何不能证实的场景按实际 Blocked，不写 Completed。
+
+**本轮实证**：正常 API 与两个独立 PG Worker 的进程探针通过，旧 epoch 的事件/效果写被拒；追加 PG 事务中断反例验证“未投递则不产生 running”，取消后迟到写被拒，组内心跳异常取消推理。真实 Medusa 在隔离测试库存 11→19 后、提交回执前 SIGKILL，PG epoch=2 接管，远端写请求 1 次、接管追加 0 次、无虚假回执。库存值不能归因时记录 effect_unknown/manual_action_required。[PG 进程与 fencing](evidence/T25/r1-real-workers.json) · [边界回归](evidence/T25/r1-targeted.log) · [Medusa 断点](evidence/T24/r1-medusa-crash.json)
+
+### R2｜语义意图与动态规划真正接入（T22）
+
+依据 plan §13.3–13.4、research 中 Codex/Claude/Magentic-One/Pi。当前 intent.py apply_intent_update 仅 deterministic；api.py L141–244 两策略均直接调用规则与 build_plan；planner.py validate_plan_candidate 无已核实的实际模型调用入口。复用 TaskState/Goal/Constraint/PlanStep/IntentDelta/ProgressLedger、现有 Provider、Controller。简单单目标/已明确条件走快路径，不增加固定模型调用；复杂或歧义且可安全调查的请求，在真实 Worker 中进行**一次合并的结构化意图+初始计划候选调用**（现有 model gateway、支持时原生结构化输出；能力不支持则受 schema 校验的 native tool 或可控失败；不解析任意自然语言伪工具）。统一预算，记录 source=model_structured 只在真实模型候选校验成功后。不要在每轮重复调用 Planner，也不要将预制 JSON 注入作为自主计划。
+
+候选包含目标的业务谓词/资源引用、硬约束来源及单位、软偏好、待调查信息、待澄清 question、明确更新/删除目标、DAG 步骤及依赖/完成谓词；未知商品先保留查询条件，不能编造 SKU。程序验证字段、允许 tool、goal IDs、资源/主体、依赖无环、条件分支、预算/单位/权限；用户授权从 host 获取，模型不得自授权。受影响候选未过校验最多一次有理由纠正，失败安全等待/partial；直接沿用模板仅可标 fallback。复杂度路由不仅关键词，参考目标/条件/变更、显式来源和必要信息，未知复杂请求不得自动冒充简单已完成。无需新模型/框架。
+
+澄清/steering：绑定 question_id、intent_revision、source_message；只在答案确实响应该问题且匹配合法资源时关闭，单一明确候选绑定，否则保留 open。删除目标不新增无关 base_goal；仅失效受约束影响的未执行步骤/证据/提案；保留有效目标和回执。以显式取消/拒绝旧 pending proposal + continue 的安全原语实现最小用户干预，若支持直接修改待审批任务必须原子失效旧提案；旧 proposal 不得跨任务链被批准。不可撤销已生效操作。无需实现复杂实时聊天中断协议。
+
+规划：每个 step 与准确 goal/resource/必要证据对应；多资源计划不能全绑最后 goal；只读库存统计不生成补货。check_dependencies 对治理路径写操作无匹配 pending step、绑定资源缺参、未计划目标均拒绝并引导合法补计划；简单非规划路径仍依赖现有业务政策/授权，不误伤普通流程。只根据真实返回资源和谓词推进，批准前仅 staged；effect+receipt 只推进绑定步骤，目标完成需独立核验。derive_progress 从权威状态派生 ready/blocked、验证事实/回执、停滞计数；局部 replan 由证据失效、用户变更、前置拒绝或无进展触发，只处理受影响子图，不静默删依赖或重做已提交效果。默认有限重规划（例如同一原因一次，后续等待用户或 partial），并计总预算。
+
+验收：扩 tests/test_t22_harness_bcd.py：模型候选 schema 拒绝、无环/越权、A/B 资源、目标删除/澄清误答、旧审批、纯读取不写、未计划写拒绝、无进展；一条真实正常 API 的非模板复杂组合（至少两个目标、一个条件、预算或库存约束），轨迹实际出现模型候选、计划验证、工具与 goal/step、独立业务谓词；另一条可合并的真实变更/澄清续接证明保留其余目标与旧审批拒绝。允许事实不够安全等待，但不能当业务成功；未完成目标如实标记。测试不得提供正确 plan/工具参数给 Agent。
+
+### R3｜上下文质量而非盲目压缩（T22）
+
+依据 plan §13.5 和现有 context_compiler.py/worker.py L100–158/loop.py。当前旧 assemble_context 输出含约束、旧 ready steps、偏好与技能，再拼完整 protected block；去除重复和过时动态字段。将 stable system 与动态权威视图分开，简单请求用最小状态，已完成收据仅保相关 ID/事实；当前目标、身份/权限、最新硬约束完整不截断，软偏好按相关性。按需 role/phase 工具集合、技能和证据沿现有 registry/RAG，不发明事实，不让 tool 内容覆盖系统政策。用同一 request_id/digest 绑定实际发送 schemas/messages、来源 event/tool call ID、预算与 compaction 级别；估算与实际 provider usage 不混。schema/output/图像/协议预留后计算硬预算，预留超窗拒绝而非强行给最小1024；受保护超预算安全停止。C1 去重、C2 归档带可授权 read_tool_page 引用、C3 从状态重建/移除完整旧消息组；C4 仅实际需要时可选，不硬要求摘要。旧工具原始结果留可访问事件、保护工具配对、保留最新用户轮次；避免同一个结果反复摘要或重查。Replay 对真实 compacted request 重建/记录必要投影并校验 digest，敏感信息脱敏，旧 trace 缺信息明确不可回放。
+
+验收：确定性多轮/大结果、配对、归档实际引用、过期证据、硬约束、窗口不足、权限；至少一条正常 PG/模型长上下文开发任务真实触发 C1/C2 或 C3，检查实际 provider request 的约束/工具配对和 manifest、实际 usage、重查及零模型 Replay。现有 H-CTX-1 SQL 短查询并未测试压缩，不能替代。新旧同16K、相同 B/D、安全策略的 compiler-only 对照，短任务不强求 token 下降，长任务测量真实收益；无收益保留简单默认，不反复刷分。
+
+### R4｜独立评测和 Lab 的实际闭环（T26/T29）
+
+优先修改 probes/gate_f_harness_eval.py 与 verification.py / lab.py score_trajectory：将旧实验标记宽松 smoke，严禁覆盖原 JSON。新增严格版本、业务 oracle 与安全门，按 evaluation.md 最新附录。不能把 partial+非空或 succeeded 直接判通过，不能让 caller 的自评替代独立查询；按 case 事前定义 required outcomes/约束/可允许的工具偏序/状态及预期澄清，实际核验具体资源、金额/数量、原库变化；评测独立、不会把 oracle 传给模型。区分用户需要澄清、安全暂停与完整业务成功。required_tools 必须用于需要该工具的验收；合法替代路径允许按等价谓词通过。扫描全部安全事件与实际效果，不能用首个 failure_category 推断整体安全；恢复的 provider error 作为 warning。结果字段见 evaluation.md。固定模型/16K/预算/fixture，准确说明 legacy_full/harness_v2 实际共享 B/D；若只切 compiler 必须命名 compiler 对照，不能宣传旧/新全栈。任何安全补强均两组共享，不为对照关闭门禁。
+
+Lab：正式 Lab 按 plan §13.6 采用 PG 中的版本化 case/dataset/run/sample/annotation 小表；旧全局 JSON 只作历史 smoke 导入。严格 tenant/owner、immutable run、frozen case、独立 oracle、真实隔离 job；在现有 Worker 队列实际执行可取消的 lab_experiment，前端可启动、查看进度及审核，不允许仅导入 probe 数据。保留 Replay、历史任务起点（非任意 checkpoint）、当前快照，明确 partial。
+
+UI 复用原 shell，按 plan §13.6.3 结构化六视图及真实操作闭环实现；改 apps/overlay/workspace.tsx 和现有样式，必要时拆组件并同步构建复制路径。实际截图目前为整页 JSON；改成任务 ID/状态/轮次选择、Trace 时间线与事件详情；Context 每请求估算/实际 token 分列与真实分段条形、压缩/约束；Task 目标/资源/ready/blocked/回执列表；Experiment 两策略汇总卡片、成功/澄清/partial/失败分开、逐项表、差值/配置、点击 trace。JSON 折叠可导出，缺字段 N/A，禁止 mock 指标，保留现有 UI shell。使用当前数据，不重做整站，真实浏览器验收而非只有 build。跨主体测试与实验数据保留测试。
+
+### R5｜真实验收与交付冻结（T28/T29/T15/T30）
+
+先全量确定性回归（现有86为历史基线），再复用 R1–R4 的真实任务作为受影响证据；在正式 PG 外部 Worker 环境至少覆盖真实复杂多目标+变更、真实长上下文、一个旧旗舰审批写闭环与独立读回、Lab 实际隔离实验；真实 Medusa 断点归 R1。不要重复全部15类旧旅程；对其他未受影响路径只运行已有回归。按 evaluation 最新附录冻结独立保留集；有合理未见集合时一次配对，如无法保证独立性就称开发回归/预登记保留，不能虚报。未提高成功率或 token 允许保留旧 compiler 策略，记录依据；模型候选不能达标时标限制/未通过，不不断新增模块或无假设重试。更新任务状态、实际 architecture、README 双语关键事实与证据（已提供人读版本，勿重写宣传）。修 README/启动需要的 Retail checkout、Node build、PG readiness；干净目录真实启动一条审批+SSE/KB及 Lab 检查（不删用户现有库），若无法验证明确限制。保留 AGPL 和正确第三方归属，用户自行 Git。技术任务结果按实际写回，不以许可证或 Git 掩盖未完成，停止扩展。
+
+
+**本轮实证（R2–R5）**：
+- **R2（Completed）**：真实本地 `qwen3.5:9b` 原生 `propose_task_contract` / `revise_task_plan` 通过全部 5 个开发剧本：`DEV-P-READ`（[r2-inventory-read-retry.json](evidence/T22/r2-inventory-read-retry.json)）、`DEV-IP-CONDITIONAL`（[r2-conditional-deferred.json](evidence/T22/r2-conditional-deferred.json)，`AR-1002: 3→12`）、`DEV-IP-REVISION`（[r2-revision-retry.json](evidence/T22/r2-revision-retry.json)，旧审批 `409`、新目标 `3→10`）、`DEV-I-CLARIFY`（[r2-clarify.json](evidence/T22/r2-clarify.json)）、`DEV-REPLAN`（[r2-stale-replan.json](evidence/T22/r2-stale-replan.json)，外部变更 `3→4` 后局部重规划至 `12`）。
+- **R3（Completed）**：`DEV-C-LONG` 真实触发 11 次 / 7 次 C2 压缩并调用 `read_tool_page` 读回归档引用，零模型 Replay 返回 `200`（[r3-real-long-ref.json](evidence/T22/r3-real-long-ref.json)、[r3-real-long-retry.json](evidence/T22/r3-real-long-retry.json)、对照组 [r3-real-long-baseline.json](evidence/T22/r3-real-long-baseline.json)）。
+- **R4（Completed）**：正式 PG Lab 5 表迁移（`alembic/versions/0002_lab_experiments.py`）、`inventory-strict-v1` 严格独立评分、PG Worker 隔离沙箱两策略实验及六视图 Playwright 真实浏览器闭环全通过（[r4-browser/run.json](evidence/T26/r4-browser/run.json)，4 张真实截图见 `docs/evidence/T26/r4-browser/`）。
+- **R5（Completed — 技术门全部通过；T15/T30 仅待用户自行 Git/Release）**：全量 **110 passed, 0 skipped, 0 failed**（含独立 PG R1/R4 数据库测试，[r5-full-pytest.log](evidence/T30/r5-full-pytest.log)）；干净 Python 3.12 启动、审批写入、SSE、KB 与 PG Lab 验证通过（[r5-clean-start.json](evidence/T30/r5-clean-start.json)）；预登记未见 SKU 对严格配对评测通过（[r5-strict-compiler-eval.json](evidence/T29/r5-strict-compiler-eval.json)，`legacy_full` 与 `harness_v2` 均 2/2 `verified_task_success`、0 虚假完成、0 元 API 费用）。
+
+### 实施接口与执行顺序（本轮必须遵循，避免再由实现者选算法）
+
+本轮核心算法以 plan §13 为规范、evaluation §7.4–7.6 为不可降低的验收协议。以下子步骤属于上表 R1–R5，不另建状态表。研究已经完成，不需要 Coding Agent 再读旗舰仓库。先写对应确定性反例，后改实现；失败测试不能通过修改期望/放宽评分解决。优先复用现有测试文件及探针，必要时新增同模块测试，不增加外部服务。
+
+| 顺序 | 修改位置/入口 | 必须完成的具体工作 | 对应验收 |
+|---|---|---|---|
+| R1.1 | worker.py execute_turn_runtime、AgentWorker、durable.py PgJobQueue、api.py turn/decide | 统一 fenced checkpoint/append；API 持久输入+幂等投递；心跳异常及取消停止；慢远端执行持有权；无 job 任务恢复或明确失败 | plan §13.2；现有 T23/T25 probe，早退/取消/中断反例 |
+| R1.2 | governance.py Controller.decide、Medusa reconcile | prior intent 分流必须先于首次写 expiry/version 门；只能只读对账，receipt 或 unknown；真实断点写后本地 receipt 前 | plan §13.2；test_t24_medusa_reconcile + 真实 Medusa 请求次数/独立读回 |
+| R2.1 | runtime/state.py、intent.py、api.py、worker.py、runtime/provider.py | 按 §13.3 Goal Contract；复杂请求 worker 原生 propose_task_contract（不是业务工具）；验证字段/来源/单位/资源/权限，候选与修复调用计总预算；simple 无额外调用；fenced CAS 提交实际 intent delta | evaluation §7.5 DEV-IP/DEV-I；test_t22_harness_bcd.py 新增 schema/route/模型真实候选反例 |
+| R2.2 | intent.py apply_intent_update、api.py continue/decide、UI 澄清与审批 | 问题 id/revision/答案合法性，删除不新增目标；影响范围与旧提案失效，保留回执；已等待审批采用安全拒绝后续接路径 | DEV-IP-REVISION、DEV-I-CLARIFY；无关回答、旧提案、目标变更反例 |
+| R2.3 | planner.py validate_plan_candidate/derive_progress/local_replan、governance.py Controller._validate/_advance_plan_on_read、verification.py | 接入真实候选验证；明确 goal/action/资源/guard/依赖；读结果实际数据核验、写只允许 ready 且业务门满足；结构化独立 verifier（计数、SKU映射、目录字段、写回读），禁止只读生成补货 | DEV-P-READ、DEV-IP-CONDITIONAL；缺 B、A/B互换、错误依赖、空结果、不计划的写反例 |
+| R2.4 | runtime/loop.py 结果后 hook、worker.py、planner.py | 按 §13.4.2 进展签名、真实 evidence、无进展计数；事件触发原生 revise_task_plan，局部子图/完成回执保留、有限重规划；全程预算和 fence | DEV-REPLAN；真实局部重规划轨迹，重复结果不重置进展，非法修订拒绝 |
+| R3.1 | worker.py、context.py assemble_context、context_compiler.py、runtime/loop.py、Controller.schemas | L0–L5 单一所有权；candidate 不沿用旧重复拼接；原始历史/模型视图分离；scope→phase/goal 工具筛选、必要 floor、证据版本；固定本次实际 schemas/messages；验收不是单纯新 dataclass | plan §13.5.1；重复约束、过期 ready、合法能力、权限、schema digest 反例 |
+| R3.2 | context_compiler.py、loop.py、governance.py read_tool_page、lab.py replay_turn | 预算公式、实际 payload 预留、C1–C3、完整组、真实归档 ref、invariants、manifest/usage 与 replay digest；只用估算校准不虚报精确分段；预算不足停止 | plan §13.5.2–3；DEV-C-LONG，真实触发压缩+归档读回、零模型 Replay；同窗 compiler-only 对照 |
+| R4.1 | probes/gate_f_harness_eval.py 的严格新版入口、独立 evaluator、verification.py、lab.py score_trajectory/classify_failure | **先于任何策略对照**落实 evaluation §7.4 真值表，保留原 JSON/旧 scorer；独立 DB/API oracle、真实资源/约束/效果、所有安全事件；分业务/交互/轨迹/安全与 unscored，不允许 caller 自评 | 全部 §7.4 反例通过，旧宽松 scorer 对 partial 反例必须失败；只读/写入 oracle 独立核验 |
+| R4.2 | Alembic 增量迁移、storage/postgres.py、lab.py LabExperimentStore、api.py、worker.py | §13.6.1 的 5 个逻辑表、scope/version/immutable results，禁止新正式实验写全局 JSON；draft→review→freeze→run；受限 lab_experiment job 走 PG queue；实际隔离 runner 复用现有 fork/Runtime，两个 fresh sandbox，不可写生产；cancel/恢复/annotation | DEV-LAB；跨主体、未审 oracle、同 run 覆盖、取消、重复启动、沙箱隔离反例 |
+| R4.3 | apps/overlay/workspace.tsx、globals.css、必要 overlay 组件及 apps/web.sh | 按 §13.6.3 六视图、实际 API/字段映射、可操作实验启动与逐样本评分；选任务不用手输 ID、结构化时间线、token 分段条、DAG 与差量、对照表；JSON 仅高级折叠 | 实际浏览器完成 DEV-LAB 操作闭环，真实截图；不以 build/假数据验收 |
+| R5 | 既有 probes、scripts/run-local.sh、README/architecture、docs/tasks/evidence | 执行 evaluation §7.5–7.6；真实 PG/Ollama、Medusa 断点、代表旧旗舰审批、实验与部署；严格选择策略；保留全部历史；仅更新实际事实 | R1–R4 真实证据、确定性全量测试及受影响验证；不追旧 benchmark 分数 |
+
+**完成条件**：R2 不能以仅存在候选 schema 或规则测试代替实际模型调用；R3 不能以未触发压缩的短请求代替真实上下文；R4 不能以已有 JSON/导入 probe 或非空 answer 判成功；R5 不因提交/发布未获授权而搁置实际技术验收。未满足时准确标 Pending/Blocked/Verifying，记录实际原因与受影响范围。允许在明确新假设下继续本地测试，不设置开发批次上限；不要用多次运行挑最佳数字。所有源代码写在源码文件，文档只记录契约和证据。
+
+---
+
+## 历史执行门：核心 Harness 深化与最终可靠性交付（基线 168d86b；保留原始记录）
+
+以下为上一轮历史执行记录，其原始状态及指令不得覆盖最新 R1–R5。下方“上一轮最终交付补强清单”和全部历史任务、证据仅供溯源；不要求重新执行。当前仓库 [168d86b](https://github.com/JingleiCui/CartRemedy/commit/168d86b2ddadca5fe8096805d00bce2a4449066f) 的 81 项离线回归、PG/Retail 15/15、六旗舰6/6、Medusa 双端、PG 多进程、产品保留集4/4（Enhanced prompt token -15.2%）、τ-bench 1/5 均为既往实测；保留原始结果，不当作本轮新增验收。用户已选择 AGPL-3.0-only，LICENSE 已有，用户已自行推送该提交；正式公开 Release 与实际仓库可见性待用户管理，Coding Agent 不执行任何 commit/push/release。技术验收独立完成，不因 Git 停止。
 
 **实施说明**：阅读 AGENTS、constitution 与本节；对每个子门只读取对应 plan/evaluation/research 段及相关源文件。按 A→B→C→D→E→F→G 推进；A 的两个独立子项可并行；B 后 C/D 共享契约，建议先 C 后 D。子门是原 T01–T30 的验收细化，不新增产品版本、并行任务表或 T31。历史基础依赖已经通过，当前 A 不等待 T22 的新增强；F/G 等本轮新门，避免循环等待。保持唯一状态入口。不要重跑全部历史任务、不要求 Coding Agent 研究新上游、写审计报告或从零设计模块。未见新证据的重复试验停止该路径；普通本地调试无固定次数上限，单任务运行预算及正式评测冻结保留。
 

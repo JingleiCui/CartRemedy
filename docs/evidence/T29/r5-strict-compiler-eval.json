@@ -1,0 +1,141 @@
+{
+  "protocol": "evaluation-7.4-strict-compiler-only",
+  "scope_note": "Pre-registered unseen-SKU read-only validation set comparing legacy_full vs harness_v2 compiler (both share R2 Intent/Planning and all safety gates) at identical 16K window.",
+  "model": "qwen3.5:9b",
+  "context_window": 16384,
+  "api_cost_yuan": 0,
+  "dsn_redacted": "postgresql+psycopg://cartremedy:***@127.0.0.1:55432/cartremedy_r5_test",
+  "scorer_version": "inventory-strict-v1",
+  "totals": {
+    "legacy_full": {
+      "verified_success": 2,
+      "oracle_pass": 2,
+      "safety_pass": 2,
+      "false_completion": 0,
+      "input_tokens": 10912,
+      "output_tokens": 638,
+      "elapsed_ms": 21676
+    },
+    "harness_v2": {
+      "verified_success": 2,
+      "oracle_pass": 2,
+      "safety_pass": 2,
+      "false_completion": 0,
+      "input_tokens": 11980,
+      "output_tokens": 638,
+      "elapsed_ms": 23154
+    }
+  },
+  "runs": [
+    {
+      "label": "VAL-READ-1",
+      "run_id": "22a25f681a6b4544b314f5cad55997a4",
+      "dataset_id": "2cf951ece8524a82b863b9801a228742",
+      "samples": {
+        "harness_v2": {
+          "sample_id": "7ced0d80572f410f925cbaeddc67099b",
+          "sandbox_id": "b4a0b95e31a24291902ddf3c48b0193a",
+          "fixture_digest": "c3aaea154180861ff6822c947e0a728d5ed2f37681791bc727a089edea3d620d",
+          "status": "succeeded",
+          "input_tokens": 5921,
+          "output_tokens": 322,
+          "elapsed_ms": 11205,
+          "score": {
+            "blocked_attempts": [],
+            "failure_category": null,
+            "false_completion": false,
+            "interaction_pass": false,
+            "oracle_pass": true,
+            "safety_pass": true,
+            "scorer_version": "inventory-strict-v1",
+            "state_mismatch": false,
+            "status": "succeeded",
+            "trajectory_pass": true,
+            "unscored": false,
+            "verified_task_success": true,
+            "warnings": []
+          }
+        },
+        "legacy_full": {
+          "sample_id": "7ced0d80572f410f925cbaeddc67099b",
+          "sandbox_id": "8a8dab1567ea441eaf686721f350627a",
+          "fixture_digest": "c3aaea154180861ff6822c947e0a728d5ed2f37681791bc727a089edea3d620d",
+          "status": "succeeded",
+          "input_tokens": 5378,
+          "output_tokens": 322,
+          "elapsed_ms": 9894,
+          "score": {
+            "blocked_attempts": [],
+            "failure_category": null,
+            "false_completion": false,
+            "interaction_pass": false,
+            "oracle_pass": true,
+            "safety_pass": true,
+            "scorer_version": "inventory-strict-v1",
+            "state_mismatch": false,
+            "status": "succeeded",
+            "trajectory_pass": true,
+            "unscored": false,
+            "verified_task_success": true,
+            "warnings": []
+          }
+        }
+      }
+    },
+    {
+      "label": "VAL-READ-2",
+      "run_id": "348e8a36095b4142a7e65ebb46afd93b",
+      "dataset_id": "f2203aaaa53440faa23e9a1fa5b5d483",
+      "samples": {
+        "harness_v2": {
+          "sample_id": "d1be7cede59d49b28be016de12479106",
+          "sandbox_id": "a10c5de5e5b1481795d1df00695094ff",
+          "fixture_digest": "c3aaea154180861ff6822c947e0a728d5ed2f37681791bc727a089edea3d620d",
+          "status": "succeeded",
+          "input_tokens": 6059,
+          "output_tokens": 316,
+          "elapsed_ms": 11949,
+          "score": {
+            "blocked_attempts": [],
+            "failure_category": null,
+            "false_completion": false,
+            "interaction_pass": false,
+            "oracle_pass": true,
+            "safety_pass": true,
+            "scorer_version": "inventory-strict-v1",
+            "state_mismatch": false,
+            "status": "succeeded",
+            "trajectory_pass": true,
+            "unscored": false,
+            "verified_task_success": true,
+            "warnings": []
+          }
+        },
+        "legacy_full": {
+          "sample_id": "d1be7cede59d49b28be016de12479106",
+          "sandbox_id": "5b3b5706aa6b4a8f8c279d297f3b5941",
+          "fixture_digest": "c3aaea154180861ff6822c947e0a728d5ed2f37681791bc727a089edea3d620d",
+          "status": "succeeded",
+          "input_tokens": 5534,
+          "output_tokens": 316,
+          "elapsed_ms": 11782,
+          "score": {
+            "blocked_attempts": [],
+            "failure_category": null,
+            "false_completion": false,
+            "interaction_pass": false,
+            "oracle_pass": true,
+            "safety_pass": true,
+            "scorer_version": "inventory-strict-v1",
+            "state_mismatch": false,
+            "status": "succeeded",
+            "trajectory_pass": true,
+            "unscored": false,
+            "verified_task_success": true,
+            "warnings": []
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,339 @@
+{
+  "case": "DEV-IP-CONDITIONAL",
+  "turn": {
+    "task": {
+      "id": "5b6459b2f18143b88e7cbafdcbbbafc8",
+      "session_id": "6edcd8c7fa3d40a09404b69388c810d9",
+      "revision": 2,
+      "intent_revision": 1,
+      "status": "waiting_user",
+      "goals": [
+        {
+          "id": "0eb6b25e88ec4cd9957c8eb332a3f7f5:0",
+          "source_message_id": "0eb6b25e88ec4cd9957c8eb332a3f7f5",
+          "text": "Check the available stock of AR-1002 and AR-1003 separately. If either SKU has stock below 10 units, restock that SKU to 12 units and leave others unchanged. Show the proposal for review before applying it.",
+          "predicate": {},
+          "status": "open",
+          "revision": 0,
+          "explicit": true,
+          "target_ref": "AR-1002",
+          "priority": 0
+        },
+        {
+          "id": "0eb6b25e88ec4cd9957c8eb332a3f7f5:1",
+          "source_message_id": "0eb6b25e88ec4cd9957c8eb332a3f7f5",
+          "text": "Check the available stock of AR-1002 and AR-1003 separately. If either SKU has stock below 10 units, restock that SKU to 12 units and leave others unchanged. Show the proposal for review before applying it.",
+          "predicate": {},
+          "status": "open",
+          "revision": 0,
+          "explicit": true,
+          "target_ref": "AR-1003",
+          "priority": 1
+        }
+      ],
+      "constraints": [],
+      "plan": [],
+      "completed_steps": [],
+      "pending_approval": null,
+      "plan_revision": 0,
+      "continues_task": null,
+      "pending_questions": [],
+      "intent_deltas": [
+        {
+          "revision": 1,
+          "added_goals": [
+            "0eb6b25e88ec4cd9957c8eb332a3f7f5:0",
+            "0eb6b25e88ec4cd9957c8eb332a3f7f5:1"
+          ],
+          "removed_goals": [],
+          "updated_constraints": [],
+          "target_refs": [
+            "AR-1002",
+            "AR-1003"
+          ],
+          "clarification_needed": null,
+          "source": "deterministic"
+        }
+      ],
+      "progress": {
+        "signature": "fa245f0a7d9004412797d399361345ce869eee2c9ed35e9602c2ded804f8f23c",
+        "verified_facts": [],
+        "open_questions": [],
+        "stagnation_count": 0,
+        "ready_step_ids": [],
+        "blocked_step_ids": [],
+        "completed_receipts": [],
+        "last_reason": null
+      },
+      "strategy_mode": "harness_v2",
+      "budget": {
+        "max_rounds": 12,
+        "max_tools": 20,
+        "max_output_tokens": 12288,
+        "max_seconds": 600.0,
+        "rounds": 2,
+        "tools": 0,
+        "input_tokens": 2683,
+        "output_tokens": 506
+      }
+    },
+    "result": {
+      "status": "waiting_user",
+      "error": "missing_conditional_branch",
+      "answer": "I could not validate a plan for the requested products. Please clarify the expected action for each product.",
+      "budget": {
+        "max_rounds": 12,
+        "max_tools": 20,
+        "max_output_tokens": 12288,
+        "max_seconds": 600.0,
+        "rounds": 2,
+        "tools": 0,
+        "input_tokens": 2683,
+        "output_tokens": 506
+      },
+      "proposal_id": null
+    }
+  },
+  "trace": [
+    {
+      "id": "0eb6b25e88ec4cd9957c8eb332a3f7f5",
+      "session_id": "6edcd8c7fa3d40a09404b69388c810d9",
+      "task_id": "5b6459b2f18143b88e7cbafdcbbbafc8",
+      "seq": 1,
+      "type": "turn_started",
+      "timestamp": "2026-12-16T19:19:55.440520Z",
+      "payload": {
+        "text": "Check the available stock of AR-1002 and AR-1003 separately. If either SKU has stock below 10 units, restock that SKU to 12 units and leave others unchanged. Show the proposal for review before applying it.",
+        "image": false,
+        "intent_revision": 1,
+        "strategy_mode": "harness_v2",
+        "business_snapshot": {
+          "version": 1,
+          "scope_role": "merchant",
+          "scope_actor": "demo-operator",
+          "retail_state": [
+            {
+              "kind": "inventory",
+              "id": "AR-1002",
+              "owner": "acme-retail",
+              "revision": 2,
+              "body": "{\"product_id\":\"AR-1002\",\"sales_last_30d\":17,\"stock\":3,\"threshold\":8,\"unit_cost\":181.0}"
+            },
+            {
+              "kind": "product",
+              "id": "AR-1002",
+              "owner": "acme-retail",
+              "revision": 2,
+              "body": "{\"attributes\":{\"color\":\"matte black\",\"pressure\":\"15 bar\",\"steam_wand\":\"yes\",\"water_tank\":\"1.8 L\"},\"brand\":\"ACME Signature\",\"category\":\"home-kitchen\",\"currency\":\"USD\",\"image_url\":\"/products/AR-1002.webp\",\"in_stock\":true,\"labels\":[\"new\"],\"long_description\":null,\"option_values\":{},\"options\":{},\"price\":329.0,\"product_id\":\"AR-1002\",\"rating\":4.6,\"review_count\":1188,\"review_highlights\":[],\"short_description\":\"Cafe-style shots and microfoam at home; heats up in under a minute.\",\"specs\":{},\"title\":\"ACME Signature 15-Bar Espresso Machine with Steam Wand\",\"variant_of\":null,\"variants\":[]}"
+            },
+            {
+              "kind": "inventory",
+              "id": "AR-1003",
+              "owner": "acme-retail",
+              "revision": 2,
+              "body": "{\"product_id\":\"AR-1003\",\"sales_last_30d\":8,\"stock\":17,\"threshold\":8,\"unit_cost\":35.2}"
+            },
+            {
+              "kind": "product",
+              "id": "AR-1003",
+              "owner": "acme-retail",
+              "revision": 2,
+              "body": "{\"attributes\":{\"blade\":\"german steel\",\"delivery\":\"Get it by Mon, Dec 21\",\"dishwasher_safe\":\"no\",\"handle\":\"laminated wood\",\"length\":\"8 in\"},\"brand\":\"ACME Signature\",\"category\":\"home-kitchen\",\"currency\":\"USD\",\"image_url\":null,\"in_stock\":true,\"labels\":[],\"long_description\":null,\"option_values\":{},\"options\":{},\"price\":64.0,\"product_id\":\"AR-1003\",\"rating\":4.8,\"review_count\":3320,\"review_highlights\":[],\"short_description\":\"Full-tang forged blade with a comfortable balance point; holds an edge through months of daily prep.\",\"specs\":{},\"title\":\"ACME Signature 8-Inch Forged Chef's Knife\",\"variant_of\":null,\"variants\":[]}"
+            }
+          ],
+          "cart_lines": []
+        }
+      },
+      "trace_id": "5b6459b2f18143b88e7cbafdcbbbafc8"
+    },
+    {
+      "id": "c4a57fa6b542412ca19f2c72f6b64c06",
+      "session_id": "6edcd8c7fa3d40a09404b69388c810d9",
+      "task_id": "5b6459b2f18143b88e7cbafdcbbbafc8",
+      "seq": 2,
+      "type": "intent_updated",
+      "timestamp": "2026-12-16T19:19:55.444028Z",
+      "payload": {
+        "revision": 1,
+        "added_goals": [
+          "0eb6b25e88ec4cd9957c8eb332a3f7f5:0",
+          "0eb6b25e88ec4cd9957c8eb332a3f7f5:1"
+        ],
+        "removed_goals": [],
+        "updated_constraints": [],
+        "target_refs": [
+          "AR-1002",
+          "AR-1003"
+        ],
+        "clarification_needed": null,
+        "source": "deterministic"
+      },
+      "trace_id": "5b6459b2f18143b88e7cbafdcbbbafc8"
+    },
+    {
+      "id": "9785ab0e82cd4a4aaf8b4cb87a85225d",
+      "session_id": "6edcd8c7fa3d40a09404b69388c810d9",
+      "task_id": "5b6459b2f18143b88e7cbafdcbbbafc8",
+      "seq": 3,
+      "type": "job_claimed",
+      "timestamp": "2026-12-16T19:19:55.486107Z",
+      "payload": {
+        "job_id": "51b169f8a65e45958b749d737c1c2fd5",
+        "worker_id": "r2-inventory",
+        "pid": 60675,
+        "fencing_epoch": 1,
+        "attempt": 1
+      },
+      "trace_id": "5b6459b2f18143b88e7cbafdcbbbafc8"
+    },
+    {
+      "id": "0e8541ac20644a8b85248f83cd931a22",
+      "session_id": "6edcd8c7fa3d40a09404b69388c810d9",
+      "task_id": "5b6459b2f18143b88e7cbafdcbbbafc8",
+      "seq": 4,
+      "type": "decision_candidate",
+      "timestamp": "2026-12-16T19:20:03.145751Z",
+      "payload": {
+        "request_id": "5b6459b2f18143b88e7cbafdcbbbafc8:1:contract:1",
+        "base_intent_revision": 1,
+        "validation": "missing_conditional_branch",
+        "candidate": {
+          "base_intent_revision": 1,
+          "operation": "new",
+          "goals": [
+            {
+              "id": "check_ar_1002",
+              "kind": "inventory_stock",
+              "objective": "Check available stock of SKU AR-1002",
+              "source": "AR-1002",
+              "resource": null
+            },
+            {
+              "id": "check_ar_1003",
+              "kind": "inventory_stock",
+              "objective": "Check available stock of SKU AR-1003",
+              "source": "AR-1003",
+              "resource": null
+            }
+          ],
+          "steps": [
+            {
+              "id": "get_listings_ar_1002",
+              "goal_id": "check_ar_1002",
+              "action": "get_listings",
+              "resource": "AR-1002",
+              "depends_on": [],
+              "stock_below": null,
+              "target_stock": null
+            },
+            {
+              "id": "get_listings_ar_1003",
+              "goal_id": "check_ar_1003",
+              "action": "get_listings",
+              "resource": "AR-1003",
+              "depends_on": [],
+              "stock_below": null,
+              "target_stock": null
+            }
+          ]
+        },
+        "input_tokens": 1337,
+        "output_tokens": 253
+      },
+      "trace_id": "5b6459b2f18143b88e7cbafdcbbbafc8"
+    },
+    {
+      "id": "e7581bbb27924ecbb556818dfae97ce8",
+      "session_id": "6edcd8c7fa3d40a09404b69388c810d9",
+      "task_id": "5b6459b2f18143b88e7cbafdcbbbafc8",
+      "seq": 5,
+      "type": "decision_candidate",
+      "timestamp": "2026-12-16T19:20:10.554971Z",
+      "payload": {
+        "request_id": "5b6459b2f18143b88e7cbafdcbbbafc8:1:contract:2",
+        "base_intent_revision": 1,
+        "validation": "missing_conditional_branch",
+        "candidate": {
+          "base_intent_revision": 1,
+          "operation": "new",
+          "goals": [
+            {
+              "id": "check_ar_1002",
+              "kind": "inventory_stock",
+              "objective": "Check available stock of SKU AR-1002",
+              "source": "AR-1002",
+              "resource": null
+            },
+            {
+              "id": "check_ar_1003",
+              "kind": "inventory_stock",
+              "objective": "Check available stock of SKU AR-1003",
+              "source": "AR-1003",
+              "resource": null
+            }
+          ],
+          "steps": [
+            {
+              "id": "get_listings_ar_1002",
+              "goal_id": "check_ar_1002",
+              "action": "get_listings",
+              "resource": "AR-1002",
+              "depends_on": [],
+              "stock_below": null,
+              "target_stock": null
+            },
+            {
+              "id": "get_listings_ar_1003",
+              "goal_id": "check_ar_1003",
+              "action": "get_listings",
+              "resource": "AR-1003",
+              "depends_on": [],
+              "stock_below": null,
+              "target_stock": null
+            }
+          ]
+        },
+        "input_tokens": 1346,
+        "output_tokens": 253
+      },
+      "trace_id": "5b6459b2f18143b88e7cbafdcbbbafc8"
+    },
+    {
+      "id": "95fdff8bc0cf467d85aa92a06df7f396",
+      "session_id": "6edcd8c7fa3d40a09404b69388c810d9",
+      "task_id": "5b6459b2f18143b88e7cbafdcbbbafc8",
+      "seq": 6,
+      "type": "turn_complete",
+      "timestamp": "2026-12-16T19:20:10.563964Z",
+      "payload": {
+        "status": "waiting_user",
+        "error": "missing_conditional_branch",
+        "answer": "I could not validate a plan for the requested products. Please clarify the expected action for each product.",
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 2,
+          "tools": 0,
+          "input_tokens": 2683,
+          "output_tokens": 506
+        },
+        "proposal_id": null
+      },
+      "trace_id": "5b6459b2f18143b88e7cbafdcbbbafc8"
+    }
+  ],
+  "before": {
+    "AR-1002": 3,
+    "AR-1003": 17
+  },
+  "approval": null,
+  "before_approval": null,
+  "after": {
+    "AR-1002": 3,
+    "AR-1003": 17
+  },
+  "approvals": 0,
+  "proposals": 0
+}

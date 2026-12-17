@@ -4,13 +4,14 @@ import re
 from uuid import uuid4
 
 from .context import merge_constraints, text_budget
-from .runtime.state import ClarificationQuestion, Constraint, Goal, IntentDelta, PlanStep, TaskState
+from .runtime.state import ClarificationQuestion, Constraint, Goal, IntentDelta, PlanStep
 
 _SKU_RE = re.compile(r"\b(AR-\d{4}|CR-[A-Z0-9]{6,}|ORD-[A-Z0-9-]+|INC-[A-Z0-9-]+)\b", re.IGNORECASE)
 _DROP_RE = re.compile(r"(?:drop|remove|cancel|skip|去掉|取消|不要|删掉)\s+(?:goal\s+|item\s+|sku\s+)?(AR-\d{4}|CR-[A-Z0-9]{6,})", re.IGNORECASE)
 _AMBIGUOUS_REF_RE = re.compile(
     r"(?:\b(?:restock|update|exchange|refund|buy|change)\s+(?:that|this)\s+(?:one|item|product|order)\b)"
-    r"|(?:(?:补货|换|退|买|改)\s*(?:那个|这个)(?:商品|订单|款)?(?![A-Z0-9]))",
+    r"|(?:(?:补货|换|退|买|改)\s*(?:那个|这个)(?:商品|订单|款)?(?![A-Z0-9]))"
+    r"|(?:那款|这款|那件|这件)(?:商品)?[^。！？]{0,12}(?:调整|补货|换货|改价)",
     re.IGNORECASE,
 )
 
@@ -34,6 +35,12 @@ def detect_complexity(text: str, role: str, existing_goals: list[Goal], existing
     return "simple"
 
 
+def needs_inventory_contract(text: str, role: str, supported_actions: set[str]) -> bool:
+    return (role == "merchant" and "get_listings" in supported_actions
+            and len(extract_target_refs(text)) > 1
+            and bool(re.search(r"库存|可售|补货|\b(?:stock|inventory|restock|available)\b", text, re.I)))
+
+
 def apply_intent_update(
     *,
     previous_goals: list[Goal],
@@ -47,6 +54,9 @@ def apply_intent_update(
     inferred_constraints: dict[str, str],
     role: str,
     base_goal: Goal,
+    question_id: str | None = None,
+    question_revision: int | None = None,
+    known_target_refs: tuple[str, ...] = (),
 ) -> tuple[list[Goal], list[Constraint], list[PlanStep], list[ClarificationQuestion], IntentDelta, list[str], ClarificationQuestion | None]:
     """Deterministically apply typed constraint merges, goal steering/removal, and ambiguity checks without extra LLM calls."""
     target_refs = extract_target_refs(text)
@@ -80,11 +90,27 @@ def apply_intent_update(
         if c.id not in prev_by_id or prev_by_id[c.id].text != c.text
     ]
 
-    # Answer any open clarification question if the user supplied a concrete target/response
-    questions = [
-        q.model_copy(update={"status": "answered", "answer": text[:200]}) if q.status == "open" else q
-        for q in previous_questions
-    ]
+    questions = list(previous_questions)
+    open_questions = [q for q in questions if q.status == "open"]
+    clarification = next((q for q in open_questions if q.id == question_id), None)
+    if clarification is None and open_questions:
+        clarification = open_questions[0]
+    answered = False
+    if clarification is not None:
+        valid = [ref for ref in target_refs if ref in clarification.options]
+        binding = (question_id == clarification.id and question_revision == clarification.intent_revision
+                   if question_id is not None or question_revision is not None else len(open_questions) == 1)
+        if (binding and clarification.missing_field == "target_ref" and len(valid) == 1
+                and len(target_refs) == 1 and clarification.intent_revision > 0
+                and clarification.intent_revision <= previous_intent_revision):
+            questions = [q.model_copy(update={"status": "answered", "answer": valid[0],
+                                              "answer_source_message_id": user_msg_id})
+                         if q.id == clarification.id else q for q in questions]
+            answered = True
+            clarification = None
+        else:
+            delta = IntentDelta(revision=previous_intent_revision, clarification_needed=clarification.prompt)
+            return previous_goals, previous_constraints, previous_plan, questions, delta, [], clarification
 
     # Detect explicit goal removal (e.g. "drop AR-1002" / "取消 AR-1002") while preserving other goals & completed receipts
     dropped_refs = {m.group(1).upper() for m in _DROP_RE.finditer(text)}
@@ -105,15 +131,14 @@ def apply_intent_update(
             gid = f"{user_msg_id}:{idx}"
             goals.append(base_goal.model_copy(update={"id": gid, "target_ref": ref, "priority": idx}))
             added_goal_ids.append(gid)
-    else:
+    elif active_refs or not dropped_refs:
         bound_goal = base_goal.model_copy(update={"target_ref": active_refs[0] if active_refs else None})
         goals.append(bound_goal)
         added_goal_ids.append(bound_goal.id)
 
     # Ambiguous reference check: e.g. "restock that item" with no SKU and >1 prior target refs
-    clarification: ClarificationQuestion | None = None
     if _AMBIGUOUS_REF_RE.search(text) and not active_refs:
-        prior_refs = list(dict.fromkeys([g.target_ref for g in previous_goals if g.target_ref]))
+        prior_refs = list(dict.fromkeys([*(g.target_ref for g in previous_goals if g.target_ref), *known_target_refs]))
         if len(prior_refs) != 1:
             clarification = ClarificationQuestion(
                 id=uuid4().hex,
@@ -124,6 +149,7 @@ def apply_intent_update(
                     if prior_refs else "Please specify the exact product SKU or order ID you want to act on."
                 ),
                 options=prior_refs,
+                source_message_id=user_msg_id,
             )
             questions.append(clarification)
 
@@ -143,7 +169,7 @@ def apply_intent_update(
                 next_plan.append(step)
         plan = next_plan
 
-    next_intent_rev = previous_intent_revision + (1 if (updated_constraint_ids or removed_goal_ids or added_goal_ids) else 0)
+    next_intent_rev = previous_intent_revision + (1 if (updated_constraint_ids or removed_goal_ids or added_goal_ids or answered) else 0)
     delta = IntentDelta(
         revision=next_intent_rev,
         added_goals=added_goal_ids,

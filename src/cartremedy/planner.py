@@ -1,8 +1,24 @@
 """Lightweight DAG task planner and local replanning over typed PlanSteps."""
 
 import re
+import hashlib
+import json
 
 from .runtime.state import ClarificationQuestion, Constraint, Goal, PlanStep, ProgressLedger
+
+
+def progress_signature(steps, goals, questions, intent_revision, plan_revision):
+    facts = sorted((step.target_ref or "", step.condition.get("inventory_revision", -1),
+                    step.condition.get("verified_stock", -1)) for step in steps
+                   if step.status == "completed" and "verified_stock" in step.condition)
+    projection = {
+        "intent": intent_revision, "plan": plan_revision,
+        "satisfied": sorted(goal.id for goal in goals if goal.status == "satisfied"),
+        "completed": sorted(step.id for step in steps if step.status == "completed"),
+        "facts": facts, "receipts": sorted(step.receipt_id for step in steps if step.receipt_id),
+        "resolved": sorted(q.id for q in questions if q.status == "answered"),
+    }
+    return hashlib.sha256(json.dumps(projection, sort_keys=True).encode()).hexdigest()
 
 
 def derive_progress(
@@ -13,6 +29,8 @@ def derive_progress(
     verified_facts: list[str] | None = None,
     stagnation_count: int = 0,
     last_reason: str | None = None,
+    intent_revision: int = 0,
+    plan_revision: int = 0,
 ) -> ProgressLedger:
     """Derive ProgressLedger directly from authoritative TaskState without duplicating business DB truth."""
     completed = {s.id for s in steps if s.status == "completed"}
@@ -28,6 +46,7 @@ def derive_progress(
         blocked_step_ids=blocked_ids,
         completed_receipts=receipts,
         last_reason=last_reason,
+        signature=progress_signature(steps, goals, questions or [], intent_revision, plan_revision),
     )
 
 
@@ -179,11 +198,40 @@ def advance_step_on_read(steps: list[PlanStep], tool_name: str, arguments: dict 
         chosen = next((s for s in ready_matches if not _step_target(s)), None)
         if chosen is None:
             return steps, None
+    if chosen.condition.get("predicate") == "inventory_stock":
+        listing = result.get("data", {}).get("listing")
+        if (not isinstance(listing, dict) or listing.get("listing_id") != chosen.target_ref
+                or type(listing.get("stock")) is not int or listing["stock"] < 0):
+            return steps, None
+    condition = chosen.condition
+    if condition.get("predicate") == "inventory_stock":
+        condition = condition | {"verified_stock": listing["stock"]}
+        if type(result["data"].get("inventory_revision")) is int:
+            condition["inventory_revision"] = result["data"]["inventory_revision"]
     updated = [
-        s.model_copy(update={"status": "completed"}) if s.id == chosen.id else s
+        s.model_copy(update={"status": "completed", "condition": condition}) if s.id == chosen.id else s
         for s in steps
     ]
     return updated, chosen.id
+
+
+def guarded_inventory_step(steps: list[PlanStep], arguments: dict) -> PlanStep | None:
+    items = arguments.get("items", [])
+    if len(items) != 1 or items[0].get("action") != "restock":
+        return None
+    item = items[0]
+    for step in ready_steps(steps):
+        if step.action_type != "manage_inventory" or step.target_ref != item.get("listing_id"):
+            continue
+        dependencies = [read for read in steps if read.id in step.dependency_ids and read.target_ref == step.target_ref]
+        stock = next((read.condition["verified_stock"] for read in dependencies
+                      if type(read.condition.get("verified_stock")) is int), None)
+        threshold = step.condition.get("stock_below")
+        target = step.condition.get("target_stock")
+        if stock is not None and type(threshold) is int and type(target) is int and stock < threshold <= target:
+            if item.get("quantity") == target - stock:
+                return step
+    return None
 
 
 def local_replan(existing: list[PlanStep], proposed: list[PlanStep]) -> list[PlanStep]:
@@ -269,3 +317,28 @@ def build_plan(role: str, text: str, goals: list[Goal], constraints: list[Constr
                 PlanStep(id="stage_promotion", goal_ids=goal_ids, dependency_ids=["check_listing"], action_type="manage_promotion"),
             ]
     return []
+
+
+def refresh_inventory_subgraph(steps, sku):
+    """Invalidate uncommitted descendants of a stale read and schedule a fresh read."""
+    from uuid import uuid4
+
+    read = next((step for step in reversed(steps) if step.target_ref == sku
+                 and step.action_type == "get_listings" and step.status == "completed"), None)
+    if read is None:
+        return steps, []
+    invalidated = {read.id}
+    while True:
+        descendants = {step.id for step in steps if step.status not in {"completed", "skipped"}
+                       and set(step.dependency_ids) & invalidated}
+        if descendants <= invalidated:
+            break
+        invalidated.update(descendants)
+    invalidated.remove(read.id)
+    changed = [step.model_copy(update={"status": "skipped", "condition": step.condition | {
+        "invalidation_reason": "inventory_version_changed",
+    }}) if step.id in invalidated else step for step in steps]
+    changed.append(PlanStep(id=uuid4().hex, goal_ids=read.goal_ids, action_type="get_listings",
+                            target_ref=sku, condition={"predicate": "inventory_stock"}))
+    validate_dag(changed)
+    return changed, sorted(invalidated)

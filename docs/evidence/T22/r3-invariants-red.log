@@ -1,0 +1,17 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_compiler_rejects_impossible_window_and_orphan_tool_result ________
+
+    def test_compiler_rejects_impossible_window_and_orphan_tool_result():
+        from cartremedy.runtime.provider import ModelRequest
+    
+        empty_digest = ModelRequest(messages=[], tools=[], max_output=1, request_id="r").schema_digest()
+        common = dict(base_system_prompt="Stable", task=TaskState(id="t", session_id="s"),
+                      schemas=[], request_id="r", schema_digest=empty_digest)
+>       with pytest.raises(ContextBudgetExceeded):
+E       Failed: DID NOT RAISE ContextBudgetExceeded
+
+tests/test_t22_harness_bcd.py:288: Failed
+=========================== short test summary info ============================
+FAILED tests/test_t22_harness_bcd.py::test_compiler_rejects_impossible_window_and_orphan_tool_result
+1 failed, 11 deselected in 0.28s

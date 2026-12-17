@@ -140,3 +140,49 @@ def business_goal(goal, storage, retail, principal):
         return total in figures and any(result.get("rows") == [[total]] for result in results)
 
     return verify
+
+
+def verify_inventory_contract(storage, retail, principal, goals):
+    from .task_contract import inventory_answer_matches
+
+    async def verify(history):
+        if principal.role != "merchant":
+            return False
+        targets = {goal.target_ref for goal in goals}
+        with storage.connection() as conn:
+            _, merchant = retail.snapshot(conn)
+            expected = {item.listing_id: item.stock for item in merchant.all_listings() if item.listing_id in targets}
+        if expected.keys() != targets:
+            return False
+        evidence = {}
+        for result in _results(history, {"get_listings"}):
+            if isinstance(listing := result.get("listing"), dict) and listing.get("listing_id") in targets:
+                sku = listing["listing_id"]
+                if type(listing.get("stock")) is not int or listing["stock"] != expected[sku]:
+                    return False
+                evidence[sku] = listing["stock"]
+        return evidence == expected and inventory_answer_matches(history[-1].get("content", ""), expected)
+
+    return verify
+
+
+def verify_inventory_approval(conn, principal, tool, task, proposal):
+    from .task_contract import current_inventory_reads
+
+    if tool.read_effect is None:
+        return set()
+    goals = {goal.target_ref: goal for goal in task.goals if goal.status == "open" and goal.target_ref
+             and goal.predicate.get("kind") == "inventory_stock" and "stock_below" in goal.predicate}
+    current = tool.read_effect(conn, principal, {"skus": set(goals)})
+    verified = set()
+    for read in current_inventory_reads(task):
+        goal = goals.get(read.target_ref)
+        if goal is None or not read.evidence_id or read.target_ref not in current:
+            continue
+        before = read.condition["verified_stock"]
+        if goal.id in proposal["goal_ids"]:
+            if before < goal.predicate["stock_below"] and current[read.target_ref] == goal.predicate["target_stock"]:
+                verified.add(goal.id)
+        elif before >= goal.predicate["stock_below"] and current[read.target_ref] == before:
+            verified.add(goal.id)
+    return verified

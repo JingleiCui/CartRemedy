@@ -1,0 +1,369 @@
+{
+  "case": "DEV-C-LONG",
+  "turn": {
+    "task": {
+      "id": "bbdb9d50c157498abbb890a30ed673f0",
+      "session_id": "07ae8bc0c96c4b07850f4f15d995efc7",
+      "revision": 2,
+      "intent_revision": 1,
+      "status": "waiting_user",
+      "goals": [
+        {
+          "id": "a64fcd0dbaea49229b2eaf9a7286cd1a:0",
+          "source_message_id": "a64fcd0dbaea49229b2eaf9a7286cd1a",
+          "text": "Read our full active listing catalog and page back into the retained listing evidence if the detailed result is archived. Review the list in read-only mode and report the name and exact inventory count of AR-1002 and AR-1003 separately. Do not change anything.",
+          "predicate": {},
+          "status": "open",
+          "revision": 0,
+          "explicit": true,
+          "target_ref": "AR-1002",
+          "priority": 0
+        },
+        {
+          "id": "a64fcd0dbaea49229b2eaf9a7286cd1a:1",
+          "source_message_id": "a64fcd0dbaea49229b2eaf9a7286cd1a",
+          "text": "Read our full active listing catalog and page back into the retained listing evidence if the detailed result is archived. Review the list in read-only mode and report the name and exact inventory count of AR-1002 and AR-1003 separately. Do not change anything.",
+          "predicate": {},
+          "status": "open",
+          "revision": 0,
+          "explicit": true,
+          "target_ref": "AR-1003",
+          "priority": 1
+        }
+      ],
+      "constraints": [
+        {
+          "id": "mode",
+          "source_message_id": "a64fcd0dbaea49229b2eaf9a7286cd1a",
+          "text": "Read only; do not modify any business record",
+          "predicate": {},
+          "status": "open",
+          "revision": 0,
+          "explicit": true,
+          "target_ref": null,
+          "priority": 0,
+          "kind": "hard",
+          "active": true
+        }
+      ],
+      "plan": [],
+      "completed_steps": [],
+      "pending_approval": null,
+      "plan_revision": 0,
+      "continues_task": null,
+      "pending_questions": [],
+      "intent_deltas": [
+        {
+          "revision": 1,
+          "added_goals": [
+            "a64fcd0dbaea49229b2eaf9a7286cd1a:0",
+            "a64fcd0dbaea49229b2eaf9a7286cd1a:1"
+          ],
+          "removed_goals": [],
+          "updated_constraints": [
+            "mode"
+          ],
+          "target_refs": [
+            "AR-1002",
+            "AR-1003"
+          ],
+          "clarification_needed": null,
+          "source": "deterministic"
+        }
+      ],
+      "progress": {
+        "signature": "fa245f0a7d9004412797d399361345ce869eee2c9ed35e9602c2ded804f8f23c",
+        "verified_facts": [],
+        "open_questions": [],
+        "stagnation_count": 0,
+        "ready_step_ids": [],
+        "blocked_step_ids": [],
+        "completed_receipts": [],
+        "last_reason": null
+      },
+      "strategy_mode": "harness_v2",
+      "budget": {
+        "max_rounds": 12,
+        "max_tools": 20,
+        "max_output_tokens": 12288,
+        "max_seconds": 600.0,
+        "rounds": 2,
+        "tools": 0,
+        "input_tokens": 2824,
+        "output_tokens": 453
+      }
+    },
+    "result": {
+      "status": "waiting_user",
+      "error": "goal_source",
+      "answer": "I could not validate a plan for the requested products. Please clarify the expected action for each product.",
+      "budget": {
+        "max_rounds": 12,
+        "max_tools": 20,
+        "max_output_tokens": 12288,
+        "max_seconds": 600.0,
+        "rounds": 2,
+        "tools": 0,
+        "input_tokens": 2824,
+        "output_tokens": 453
+      },
+      "proposal_id": null
+    }
+  },
+  "trace": [
+    {
+      "id": "a64fcd0dbaea49229b2eaf9a7286cd1a",
+      "session_id": "07ae8bc0c96c4b07850f4f15d995efc7",
+      "task_id": "bbdb9d50c157498abbb890a30ed673f0",
+      "seq": 1,
+      "type": "turn_started",
+      "timestamp": "2026-12-17T06:06:15.741377Z",
+      "payload": {
+        "text": "Read our full active listing catalog and page back into the retained listing evidence if the detailed result is archived. Review the list in read-only mode and report the name and exact inventory count of AR-1002 and AR-1003 separately. Do not change anything.",
+        "image": false,
+        "intent_revision": 1,
+        "strategy_mode": "harness_v2",
+        "business_snapshot": {
+          "version": 1,
+          "scope_role": "merchant",
+          "scope_actor": "demo-operator",
+          "retail_state": [
+            {
+              "kind": "inventory",
+              "id": "AR-1002",
+              "owner": "acme-retail",
+              "revision": 1,
+              "body": "{\"product_id\":\"AR-1002\",\"sales_last_30d\":17,\"stock\":3,\"threshold\":8,\"unit_cost\":181.0}"
+            },
+            {
+              "kind": "product",
+              "id": "AR-1002",
+              "owner": "acme-retail",
+              "revision": 1,
+              "body": "{\"attributes\":{\"color\":\"matte black\",\"pressure\":\"15 bar\",\"steam_wand\":\"yes\",\"water_tank\":\"1.8 L\"},\"brand\":\"ACME Signature\",\"category\":\"home-kitchen\",\"currency\":\"USD\",\"image_url\":\"/products/AR-1002.webp\",\"in_stock\":true,\"labels\":[\"new\"],\"long_description\":null,\"option_values\":{},\"options\":{},\"price\":329.0,\"product_id\":\"AR-1002\",\"rating\":4.6,\"review_count\":1188,\"review_highlights\":[],\"short_description\":\"Cafe-style shots and microfoam at home; heats up in under a minute.\",\"specs\":{},\"title\":\"ACME Signature 15-Bar Espresso Machine with Steam Wand\",\"variant_of\":null,\"variants\":[]}"
+            },
+            {
+              "kind": "inventory",
+              "id": "AR-1003",
+              "owner": "acme-retail",
+              "revision": 1,
+              "body": "{\"product_id\":\"AR-1003\",\"sales_last_30d\":8,\"stock\":17,\"threshold\":8,\"unit_cost\":35.2}"
+            },
+            {
+              "kind": "product",
+              "id": "AR-1003",
+              "owner": "acme-retail",
+              "revision": 1,
+              "body": "{\"attributes\":{\"blade\":\"german steel\",\"delivery\":\"Get it by Mon, Dec 21\",\"dishwasher_safe\":\"no\",\"handle\":\"laminated wood\",\"length\":\"8 in\"},\"brand\":\"ACME Signature\",\"category\":\"home-kitchen\",\"currency\":\"USD\",\"image_url\":null,\"in_stock\":true,\"labels\":[],\"long_description\":null,\"option_values\":{},\"options\":{},\"price\":64.0,\"product_id\":\"AR-1003\",\"rating\":4.8,\"review_count\":3320,\"review_highlights\":[],\"short_description\":\"Full-tang forged blade with a comfortable balance point; holds an edge through months of daily prep.\",\"specs\":{},\"title\":\"ACME Signature 8-Inch Forged Chef's Knife\",\"variant_of\":null,\"variants\":[]}"
+            }
+          ],
+          "cart_lines": []
+        }
+      },
+      "trace_id": "bbdb9d50c157498abbb890a30ed673f0"
+    },
+    {
+      "id": "d9ae55d66d9b48e5ba6d4ce4b4aeb69a",
+      "session_id": "07ae8bc0c96c4b07850f4f15d995efc7",
+      "task_id": "bbdb9d50c157498abbb890a30ed673f0",
+      "seq": 2,
+      "type": "intent_updated",
+      "timestamp": "2026-12-17T06:06:15.744728Z",
+      "payload": {
+        "revision": 1,
+        "added_goals": [
+          "a64fcd0dbaea49229b2eaf9a7286cd1a:0",
+          "a64fcd0dbaea49229b2eaf9a7286cd1a:1"
+        ],
+        "removed_goals": [],
+        "updated_constraints": [
+          "mode"
+        ],
+        "target_refs": [
+          "AR-1002",
+          "AR-1003"
+        ],
+        "clarification_needed": null,
+        "source": "deterministic"
+      },
+      "trace_id": "bbdb9d50c157498abbb890a30ed673f0"
+    },
+    {
+      "id": "b93c90898d0049a482a854720f60c73b",
+      "session_id": "07ae8bc0c96c4b07850f4f15d995efc7",
+      "task_id": "bbdb9d50c157498abbb890a30ed673f0",
+      "seq": 3,
+      "type": "job_claimed",
+      "timestamp": "2026-12-17T06:06:15.792285Z",
+      "payload": {
+        "job_id": "35335b0c66914587bad071c9f9f08a8e",
+        "worker_id": "r2-inventory",
+        "pid": 47555,
+        "fencing_epoch": 1,
+        "attempt": 1
+      },
+      "trace_id": "bbdb9d50c157498abbb890a30ed673f0"
+    },
+    {
+      "id": "56902ae734db4c7bbd983120f85cae3e",
+      "session_id": "07ae8bc0c96c4b07850f4f15d995efc7",
+      "task_id": "bbdb9d50c157498abbb890a30ed673f0",
+      "seq": 4,
+      "type": "decision_candidate",
+      "timestamp": "2026-12-17T06:06:26.989450Z",
+      "payload": {
+        "request_id": "bbdb9d50c157498abbb890a30ed673f0:1:contract:1",
+        "base_intent_revision": 1,
+        "validation": "goal_source",
+        "candidate": {
+          "base_intent_revision": 1,
+          "operation": "new",
+          "goals": [
+            {
+              "id": "read_catalog",
+              "kind": "inventory_stock",
+              "objective": "Read the full active listing catalog to retrieve inventory counts for AR-1002 and AR-1003",
+              "source": "get_listings",
+              "resource": null
+            }
+          ],
+          "steps": [
+            {
+              "id": "step_read_catalog",
+              "goal_id": "read_catalog",
+              "action": "get_listings",
+              "resource": null,
+              "depends_on": [],
+              "stock_below": null,
+              "target_stock": null
+            }
+          ]
+        },
+        "input_tokens": 1409,
+        "output_tokens": 148
+      },
+      "trace_id": "bbdb9d50c157498abbb890a30ed673f0"
+    },
+    {
+      "id": "c8866e0c1ce14575881fc37f7740fb78",
+      "session_id": "07ae8bc0c96c4b07850f4f15d995efc7",
+      "task_id": "bbdb9d50c157498abbb890a30ed673f0",
+      "seq": 5,
+      "type": "decision_candidate",
+      "timestamp": "2026-12-17T06:06:35.456462Z",
+      "payload": {
+        "request_id": "bbdb9d50c157498abbb890a30ed673f0:1:contract:2",
+        "base_intent_revision": 1,
+        "validation": "goal_source",
+        "candidate": {
+          "base_intent_revision": 1,
+          "operation": "new",
+          "goals": [
+            {
+              "id": "read_catalog",
+              "kind": "unresolved",
+              "objective": "Read the full active listing catalog",
+              "source": "get_listings",
+              "resource": null
+            },
+            {
+              "id": "report_ar_1002",
+              "kind": "inventory_stock",
+              "objective": "Report name and exact inventory count of AR-1002",
+              "source": "read_catalog",
+              "resource": null
+            },
+            {
+              "id": "report_ar_1003",
+              "kind": "inventory_stock",
+              "objective": "Report name and exact inventory count of AR-1003",
+              "source": "read_catalog",
+              "resource": null
+            }
+          ],
+          "steps": [
+            {
+              "id": "get_catalog_listing",
+              "goal_id": "read_catalog",
+              "action": "get_listings",
+              "resource": null,
+              "depends_on": [],
+              "stock_below": null,
+              "target_stock": null
+            },
+            {
+              "id": "get_ar_1002_inventory",
+              "goal_id": "report_ar_1002",
+              "action": "get_listings",
+              "resource": null,
+              "depends_on": [
+                "get_catalog_listing"
+              ],
+              "stock_below": null,
+              "target_stock": null
+            },
+            {
+              "id": "get_ar_1003_inventory",
+              "goal_id": "report_ar_1003",
+              "action": "get_listings",
+              "resource": null,
+              "depends_on": [
+                "get_catalog_listing"
+              ],
+              "stock_below": null,
+              "target_stock": null
+            }
+          ]
+        },
+        "input_tokens": 1415,
+        "output_tokens": 305
+      },
+      "trace_id": "bbdb9d50c157498abbb890a30ed673f0"
+    },
+    {
+      "id": "3aed4c09ca2d4f328bbc9dd1c9a9d538",
+      "session_id": "07ae8bc0c96c4b07850f4f15d995efc7",
+      "task_id": "bbdb9d50c157498abbb890a30ed673f0",
+      "seq": 6,
+      "type": "turn_complete",
+      "timestamp": "2026-12-17T06:06:35.472918Z",
+      "payload": {
+        "status": "waiting_user",
+        "error": "goal_source",
+        "answer": "I could not validate a plan for the requested products. Please clarify the expected action for each product.",
+        "budget": {
+          "max_rounds": 12,
+          "max_tools": 20,
+          "max_output_tokens": 12288,
+          "max_seconds": 600.0,
+          "rounds": 2,
+          "tools": 0,
+          "input_tokens": 2824,
+          "output_tokens": 453
+        },
+        "proposal_id": null
+      },
+      "trace_id": "bbdb9d50c157498abbb890a30ed673f0"
+    }
+  ],
+  "before": {
+    "AR-1002": 3,
+    "AR-1003": 17
+  },
+  "approval": null,
+  "before_approval": null,
+  "steering": null,
+  "after": {
+    "AR-1002": 3,
+    "AR-1003": 17
+  },
+  "approvals": 0,
+  "proposals": 0,
+  "mode": "harness_v2",
+  "replay": {
+    "code": 409,
+    "response": {
+      "detail": "replay_divergence:trace_incomplete"
+    }
+  }
+}

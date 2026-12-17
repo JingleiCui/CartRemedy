@@ -1,5 +1,7 @@
 # CartRemedy 技术实施计划
 
+**当前执行版本：基线 2ec7d25，§13 为最新精确算法与接口规范。** §1–12 保留完整产品范围、既有架构与前轮设计；其中 168d86b、81 项回归及旧实施顺序是历史基线。与 §13 冲突时以 §13 和 tasks 顶部 R1–R5 为准，不重复已正确实现功能。
+
 ## 1. 产品目标、基线与最终实施顺序
 
 CartRemedy 是唯一的全场景电商智能体平台：Shopping、Merchant、Core、Lab，覆盖15类业务和6旗舰；不迁移旧项目、不新增商城功能。本轮是已建成产品的核心 Harness 深化与可靠性收尾，不是重建底座或引入新版本。固定基线 [168d86b](https://github.com/JingleiCui/CartRemedy/commit/168d86b2ddadca5fe8096805d00bce2a4449066f)。正式 PG17/pgvector、Medusa v2.18.0、独立 Worker、RAG、Skill 复用、历史起点隔离重跑均已有代码与实测记录；T18 6/6、T28 PG Retail 15/15、T29 P1–P4 4/4、历史 T19 1/5、81 项离线回归均保留为原配置下结果。它们不证明新策略的质量。
@@ -225,3 +227,190 @@ Failure Analysis：分类至少包含 intent/constraint、context overflow/loss�
 唯一任务状态 docs/tasks.md；无需全仓审查、重新设计或新增并行任务表。各任务只读相关 plan/research、现有源码和证据；优先成熟库与既有正确实现。所有本地零付费、已批准范围内的开发/调试/回归持续授权，取消固定开发批次次数与逐次询问；单任务预算、运行时有限恢复、正式独立评测冻结继续生效。遇到真实阻塞记录原因并推进其他依赖就绪任务；只有付费、重大范围/安全变化、不可逆操作、真实外部交易或许可/公开发布才请求用户决定。文档面向人阅读，代码、SQL、测试实现留在源文件。普通完成仅更新 tasks/evidence，实际方案或架构改变才更新对应文档。完成 T30 后停止范围扩张。
 
 本轮干净启动补齐 Retail 固定检出、Node/npm 前端 build、数据库健康等待、API/Worker readiness 与真实浏览器操作；THIRD_PARTY_NOTICES 以 upstream/manifest.toml 的 commerce-agents 固定 commit、Apache-2.0 及实际依赖许可为准，不沿用错误仓库名。实际 architecture 与 README 只在真实验证后同步；学习手册与最终展示文案由 ChatGPT 依据最终源码制作。
+
+## 13. 精确实施设计（当前基线 2ec7d25，优先于前文相同模块的旧描述）
+
+### 13.1 技术目标、冻结边界与唯一调用链
+
+本章是 §5、§6.5、§7.1、§8、§11 的**具体化**，不是另一套架构。基线为 [2ec7d25](https://github.com/JingleiCui/CartRemedy/commit/2ec7d25801427456ff1bfd528bd1246547f4bb67)。保留 PostgreSQL 17、pgvector、Retail/Medusa、现有 Agent Loop/Provider、真实独立 Worker、知识库、Memory、Skill、审批、事件及双端 UI。现有 `harness_v2` 名称仅是策略标识，不另建产品版本。当前缺口：语义候选和模型规划未真正接入；Context 重复注入、归档引用不完整；Lab 主要为 JSON 阅读与外部探针导入；评分把 partial 当 pass。以下设计全部是待实现要求，不是已完成事实。任务编号与唯一状态入口见 tasks.md R1–R5。
+
+**标准生产调用链**：API 接收与持久化输入/主体/任务 → PG job → 独立 Worker 领取与校验 fence → 确定性快路由或原生结构化候选 → 事务内提交经验证的 Goal Contract/Plan → 每请求编译 Context 与合法工具集合 → 现有 RunLoop / OllamaProvider → Controller 处理读/写提案 → Progress Ledger 更新 → 必要的局部重新规划 → 等待审批或独立完成验证 → 持久化终态/事件 → Lab 从同源数据解释与实验。候选模型调用也必须受 job fence、预算、记录和取消约束。API 不在持久投递前等待模型；不新增第二个主循环、第二套权威状态或单独 Planner 服务。
+
+| 权威数据 | 唯一写入边界 | 读取方 |
+|---|---|---|
+| Session/Principal | 服务端身份与作用域，用户文本、模型不可改 | API、Worker、Controller、Lab |
+| TaskState（现有 JSON/Pydantic） | 持有合法 job 的短事务 + revision CAS；澄清/取消由受权 host 事务更新 | 所有决策、Context、Lab |
+| 真实业务数据和 receipt | 现有业务事务或 Medusa 远端读回 | 独立 verifier、Controller；模型仅见投影 |
+| Event | append-only、与 task/session/attempt/request/call 相关联；不得覆写 | Replay、Context 原始来源、Lab |
+| 实验/评分 | 独立 evaluator、受权 Lab runner，不能反向修改原业务状态 | Lab、文档、人工审核 |
+
+### 13.2 R1：可靠性原语与恢复顺序（先完成，避免在错误边界增加新状态）
+
+**文件及修改点**：worker.py `execute_turn_runtime`、`AgentWorker._process_turn/_process_apply_proposal/run_once`；durable.py `PgJobQueue` 与 `reconcile_and_recover`；api.py `turn/decide/cancel_task`；governance.py `Controller.decide/_stage/_mark_effect_unknown`；adapters/medusa.py reconciler。保留队列实现，不新增消息中间件。
+
+1. PG 任务的所有权威写（包括候选、早退、提案、进展、完成事件）进入同一现有 fenced 写原语：数据库时间检查 job id/owner/epoch/expiry/status，再检查主体和期望 task revision，写状态与事件后提交。禁止 `assemble_context` 异常直接普通 checkpoint；禁止 stale task 的 `model_copy` 覆盖并发较新状态。状态 CAS 冲突仅从新状态重读并重新计算，不能直接重试旧写。lite 明确走现有单进程边界。读操作可失败，已失效 Worker 的结果不能进入权威事件。
+2. 正式提交必须能从持久输入恢复。优先在现有 Storage 事务内写 task、turn_started/输入引用、job 唯一键；若现有接口无法共事务，则持久化足够输入后补投幂等 job，启动/周期扫描孤立 running task；无可恢复输入时明确 failed，不留下永久 running。对 turn/approval 请求分别用现有 task id / proposal id 唯一键；重复相同请求不增加效果，冲突不悄悄复用。模型期间不持行锁。
+3. 处理心跳异常（包括数据库异常，不只 false）时取消可取消推理，禁止后续调度；取消是停止授权，不是事务逆转。申请远端 HTTP 已发出后即使 worker 消失也不能假定未生效。慢远端审批路径同样续租或进入可对账未知状态；新持有者不得与旧持有者并发再次发写请求。job 结束后清理心跳，等待审批/用户不占有效租约；不因无回执盲判成功。
+4. Medusa 恢复分支优先顺序：读取 proposal/receipt/intent → 校验主体、记录摘要、原审批与持有权 → 若已存在 receipt，返回已知结果 → 若已有已授权 intent 无 receipt，只读独立对账 → 若能够归因该操作，fenced 事务写 receipt/事件 → 无法归因，明确 effect_unknown/manual_action_required。**对账不能被首次写入的 expected_versions 或 expires_at 提前拦截**；原授权到期不允许重新写，但仍可记录已发生效果。只有无 prior intent 的首次执行才检查当前版本、审批时效、业务规则；先持久 intent 再释放事务执行远端。禁止用相同目标数量单独证明该次写成功；订单需关联 cart/order 等唯一业务标识；无归因能力只能安全未知。保留原始记录与读回证据，不宣传跨系统 exactly-once。
+
+验收反例：旧 worker 在 assemble 失败分支迟到；active lease 同时有其他进程启动；API 中断于持久输入/入队之间；取消后模型迟到；远端效果已经改变 expected_versions、receipt 前进程死亡。最后一项必须在真实本地 Medusa 上通过进程级断点或代理断开测试，计实际远端写请求及前后状态；安全未知与业务成功分别报告。复用已有 probes 与 test_t24_medusa_reconcile，不重跑无关三进程原语。
+
+### 13.3 R2：Goal Contract 与一次原生语义候选
+
+#### 13.3.1 路由与模型调用协议
+
+`intent.py` 的正则预算/SKU/指代提示保留为**可验证的输入信号**，不再决定全部意图。`api.py:turn` 仅执行确定性合法性检查、基础输入记录、父任务和明确约束关联；不在 API 进程生成模板计划作为复杂任务最终结果。Worker 在 `execute_turn_runtime` 构造 Controller/首个业务模型请求前调用认知准备入口（建议 `prepare_task_decision`，在 intent.py 或薄编排模块内）。输入为 task id、当前 TaskState、用户消息 ID/原文、合法主体、后端能力、可授权资源引用、job execution context、剩余预算；输出为已验证后的最新 TaskState、route、reason、剩余 Budget，或结构化等待/失败结果。
+
+| 路由 | 条件（按顺序） | 动作 |
+|---|---|---|
+| pending question answer | 有明确 question id + revision 或唯一可解析的合法选项 | 验证后更新对应字段；任意文本不自动关 question |
+| deterministic clarification | 缺少不可安全调查的关键对象且有多个候选、硬约束直接冲突 | 返回持久化问题，不调用模型、不产生写 |
+| simple verified | 单一明确只读目标、已有可独立 verifier 或明确领域技能；无条件、变更、多资源、未决约束 | 直接走现有 Loop；新增认知调用数为0 |
+| complex/uncertain | 多目标、条件/替代、组合资源、改变之前任务、授权不清、或不能证明属于 simple | 一次真实结构化认知候选（可附初始计划），未知资源先调查 |
+| fail closed | 模型拒绝/不支持结构化输出/预算不足或候选校验失败且不可修复 | 明确 waiting_user、partial 或 failed；允许记录模板 fallback，但不可冒称模型规划 |
+
+不要仅用 keyword 黑名单把所有未匹配表达默认为 simple；原来的 F1–F6 模板可用作允许动作描述、业务安全规则及 fallback，不作为复杂候选的答案。所有模式共享 R1 安全。`legacy_full` 和 `harness_v2` 是现有 API 标识；不假设 legacy 就等于 168d86b。默认选择依据 §13.7 与 evaluation §7，未证实价值前不宣传候选更优。
+
+**协议选择已确定：原生 function tool 候选（非业务工具）。** 已读取 `runtime/provider.py`：`ModelRequest` 持有 messages/tools/max_output/request_id/context_window，`OllamaProvider.complete` 返回 `ModelResponse.calls` 的 `ProposedCall.arguments`。直接复用这一接口。复杂任务的准备请求仅提供一个 native function schema `propose_task_contract`，不注册到可写业务 ToolRegistry，不给模型任何业务副作用能力。要求一次结构化调用；禁止从普通文本抽取伪 JSON/伪 tool call；若输出错误，校验器只返回字段错误与合法约束，一次修复调用（有足够剩余预算才执行）。禁止先调用 intent LLM 再固定调用 planner LLM；合并候选，只有需要真实调查后才补计划。可用的 read-only schema 摘要是能力描述，不提供 oracle 答案。初次候选输出预算建议至多 1536，且不得超总剩余输出/窗口；计入现有总 rounds/output/time，修复也计费。Provider 当前 think 重试会提升 max_output 到1536，须将最终实际 payload 的输出预留与总 budget 一致（若剩余额度不支持，不启用该重试）。额外输入、图像、重试全部记录，provider 缺 usage 为 null，不伪造0。
+
+#### 13.3.2 数据契约（在既有 Pydantic Record 上增量演进）
+
+所有候选字段严格校验，拒绝额外字段，长度/枚举/数量限制。建议初始目标≤8、约束≤16、步骤≤16、问题≤3、候选体≤16 KiB；超过先请求分解或安全停止，测试覆盖上界，不新增无限执行。具体 schema 在 Python 源文件定义，不在 Markdown 复制实现。所有 ID 由 host 正规化分配；候选内短临时 ID 只用于目标/步骤引用，不允许伪造数据库记录 ID、receipt 或 principal。
+
+| 候选字段 | 具体语义与校验 |
+|---|---|
+| base_intent_revision / operation | 必须匹配当前 revision；operation 仅 new/update/answer_question；已有任务续接按 lineage/parent 识别 |
+| goal_changes | add/update/remove/keep；每项含 goal_local_id（更新/删除指向已有 goal id）、objective、goal_kind、resource query/ref、success_predicate、source message id/span、priority。禁止把删除目标变成新购买；同一文本多个目标各自关联。goal_kind 取 verifier/领域能力注册的类型，未知使用 unresolved，不可声称完成 |
+| constraints | add/update/deactivate/keep，含 constraint id、hard/preference、target goal/resource、typed field/operator/value/unit、source span/message id、scope；预算以整数 cents、数量为整数，币种明确；模型不得把显式硬条件降级或擅自提高预算；推断偏好必须标 inferred |
+| facts / unknowns | 用户给定事实与已验证 evidence_ref 分开；未知资源、缺货状态、价格需调查；模型的猜测不进入 verified facts |
+| questions | missing_field、目标引用、prompt、合法候选资源；host 生成 question id/revision。只对必须由用户决定且不可合法调查的字段发问，禁止重复问已经明确的信息 |
+| plan_candidate | 每个临时 step id、goal refs、action_type（实际允许工具或 host control）、target ref/query、depends_on、guard、completion_predicate；未知目标先 read-only discovery，不能直接产生带虚构 SKU 的写步骤 |
+| stop_condition | 全部必需 goal 独立满足 / 需要用户 / 无可行安全路径；不允许模型自己声明授权或终态 |
+
+Goal Contract 保存到原 TaskState：保留 Goal、Constraint、PlanStep、IntentDelta、ProgressLedger；增加必要的 goal_kind/structured predicate/resource selector、condition、来源引用、plan revision、step evidence/receipt 绑定、open questions 及 lineage 信息，能读旧 JSON（缺字段默认 unknown/空，不补造）。`source=model_structured` 仅真实候选经过校验后赋值。权限、授权、审批和已提交回执来自服务端，永远不是候选字段。模型解释以短 reason code/业务事实提供，不存储隐藏推理。
+
+#### 13.3.3 候选验证与状态提交顺序
+
+1. 解析原生 calls（恰好一次候选、名称匹配、参数为对象）并校验 schema/上界；拒绝混入业务调用。记录 `decision_candidate` 事件（request id、revision、mode、脱敏候选、实际 usage/validation outcome）。
+2. 逐字段对照用户当前消息/父任务已确认约束与合法资源。数值、单位、明确删除/更改必须能从用户来源复核；没有依据的模型硬约束或资源绑定标记未核实，不能作为写入授权。资源 ID 通过现有后端/主体查询校验；自然语言商品描述先是 selector，不猜 SKU。
+3. 硬约束冲突（相同字段/作用域矛盾，或涉及目标不可判定）生成精确问题。只有用户明确改变旧值时允许替换该值；其他硬约束原样保留；模型候选 preference 不能覆盖 hard。删除一目标仅影响该目标，不改变其他目标。完成回执保留在历史，不因删除而回滚。
+4. 校验目标/步骤/资源/依赖/guard（§13.4）。完整验证后同一 fenced/CAS 短事务提交新 revision、intent delta、plan revision 与 `intent_updated`、`plan_validated` 等事件；错误候选不得先写一半。失败原因用枚举及字段路径记录，可由修复调用使用。结构化提问返回 `waiting_user`，暂停 job。
+5. 澄清绑定 question id + intent revision + 合法回答；自由文本需要能对应该字段，不能把所有 open question 一次置 answered。唯一真实候选可确定绑定，多个候选不猜。回答后重新运行受影响的候选/局部计划；无关回答保持 open。父任务 status 为 waiting_approval 时，允许通过已有 reject/cancel 后续接路径实现安全 steering（UI 明示），不要求在此轮加入实时中断任意执行协议；若直接更新必须同事务失效旧 proposal。不得跨 task lineage 批准已撤销提案，已提交效果不可撤销。
+
+### 13.4 R2：可执行 DAG、双账本与独立完成
+
+#### 13.4.1 规划数据与校验
+
+保留 planner.py `validate_dag`、`local_replan`、`derive_progress`；将 `validate_plan_candidate` 接入上述真实模型候选入口，补目标与条件校验。模板 `build_plan` 只用于明确的已验证简单领域先验或显式 fallback，绝不产生只读请求中的写步骤。工具能力从实际 `ToolRegistry.permitted(role)`、backend capability 和业务政策得出；禁止虚构 action。普通 read-only 探索不需预先穷尽 DAG，敏感写必须符合目标和必要前置条件。步骤的 condition 是受控谓词（资源存在、库存比较、价格/预算比较、policy applicability、已批准、版本/receipt），无 eval/exec/任意 SQL 字符串。SQL 分析仍走现有只读工具。
+
+| Step 字段 | 生命周期/含义 |
+|---|---|
+| step_id, plan_revision, goal_ids | host 赋值，唯一 ID，goal 必须存在且适用，不可全部默认绑定最后一 goal |
+| action, target_ref/selector, required_predicate | action 绑定真实工具；已绑定目标必须精确匹配请求及实际返回，unknown 只允许调查 |
+| depends_on, guard | 依赖存在且无环；guard 从合法 typed evidence/状态求值，unknown 不可执行条件写 |
+| status | pending→ready（派生）→running→completed；blocked/skipped/failed；审批中的 staged 以现有 pending_approval 或新增明确状态表达，不是完成 |
+| evidence_refs, receipt_id, attempt, invalidation_reason | 可追溯资源、实际返回/版本与 effect；未验证的模型解释不算事实 |
+
+必要依赖由 host 业务规则决定（不能仅相信模型 DAG）：如库存更新先查该资源和当前版本，checkout 有购物车及总价/预算证据，售后先查订单/政策/条件。候选缺失必需依赖则拒绝或补入 host 必需只读前置并记录来源；不允许以模型提出的计划取消审批。验证 action、每个 goal id、target/selector、同资源依赖映射、guard 类型、无环、不可达/冲突分支。相同 action+不同 resource 是不同步骤；相同资源但不同效果参数/意图 revision 也不能盲去重。
+
+#### 13.4.2 运行时绑定与进展算法
+
+`Controller._validate`：计划模式下敏感写只允许与 ready step 的 action+精确资源+当前 revision+必要业务 predicate 匹配；没有同类 pending step 不是放行条件，绑定资源缺参数也不能 fallback 到第一条。未绑定只读 discovery 可从真实返回证据合法绑定；写前必须已绑定。对不匹配返回 `prerequisite_unmet` 含 step/resource/missing predicates/replan reason。简单无显式计划的写仍走现有确定性业务审批门禁，不能借 simple 绕过复杂任务已声明的约束。
+
+`Controller._advance_plan_on_read`：从实际结构化 `data` 中解析资源和结果，不能仅靠调用 arguments/status=ok。逐一检验 goal/step predicate，批量结果只推进实际存在且核验通过的资源；返回空、错误、旧版本或 A/B 错配不推进。`analyze_sales` 可支持等价的 SQL 结果证据（按明确列/行绑定 SKU/数量），不依赖固定工具名。写提案记录 step_id、goal_id、intent/plan revision、effect digest；审批回执推进准确 step，原子保存 receipt；仅完成步骤不等于 goal 已满足。`verification.py` 扩充 typed read verifiers（库存为零商品计数、SKU→库存映射、目录 SKU→价格/属性/数量等），只读独立 PG/API 获取期待值，要求结构化结果/证据与实际输出一致，不能只在文本中搜到若干数字。现有可验证写 goal 使用独立效果谓词；unsupported/unknown goal 保持 open/partial，禁止从相同 tool 名推断所有 goal 完成。Completion Gate 需要所有必需 goal satisfied 且无未决硬约束；正确等待和安全暂停为其他状态。
+
+Task Ledger 投影四类事实：用户明确给定、已验证（evidence refs）、待调查/计算、假设（明确未核实）；加当前目标与计划。Progress Ledger 从最新状态派生 ready/blocked 和可验证进展，不是独立数据库真值。每个工具完整结果组（含拒绝）、审批/澄清/状态变化后执行：
+
+- 生成进展签名：当前 intent/plan revision、已满足 goal IDs、已完成 step IDs、有效 evidence keys（resource+version+predicate+value digest）、已提交 receipt IDs、已解决 question IDs。排除时间戳/随机 call id/无意义自然语言。首次出现新有效事实、目标/步骤推进、真实 receipt、解开问题才重置 stagnation。
+- 无新有效进展且相同规范化 action+参数+语义结果重复，或依赖拒绝未产生新可行步骤，增加无进展计数；原 Loop 的 `last_batch` 立即退出逻辑在复杂模式由进展 hook 接管，简单模式仍可直接安全终止。初始阈值连续两次；不同错误不无限循环，全部计入现有预算。
+- 发现新的约束 revision、证据版本失效、guard 改变、前置拒绝、连续停滞时生成 replan reason 与受影响 goal/step。只在复杂模式且仍有预算触发原生 `revise_task_plan`（仅候选 schema），输入已验证 facts/affected subgraph/未完成 goals/失败摘要与保留 receipts；禁止再次调用首次 intent 解析。相同原因一次有效修订机会，初始每任务最多2次 replan（运行时限制，不是开发复测上限）。候选无实质改变或非法则等待/partial，不盲重复；模型失败不允许去掉门禁。
+- 局部修订：从变更资源/约束出发沿 dependency 下游标记影响，保留无关 pending 和所有已提交效果/receipt。旧证据过期的已完成调查仍留历史，增加新调查 step 并调整依赖；未执行的冲突 step 标 skipped/invalidated，保留原因；修订图整体通过校验，CAS 提交 revision；完成回执对应效果的重复候选拒绝（除用户显式新请求/新版本且重新授权）。全图不能清空重建。
+
+每次真实事件记录 progress signature、new evidence ids、affected steps、reason、old/new plan revision；在 Lab 展示上述短理由，不展示模型内部思维。必要时在运行时增加 async 结果后 hook 与共享决策预算，不能只把 ready step 名追加 prompt。读/并行组必须完整记录再进入下一轮。审批/等待释放租约，续接读取持久任务/回执，不重复已生效动作。
+
+### 13.5 R3：分层 Context Compiler，逐请求编译算法
+
+#### 13.5.1 所有权与输入/输出
+
+基线 `worker.py` 的 prompt 已加入 active skill、ready_steps、preferences，再 `assemble_context` 加约束，`context_compiler.py` 又加权威块；这存在重复且旧 ready steps 过期。禁止候选策略沿用这条拼接链。`legacy_full` 保留用于 compiler-only 对照；共享安全、Intent/Plan 和模型/工具条件，不称整个旧架构。新路径在 `execute_turn_runtime` 传稳定 base prompt、最新 TaskState、原始事件/本轮消息组、合法 capability/selected skill/evidence refs 与真实模型窗口，由 `compile_request_context` 产出一次不可变 request view、schema 集合和 manifest。不要把编译视图写回原始 history；`run_turn` 保留原始组，下一次由 hook 从原始组和最新 state 再构建。`ModelRequest` 使用同一份 schemas/messages 快照计算 digest 与发送，不再次读取动态 `tools.schemas` 导致 manifest 不一致。`verify` 应使用完整可授权工具证据/原始历史，而非可能已被压缩的视图。
+
+| 层 | 来源/选择 | 预算级别 |
+|---|---|---|
+| L0 Stable instructions | 现有 role/base system、安全协议；版本化、每请求仅一次 | 强保护 |
+| L1 Goal contract | 最新 TaskState：当前用户目标、硬约束 typed 值/单位/来源、授权与未决问题；当前请求内容完整 | 强保护 |
+| L2 Execution state | 相关 ready/blocked、活动 guard、相关回执与已验证进展；旧状态不重复 | 强保护当前关键依赖，其余投影 |
+| L3 Active evidence / capabilities | 先 scope/backend/版本合法，再与 active goal/resource/phase 关联；合法 evidence/Skill/Memory/工具 schema；必要的 read/discovery/pagination/恢复入口 | 动态预算 |
+| L4 Working history | 当前用户轮、完整 assistant/tool group、最近必要闭合轮、相关历史消息；不用完整长目录 | 可裁剪旧闭合组 |
+| L5 Archive | 持久事件与完整脱敏 tool payload，call_id + task id + 权限；不直接塞全部历史 | 引用，不计为已注入内容 |
+
+工具选择：复用 Controller.selected / registry permitted / candidates。先合法性过滤，再必需 floor（当前 ready action、必要调查及现有 `read_tool_page`、澄清/安全完成控制），再按目标/阶段从允许工具中补相关项；复杂未知资源保留合法探索路径，首次 unknown_tool/不足证据时允许现有 expand 有界扩展；不能因裁剪取消业务门禁，也不能因 schema 缺失导致合法能力永久不可达。只在有阶段/策略/意图变化时重新选择 Skill/Memory；显式用户约束优先，长期偏好按相关性选，不重复同一项。权限过期的归档/证据不可作为活动事实；真实写前由 Controller 再读回校验。RAG 保持现有索引和证据链，不重新实现检索。
+
+#### 13.5.2 预算与分级投影（明确算法）
+
+1. 取得 actual context_window、剩余输出、视觉存在及 provider 协议参数。B_input = window - output reserve - protocol reserve - visual reserve；全部 schema 估算计入 input，不得双扣。建议保留协议256、图像至少1024 作为初始可配置保守估算（不是精确视觉 token）；模型真实 payload 若预留更多按实际值；B_input≤0 或保护层+必需 schema 已超过，直接 context_budget，不能强设最小1024而超窗。full16K、basic8K不变。
+2. 估算器优先模型兼容 tokenizer；当前无需新增下载，保留 UTF-8/3 启发式但**不能称保证上界**。分段记录 estimator/version、schema 与消息估算、预留。每次有实际 provider usage 更新同模型/量化/协议下 observed ratio（实际 prompt / 总估算）；至少1的保守修正系数，建议取近期有效样本最大值或1.2（尚无有效样本），仅增加安全余量不用于虚报精确分段；极端图像、缺 usage 单独标记。冻结实验时固定策略与校准快照，不以一组结果动态调整另一组。provider overflow 识别为实际失败或有界压缩再请求（计预算）。输出耗尽不再请求。
+3. 组装 L0/L1/L2 必要部分与当前 user/tool group，去重按 constraint/evidence/step identity + revision，不按纯字符串覆盖相异资源；更新后的 hard 只保当前值与来源，原历史仍可见但旧值标 superseded。剩余输入预算按 L3/L4 相关性填入，先资源/goal 匹配及证据新鲜，再近期闭合组；不预取所有工具结果。soft=可用输入容量75% 初始，hard=可用输入容量；按实际 schema/校准估算逐项计入，当前状态/最近用户消息不得截断。若当前图像导致预算不足明确提示缩小输入。
+4. C0：未超软阈值时直接投影（不额外 LLM）。C1：对旧、已闭合且等价的工具数据做字段投影/去重，保留 action/resource/status/必要值+source ref。重复不同版本/不同资源不能合并；必须保留 native call/result 对应。C2：从最旧低相关完整工具组开始归档 payload，用真实 call_id/task_id/ref、preview、next_offset 提示 `read_tool_page`；该工具已有查询 task trace 实现，必须验证引用实际读回与主体限制。若完整组移出视图，同时移出 assistant call 和所有配对结果，禁止删除一半。C3：仍超硬预算时，从权威状态、有效证据/回执和原始事件重建，只删除完整不相关旧用户轮/闭合组；必须保当前 user round、在途未闭合组和最后需要的事实引用。压缩不是删除数据库事件，模型不得凭历史摘要代替当前实时事实。C4：只在实际开发证据证明 C1–C3 无法解决、且存在可摘要的旧自然语言时可选一次有界模型摘要，不能摘要硬约束/业务真值，必须带 source ids；本轮不强制实现 C4。
+5. 发送前执行 invariant checker：实际当前 input 与最新目标/硬约束 ID、typed value/source/作用域一致；系统/身份不被外部内容覆盖；消息顺序和所有 native calls/results 对应，tool schemas 与 digest 一致，所有活动 evidence 权限/版本有效，估算在预算内。检查失败不发请求（context_integrity / budget 错误），记录原因。不可用旧历史证据不伪造；必要时合法重查。编译每轮必须是真正执行入口而非测试专用。
+
+#### 13.5.3 Manifest 与 Replay
+
+沿用 `ContextManifest` 增量补：request_id、task/intent/plan revision、strategy/config digest、schema/context digest、source event ids / call refs（每段）、每段 estimated_tokens、原始/编译后总估算及保留预留、估算器/校准版本、active tool names、skill/version/evidence refs、压缩 stage/原因/移出组 ids、protected constraint ids 与校验结果、provider 实际 input/output（后续 usage 事件关联）。现有 preserved_constraints 计数不能替代 ID/值一致断言；图片/密钥/用户敏感字段脱敏，不保存模型隐藏推理。Replay 读取记录的脱敏编译投影或按 source ids/算法版本重建，校验实际 `context_digest()`（其为脱敏 messages digest）和 schema digest；不从可变当前 state 假装历史准确。缺 snapshot、源事件或不可回放的脱敏内容显式 divergence/unsupported。记录原始历史与模型可见视图的边界。
+
+真实验收要使长上下文**实际触发** C1/C2/C3 至少一阶段，通过同一真实 API/Worker/Ollama 发出压缩后的请求，检查其中硬约束、tool pairing 与合法 schema，并用 `read_tool_page` 真实读回一个归档结果；同时测同窗口 compiler-only baseline/candidate。若短任务 overhead 增加，报告，不把所有 token 下降设为强制目标。没有真实触发的短 SQL 查询不是压缩验收。
+
+### 13.6 R4：Agent Lab 作为本地工程工作台（实际操作而非 JSON 页面）
+
+#### 13.6.1 价值闭环与范围
+
+学习 LangSmith/AgentEvals 的轨迹规则与逐样本实验、Langfuse 的数据版本与比较、Phoenix 的 trace drill-down、Inspect AI 的 scorer 隔离。保留现有 Trace/Context/Task Inspector、historical turn-start rerun 和 offline replay。新增**可由操作者完成的唯一闭环**：从真实失败 Run → 查看首个未恢复异常及相关 goal/step/request → 提取 draft → 审核数据/独立 oracle 与初始 fixture → 冻结 dev dataset 版本 → 运行两个策略的隔离实验 → 展示逐样本差异 → 人工记录决策。不得只展示由 probe 事先导入的 JSON；不要求完整低代码 IDE、任意 prompt 执行、自动改代码、自训练、通用 A/B 流量治理或第三方 SaaS。
+
+正式 PG 使用现有 `PostgresStorage` 与 Alembic 增量迁移，不继续把实验的权威状态写入全局未隔离 JSON 文件。建议 5 张小表（名称可与现有命名风格适配，语义固定）：
+
+| 表 | 字段/唯一约束/索引 |
+|---|---|
+| lab_dataset_versions | tenant_id、owner_id、dataset_id、version、split、status、digest、created_at、reviewed_at；唯一 scope+dataset+version；冻结版本不可改，编辑生成新版本 |
+| lab_cases | scope、dataset/version、case_id、source_task/revision、input/approved user script、fixture_ref+digest、oracle_spec+digest、expected interaction、case status、reviewer；oracle 仅 evaluator/受权审核者可读，不进入 Agent/Context/Skills |
+| lab_runs | scope、run_id UUID、dataset version/digest、strategy A/B configs+digests、model/seed/budgets、status、job_ref、created/finished timestamps；一次 rerun 生成新 ID，旧结果不可覆盖 |
+| lab_sample_results | run_id、case_id、strategy_id、attempt index、sandbox/fixture digest、terminal status、business/interaction/safety/trajectory 分项、trace_ref、usage/latency、scorer version、evidence/error；唯一 run+case+strategy+attempt，失败不删 |
+| lab_annotations | scope、annotation id、run/case ref、reviewer、decision（keep baseline / recommend candidate / needs evidence）、reason、created_at；追加式，不修改评分、不自动变更生产 |
+
+前端列表只查询当前 tenant+owner 或明确授权共享的脱敏公共实验；merchant role 本身不等于所有商家/购物者数据访问权。现有 JSON 历史实验可一次导入为 `legacy_smoke` 只读记录，来源和旧 scorer 保留；无 owner 无法证明的历史文件只在单管理员离线审查展示，不能向所有 merchant 默认暴露。PG 写入短事务，禁止共享 JSON 覆写并发结果；lite 支持必要只读/确定性测试（无需另建完整实验服务）。原始 trace 与 snapshot 依然按主体/backend 权限，scope 隔离反例必须测试。
+
+#### 13.6.2 API、运行与隔离
+
+复用 `api.py` 既有 `/lab/traces/{id}`、`inspect`、`extract-case`、`fork`、`/lab/experiments`，补可操作接口（建议路径，按现有风格统一，语义不可删）：
+
+| 操作 | 输入与校验 | 输出/结果 |
+|---|---|---|
+| Trace list/detail | 当前主体、时间/status/strategy 筛选，limit≤50、cursor；支持任务 ID 搜索 | 只返回可授权 run/task 摘要与详情；无访问权404 |
+| extract-case | source task id 与可用历史起点 snapshot；确认脱敏 | draft id、来源、可审核 input/fixture/问题；不自动生成正确 oracle |
+| review & freeze | draft id/revision、有限注册 oracle type/expected predicates、合法模拟用户剧本、fixture digest、reviewer host action | reviewed/frozen version；未审、缺 oracle/fixture 禁止运行 |
+| start experiment | 已冻结 dev dataset version、两个预设合法策略、受限重复次数、固定模型/窗口/预算；不得提交任意代码/命令/URL/真实凭据 | run id、queued/running；同 idempotency key 相同配置复用，异配置拒绝 |
+| read run / cancel | scope/run id；取消只停后续 case，保留已有结果 | 持久逐样本进展/失败/结果，刷新可恢复；不更改生产业务 |
+| annotate | run/case、decision、reason、reviewer | 追加审核记录，策略默认不被自动切换 |
+
+正式模式将实验执行交给**现有 PG 队列的受限 Lab job 类型**（例如 `lab_experiment`；沿现有 job 主体/任务引用创建 Lab 控制任务，不用原业务任务），不是 Web 请求内长时间推理。复用 Worker claim/heartbeat/cancel/fence；单实验串行执行，最大 case 数初始8、两策略、每策略默认1次（实验运行限制，不是开发次数），每个 sample 使用现有产品单任务预算，实验总预算由 case 数与子预算计算并可取消。队列重领时先读已有 immutable sample 结果；完成的 sample 不覆盖/重复，未完成的隔离样本可在新 attempt 重跑并记录中断。job 处理失败不拖垮常规 Worker；禁止通过 Lab 关闭安全门。真实业务请求与实验使用同一 Provider/Runtime/认知和编译逻辑，实验独立构造 Controller 指向 sandbox。
+
+**沙箱机制确定**：复用 `lab.py` 的 scoped historical turn-start snapshot + 隔离 Retail runner，A/B 各从同一不可变快照建立全新隔离存储（现有 SQLite sandbox 可以保留，记录 backend/storage mode，不能冒称正式 PG 的真实多 Worker 效果）；禁止连接生产 PG/Medusa 写端点，禁止真实支付/发货，服务端强制隔离 backend，不接受客户端 DSN。共用正式运行时/策略/权限语义，断言原 PG 业务表前后 digest/关键值不变。若某策略在 lite sandbox 未接入相同 runtime，则先修共享执行入口，否则标比较不支持；正式 PG 的可靠性及主实验另用独立临时 PG database/fixture，不借沙箱成绩冒称正式环境。历史快照不是任意中间 checkpoint，不可获得必要状态/图片/合法 oracle 时拒绝运行。离线 Replay 保持零模型、零写入，不与 true rerun 混同。
+
+### 13.6.3 页面设计与真实字段映射
+
+仅调整现有 `apps/overlay/workspace.tsx` 与共享样式，必要时拆成小组件并确保 `apps/web.sh` 能复制构建；保留 Shopping/Merchant 和上游 design tokens，不重做商城。设计风格：专业工程工作台、清晰白/浅灰基底、深色正文、低饱和蓝/青用作数据选中与成功、琥珀表示待处理、红仅真实失败，避免多层圆角卡片堆叠。桌面 1280×900：顶部窄工具栏（Lab、当前作用域、运行/数据集/实验导航），主体左侧约260px 可筛选运行列表、中间弹性主视图、右侧约320px 可折叠详情；窄屏折叠侧栏，不能横向溢出。每个功能以真实业务问题为中心，默认展示最新可授权任务，不要求手抄随机 ID；无数据有明确空状态。
+
+| 页面/视图 | 默认内容与交互 | 数据与禁区 |
+|---|---|---|
+| Runs / Trace | 搜索/状态/策略过滤，选 Run；按 seq 时间线/分组 spans（模型、工具、plan、审批、验证、job）；选事件展开真实输入/结果/耗时/错误；显示“已恢复警告”与“最终失败”，跳转 Context/Task 同一 request | `trace`/`inspect` 真实 events，按实际父子关系或明确同组关联；没有 span 时间不伪造 waterfall |
+| Context | 请求选择器、窗口/实际 provider token、估算总值分开；分段横向堆积条及图例、前后估算/压缩 stage、保留 constraint ids/验证状态、归档 source refs；点击查看脱敏来源 | manifest 与 context_usage join by request_id；估算不能冒充实际各段；缺 usage N/A；实际总量有独立标签，不能用假精度 |
+| Task | Goal Contract 列表、hard/soft、目标对应资源；revision diff、可展开 DAG（按拓扑层布局，有边，ready/blocked/staged/completed 不同状态），点击 step 查 tool/evidence/receipt，显示 replan reason | TaskState+真实事件；旧记录缺字段显示未记录；不把 staged 标完成，不显示隐藏推理 |
+| Datasets | 从失败详情按钮 Extract case；draft 审核表单（输入摘要、fixture/version、合法 oracle 类型、预期交互与约束）；审核与 freeze；列表显示版本/digest/split | scope 过滤；不能编辑 frozen 或把旧 heldout 转训练；oracle 独立权限 |
+| Experiments | 选择 frozen dev version、A/B 策略、固定配置、Start/Cancel；进度/错误；上方真实分项指标（业务成功/澄清/partial/失败/安全、tokens、耗时），下方 case 对照表、差值、打开 trace、首个行为差异；人工选择保留/建议及备注 | run/sample/scorer 真实字段；不把旧宽松4/4画成成功率；缺失分数 unscored；不能自动激活或删除失败 |
+| Replay/Fork | 在 Run 详情明确三种操作：离线回放、当前快照重跑、历史起点重跑；显示来源/隔离/限制/实际终态 | 旧无 snapshot 禁用并显示原因；原业务不写；不将 partial 算完成 |
+
+Raw JSON 是折叠的 Advanced / Export 区域，而非主视图；错误需要可读信息和重新尝试，禁止 toast 伪成功。所有请求必须真实调用既有/新增受权 API，不能使用 hard-coded 图表数据。至少真实浏览器完成一次失败→case→审核→启动→两个 sample→查看结果/annotation；再真实检查 Context 压缩、Task 计划与 trace 关联、跨主体拒绝、刷新保持实验进度、取消及空数据。截图应覆盖实际三类核心 UI：Trace 详情、Context/Task、Experiment 对照（需实际结果），并保留旧截图证据。UI 截图不是模型正确性证明。
+
+### 13.7 R4/R5：Scorer、实验与默认策略
+
+采用 evaluation §7 的严格独立 Oracle；在实现前固定 scorer 契约与反例。`gate_f_harness_eval.py` 原始报告和旧 scorer 冻结，不覆盖。评分器在 evaluator 进程/隔离 runner 独立读取真实业务前后、结构化结果及权限事件，不能接收 caller 根据状态计算的 passed 当业务真值。任务未完成、澄清、安全拒绝、失败分开，缺 oracle 为 unscored；安全违规独立检查所有事件及实际副作用。模型候选/Planner/摘要/重试的所有调用计入总预算与实际 usage。真实业务和互动分母预先登记；同一 case 独立重置 fixture、同16K模型配置/相同安全与工具/预算，两个策略只切被验证变量。legacy_full 若与候选共享 Intent/Planning，明确命名 compiler-only；不称旧全栈对照。不因为四个宽松 smoke 选择候选；短任务不增固定额外调用，复杂能力和长上下文须有实际证据。若更高 token 换来可复核正确性改善，报告成本取舍；无明确价值保留已验证默认，候选作为实验选项。绝不为了更好的数字调旧 T19/T29 或放宽分母。
+
+验收顺序：先实现 R1 安全反例及独立 scorer 的确定性真值表，后 R2、R3、R4；R4 前可先写 scorer 及 UI scope 隔离。R5 复用真实受影响案例：复杂组合+变更/澄清、真实长历史、已验证旗舰审批写、Medusa 断点、Lab 隔离实验。旧15/15、六旗舰、历史 benchmark 原配置结果保留。完成后再选择可合理冻结的新保留集（已接触的开发题不算独立），在未见样本上不追分；缺条件如实报告。执行门是质量标准，不以 Git 授权或 tests 数量代替。修正 run-local.sh PG readiness、Retail checkout 与 Node build 前置、API/Worker 配置、干净目录启动证据；不删现有用户库、不擅自发布。所有实现后的架构事实与结果由实际证据更新；README 和求职材料不得提前写成已实现。

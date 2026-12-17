@@ -1,0 +1,18 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_single_chunk_exact_lexical_match_is_retrievable _____________
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-344/test_single_chunk_exact_lexica0')
+
+    def test_single_chunk_exact_lexical_match_is_retrievable(tmp_path):
+        kb = KnowledgeBase(Storage(tmp_path / "single.db"), embed_fn=fake_embed)
+        asyncio.run(kb.ingest(MERCHANT, doc_id="policy", content="Espresso warranty turnaround is fifteen days."))
+        outcome = asyncio.run(kb.query(MERCHANT, "espresso turnaround", mode="bm25"))
+>       assert outcome["chunks"][0]["doc_id"] == "policy"
+               ^^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+tests/test_knowledge.py:136: IndexError
+=========================== short test summary info ============================
+FAILED tests/test_knowledge.py::test_single_chunk_exact_lexical_match_is_retrievable
+1 failed, 2 deselected in 0.21s

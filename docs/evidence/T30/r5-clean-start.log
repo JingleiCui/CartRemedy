@@ -1,0 +1,12 @@
+   Building cartremedy @ file:///private/tmp/cartremedy-r5.UBjWEkcS
+      Built cartremedy @ file:///private/tmp/cartremedy-r5.UBjWEkcS
+Uninstalled 1 package in 1ms
+Installed 1 package in 1ms
+CartRemedy API and Worker are ready on port 20849.
+Traceback (most recent call last):
+  File "/private/tmp/cartremedy-r5.UBjWEkcS/probes/r5_clean_start.py", line 50, in <module>
+    main()
+  File "/private/tmp/cartremedy-r5.UBjWEkcS/probes/r5_clean_start.py", line 39, in main
+    assert "local-clean-check" in json.dumps(query)
+AssertionError
+Stopped local CartRemedy processes.

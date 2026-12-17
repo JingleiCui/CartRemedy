@@ -1,0 +1,12 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_stale_evidence_invalidates_only_pending_descendants ___________
+
+    def test_stale_evidence_invalidates_only_pending_descendants():
+>       from cartremedy.planner import refresh_inventory_subgraph
+E       ImportError: cannot import name 'refresh_inventory_subgraph' from 'cartremedy.planner' (/Users/cuijinglei/PycharmProjects/CartRemedy/src/cartremedy/planner.py)
+
+tests/test_t22_harness_bcd.py:300: ImportError
+=========================== short test summary info ============================
+FAILED tests/test_t22_harness_bcd.py::test_stale_evidence_invalidates_only_pending_descendants
+1 failed, 12 deselected in 0.21s

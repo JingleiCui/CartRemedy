@@ -19,11 +19,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .lab import Divergence, fork_task, replay_turn, summarize_trace
 from .privacy import redact
-from .runtime.loop import TurnResult, run_turn
+from .runtime.loop import TurnResult
 from .runtime.provider import Provider
-from .runtime.state import Constraint, Goal, Principal, Session, TaskState
-from .storage import Missing, Storage
-from .verification import ReadGoal, business_goal, has_write_intent, infer_read_goal
+from .runtime.state import Goal, Principal, Session, TaskState
+from .storage import Conflict, Missing, Storage
+from .verification import ReadGoal, infer_read_goal
 
 
 class OpenSession(BaseModel):
@@ -39,6 +39,8 @@ class TurnRequest(BaseModel):
     inferred_constraints: dict[str, str] = Field(default_factory=dict, max_length=12)
     goal: ReadGoal | None = None
     continue_task: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    question_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    question_revision: int | None = Field(default=None, ge=0)
     strategy_mode: Literal["legacy_full", "harness_v2"] = "harness_v2"
 
 
@@ -159,7 +161,6 @@ def create_app(
         if any(len(key) > 80 or len(value) > 600 for key, value in (hard_constraints | inferred_constraints).items()):
             raise HTTPException(status_code=422, detail="Invalid constraint size")
         async with inference:
-            from .context import Memory, assemble_context, merge_constraints, text_budget
 
             parent = None
             if request.continue_task:
@@ -170,7 +171,7 @@ def create_app(
                     raise HTTPException(status_code=409, detail="Complete or reject any pending action first")
             user_id = uuid4().hex
             task = storage.create_task(session_id, principal)
-            from .intent import apply_intent_update
+            from .intent import apply_intent_update, needs_inventory_contract
 
             previous = parent or storage.latest_task(session_id, principal, exclude=task.id)
             effective_goal = request.goal or (infer_read_goal(request.text, principal, previous.constraints if previous else []) if retail else None)
@@ -187,7 +188,12 @@ def create_app(
                 hard_constraints=hard_constraints,
                 inferred_constraints=inferred_constraints,
                 role=principal.role,
-                base_goal=goal,
+                base_goal=goal, question_id=request.question_id, question_revision=request.question_revision,
+                known_target_refs=tuple(
+                    goal.target_ref for goal in previous.goals
+                    if goal.target_ref and (goal.status == "satisfied" or
+                                            any(step.target_ref == goal.target_ref and step.evidence_id for step in previous.plan))
+                ) if previous else (),
             )
             # Re-infer read goal with updated constraints (e.g. newly parsed USD budget)
             if request.goal is None and retail is not None:
@@ -212,7 +218,10 @@ def create_app(
             if session.profile == "full":
                 from .planner import build_plan, derive_progress, local_replan
 
-                proposed_plan = build_plan(principal.role, request.text, state["goals"], constraints)
+                allowed = {tool.name for tool in registry.permitted(principal.role)} if registry else set()
+                proposed_plan = [] if needs_inventory_contract(request.text, principal.role, allowed) else build_plan(
+                    principal.role, request.text, state["goals"], constraints,
+                )
                 if proposed_plan:
                     state["plan"] = local_replan(state.get("plan", []), proposed_plan)
                 state["progress"] = derive_progress(state["plan"], state["goals"], state["pending_questions"])
@@ -226,9 +235,14 @@ def create_app(
                 from .lab import capture_scoped_snapshot
 
                 turn_start_payload["business_snapshot"] = capture_scoped_snapshot(storage, principal)
-            task = storage.checkpoint(task.model_copy(update=state), principal, user_id, "turn_started", turn_start_payload)
-            if session.profile == "full":
-                storage.append_event(task.id, principal, uuid4().hex, "intent_updated", intent_delta.model_dump(mode="json"))
+            task = task.model_copy(update=state)
+            intent_payload = intent_delta.model_dump(mode="json") if session.profile == "full" else None
+            if not is_pg or conflicts or clarification is not None:
+                if is_pg:
+                    task = task.model_copy(update={"status": "waiting_user"})
+                task = storage.checkpoint(task, principal, user_id, "turn_started", turn_start_payload)
+                if intent_payload is not None:
+                    storage.append_event(task.id, principal, uuid4().hex, "intent_updated", intent_payload)
 
             if conflicts:
                 result = TurnResult(status="waiting_user", error="constraint_conflict",
@@ -252,13 +266,9 @@ def create_app(
                 from .durable import PgJobQueue
 
                 queue = PgJobQueue(storage)
-                job_id = await asyncio.to_thread(
-                    queue.enqueue,
-                    task.id,
-                    session_id,
-                    dedup_key=f"turn:{task.id}:0",
-                    task_revision=task.revision,
-                    input_data={
+                task, job_id = await asyncio.to_thread(
+                    queue.start_turn, task, principal, user_id, turn_start_payload,
+                    {
                         "kind": "turn",
                         "text": request.text,
                         "image": request.image,
@@ -267,6 +277,7 @@ def create_app(
                         "continue_task": parent.id if parent else None,
                         "principal": principal.model_dump(mode="json"),
                     },
+                    intent_payload,
                 )
                 if embedded_worker and not worker_loop_running:
                     await AgentWorker(storage, provider, registry, retail).run_once()
@@ -337,13 +348,9 @@ def create_app(
         if is_pg:
             from .durable import PgJobQueue
 
-            cancelled = await asyncio.to_thread(PgJobQueue(storage).cancel_task_jobs, task_id)
-            if cancelled > 0:
-                storage.checkpoint(
-                    task.model_copy(update={"status": "cancelled"}),
-                    principal, uuid4().hex, "task_cancelled", {"cancelled_jobs": cancelled},
-                )
-                return {"status": "cancelling"}
+            status = await asyncio.to_thread(PgJobQueue(storage).cancel_task_jobs, task_id, principal)
+            if status is not None:
+                return {"status": status}
         job = active.get(task_id)
         if job is None:
             raise HTTPException(status_code=409, detail="Task is not running")
@@ -477,9 +484,13 @@ def create_app(
         from .lab import LabExperimentStore
 
         try:
+            if is_pg:
+                return formal_lab(principal).extract(task_id, principal)
             return LabExperimentStore().extract_dev_case_draft(storage, task_id, principal)
         except Missing as exc:
             raise HTTPException(status_code=404, detail="Trace not found") from exc
+        except Divergence as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.get("/lab/experiments")
     def list_experiments(principal: Actor):
@@ -487,8 +498,84 @@ def create_app(
 
         if principal.role != "merchant":
             raise HTTPException(status_code=403, detail="Merchant role required for Lab experiments")
+        if is_pg:
+            return formal_lab(principal).list(principal)
         store = LabExperimentStore()
         return {"experiments": store.list_experiments(), "cases": store.list_cases()}
+
+    from .lab_store import SandboxApproval
+    from .strict_scoring import InventoryOracle
+
+    def formal_lab(principal):
+        from .lab_store import PgLabStore
+
+        if principal.role != "merchant":
+            raise HTTPException(status_code=403, detail="Merchant role required for Lab experiments")
+        if not is_pg:
+            raise HTTPException(status_code=409, detail="Formal experiments require PostgreSQL")
+        return PgLabStore(storage)
+
+    class ExperimentStart(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        dataset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+        version: int = Field(default=1, ge=1)
+        idempotency_key: str = Field(min_length=8, max_length=128)
+
+    class ExperimentAnnotation(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        decision: Literal["keep_baseline", "recommend_candidate", "needs_evidence"]
+        reason: str = Field(min_length=1, max_length=1000)
+
+    def lab_operation(operation, *args):
+        try:
+            return operation(*args)
+        except Missing as exc:
+            raise HTTPException(status_code=404, detail="Lab resource not found") from exc
+        except (Conflict, Divergence) as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @app.get("/lab/traces")
+    def list_lab_traces(principal: Actor, limit: int = 30, task_id: str | None = None):
+        with storage.connection() as conn:
+            order_column = "t.seq" if is_pg else "t.rowid"
+            rows = conn.execute(
+                "SELECT t.id,t.session_id,t.status,t.revision FROM tasks t JOIN sessions s ON t.session_id=s.id "
+                "WHERE s.actor_id=? AND s.tenant_id=? AND s.role=? AND (? = '' OR t.id = ?) "
+                f"ORDER BY {order_column} DESC LIMIT ?",
+                (principal.actor_id, principal.tenant_id, principal.role, task_id or "", task_id or "",
+                 max(1, min(50, limit))),
+            )
+            return [dict(row) for row in rows]
+
+    class ExperimentReview(InventoryOracle):
+        sandbox_approval: SandboxApproval | None = None
+
+    @app.post("/lab/datasets/{dataset_id}/{version}/freeze")
+    def freeze_lab(dataset_id: str, version: int, review: ExperimentReview, principal: Actor):
+        oracle = InventoryOracle.model_validate(review.model_dump(exclude={"sandbox_approval"}))
+        return lab_operation(formal_lab(principal).freeze, principal, dataset_id, version, oracle,
+                             review.sandbox_approval)
+
+    @app.post("/lab/experiments", status_code=202)
+    def start_lab(request: ExperimentStart, principal: Actor):
+        if retail is None or provider is None:
+            raise HTTPException(status_code=409, detail="Local Retail and Ollama are required")
+        lab = formal_lab(principal)
+        run = lab_operation(lab.start, principal, request.dataset_id, request.version, request.idempotency_key)
+        return lab_operation(lab.run, principal, run)
+
+    @app.get("/lab/experiments/{run_id}")
+    def read_lab(run_id: str, principal: Actor):
+        return lab_operation(formal_lab(principal).run, principal, run_id)
+
+    @app.post("/lab/experiments/{run_id}/cancel")
+    def cancel_lab(run_id: str, principal: Actor):
+        return {"status": lab_operation(formal_lab(principal).cancel, principal, run_id)}
+
+    @app.post("/lab/experiments/{run_id}/annotations", status_code=201)
+    def annotate_lab(run_id: str, request: ExperimentAnnotation, principal: Actor):
+        return {"id": lab_operation(formal_lab(principal).annotate, principal, run_id,
+                                    request.decision, request.reason)}
 
     @app.post("/lab/traces/{task_id}/fork")
     async def fork(task_id: str, request: ForkRequest, principal: Actor):

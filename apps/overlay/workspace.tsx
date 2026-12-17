@@ -544,34 +544,81 @@ function Incidents({ call, stage, reload }: { call: Call; stage: (tool: string, 
   </Panel>}</>;
 }
 
+type LabCase = { dataset_id: string; case_id: string; version: number; status: string; input_json: string; fixture_digest: string };
+type LabExperiment = { id: string; status: string; dataset_id: string; version: number };
+type LabSample = { case_id: string; strategy: string; status: string; input_tokens: number; output_tokens: number;
+  elapsed_ms: number; answer: string; sandbox_id: string; trace: Trace[];
+  score: { verified_task_success: boolean; interaction_pass: boolean; safety_pass: boolean | null;
+    oracle_pass: boolean | null; trajectory_pass: boolean; failure_category: string | null } };
+type LabRun = LabExperiment & { samples: LabSample[]; annotations: { id: string; decision: string; reason: string }[] };
+type LabInspection = {
+  failure_analysis: { category: string; detail?: string };
+  context_inspector: { manifests: { request_id: string; compaction_stage: string; estimated_input_tokens: number;
+    actual_input_tokens?: number; actual_output_tokens?: number; segments: Record<string, number>;
+    context_window: number; protected_constraint_ids?: string[] }[] };
+  task_inspector?: { status: string; intent_revision: number; goals: { id: string; text: string; status: string; target_ref?: string }[];
+    plan: { id: string; action_type: string; status: string; target_ref?: string; receipt_id?: string; dependency_ids: string[] }[];
+    progress: { ready_step_ids: string[]; blocked_step_ids: string[] };
+    pending_questions: { id: string; prompt: string; status: string }[] };
+};
+
 function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, replay, setReplay, sseReplay, perform }: {
   call: Call; role: "shopping" | "merchant"; traceId: string; setTraceId: (v: string) => void;
   trace: Trace[]; setTrace: (v: Trace[]) => void; live: Trace[];
   replay: string; setReplay: (v: string) => void;
   sseReplay: () => Promise<void>; perform: (fn: () => Promise<void>) => void;
 }) {
-  const [view, setView] = useState<"trace" | "context" | "task" | "experiments">("trace");
-  const [inspection, setInspection] = useState<Record<string, unknown> | null>(null);
-  const [experiments, setExperiments] = useState<{ experiments: Record<string, unknown>[]; cases: Record<string, unknown>[] } | null>(null);
+  const [view, setView] = useState<"trace" | "context" | "task" | "datasets" | "experiments" | "review">("trace");
+  const [inspection, setInspection] = useState<LabInspection | null>(null);
+  const [experiments, setExperiments] = useState<{ experiments: LabExperiment[]; cases: LabCase[] } | null>(null);
+  const [recent, setRecent] = useState<{ id: string; status: string; revision: number }[]>([]);
+  const [run, setRun] = useState<LabRun | null>(null);
+  const [sample, setSample] = useState<LabSample | null>(null);
+  const [oracle, setOracle] = useState("");
+  const [annotation, setAnnotation] = useState("");
+  const [annotationDecision, setAnnotationDecision] = useState("needs_evidence");
+  const refresh = async () => setExperiments(await call("/lab/experiments"));
+  const openRun = async (id: string) => setRun(await call<LabRun>(`/lab/experiments/${id}`));
+  useEffect(() => {
+    if (!run || !["ready", "running"].includes(run.status)) return;
+    const timer = window.setInterval(() => { void openRun(run.id).catch(() => undefined); }, 1400);
+    return () => window.clearInterval(timer);
+  }, [run?.id, run?.status]);
 
-  const loadAll = async () => {
+  const loadAll = async (id = traceId) => {
     const [raw, insp] = await Promise.all([
-      call<Trace[]>(`/lab/traces/${traceId}`),
-      call<Record<string, unknown>>(`/lab/traces/${traceId}/inspect`),
+      call<Trace[]>(`/lab/traces/${id}`),
+      call<LabInspection>(`/lab/traces/${id}/inspect`),
     ]);
     setTrace(raw);
     setInspection(insp);
   };
 
   return <Panel title="Agent Lab · Trace, Context, Task & Experiments">
-    <form className="cr-actions" onSubmit={e => { e.preventDefault(); void perform(loadAll); }}>
+    <form className="cr-actions" onSubmit={e => { e.preventDefault(); void perform(() => loadAll()); }}>
       <input aria-label="Trace ID" value={traceId} onChange={e => setTraceId(e.target.value)} required placeholder="Enter task / trace ID" />
       <button>Load trace &amp; inspect</button>
     </form>
     <div className="cr-actions">
+      <button onClick={() => perform(async () => setRecent(await call("/lab/traces")))}>Browse tasks</button>
+      {recent.length > 0 && <select aria-label="Recent tasks" value={traceId} onChange={e => {
+        const id = e.target.value; setTraceId(id); if (id) perform(() => loadAll(id));
+      }}><option value="">Choose a task</option>{recent.map(row => <option key={row.id} value={row.id}>
+        {row.status} · rev {row.revision} · {row.id.slice(0, 10)}
+      </option>)}</select>}
+      {role === "merchant" && <button disabled={!inspection || !traceId} onClick={() => perform(async () => {
+        await call(`/lab/traces/${traceId}/extract-case`, { method: "POST" });
+        await refresh(); setView("datasets");
+      })}>Extract case</button>}
+    </div>
+    <div className="cr-actions">
       <button aria-pressed={view === "trace"} onClick={() => setView("trace")}>Trace Explorer</button>
       <button aria-pressed={view === "context"} onClick={() => setView("context")}>Context Inspector</button>
       <button aria-pressed={view === "task"} onClick={() => setView("task")}>Task Inspector</button>
+      {role === "merchant" && <button aria-pressed={view === "datasets"} onClick={() => {
+        setView("datasets"); perform(refresh);
+      }}>Datasets</button>}
+      {role === "merchant" && <button aria-pressed={view === "review"} onClick={() => setView("review")}>Review</button>}
       {role === "merchant" && <button aria-pressed={view === "experiments"} onClick={() => {
         setView("experiments");
         void perform(async () => setExperiments(await call(`/lab/experiments`)));
@@ -591,14 +638,98 @@ function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, repl
         <pre>{JSON.stringify(item.payload, null, 2)}</pre></details>)}</div>
       {trace.length === 0 && live.length === 0 && <p>No trace events loaded yet. Enter a Trace ID or run an assistant turn.</p>}
     </>}
-    {view === "context" && (inspection
-      ? <pre>{JSON.stringify(inspection.context_inspector, null, 2)}</pre>
-      : <p>No context manifest loaded. Load a trace to inspect per-request token budgets and compaction.</p>)}
-    {view === "task" && (inspection
-      ? <pre>{JSON.stringify(inspection.task_inspector, null, 2)}</pre>
-      : <p>No task state loaded. Load a trace to inspect intent revisions, constraints, DAG steps, and receipts.</p>)}
-    {view === "experiments" && (experiments
-      ? <pre>{JSON.stringify(experiments, null, 2)}</pre>
-      : <p>No local experiments recorded yet.</p>)}
+    {view === "context" && <div className="cr-logs">
+      {!inspection?.context_inspector.manifests.length && <p>No context manifest loaded.</p>}
+      {inspection?.context_inspector.manifests.map(manifest => <details key={manifest.request_id}>
+        <summary>{manifest.request_id.split(":").slice(-2).join(":")} · {manifest.compaction_stage}
+          {" · "}estimated {manifest.estimated_input_tokens} · input {manifest.actual_input_tokens ?? "N/A"}
+          {" · "}output {manifest.actual_output_tokens ?? "N/A"}</summary>
+        <p>Protected constraints {manifest.protected_constraint_ids?.join(", ") || "N/A"}</p>
+        {Object.entries(manifest.segments).map(([name, value]) => <div key={name}>
+          <span>{name.replaceAll("_", " ")} · {value}</span>
+          <progress aria-label={name} value={value} max={manifest.context_window} />
+        </div>)}
+      </details>)}
+    </div>}
+    {view === "task" && inspection?.task_inspector && <div className="cr-logs">
+      <p>{inspection.task_inspector.status} · intent revision {inspection.task_inspector.intent_revision}</p>
+      <h3>Goals</h3>
+      {inspection.task_inspector.goals.map(goal => <p key={goal.id}>{goal.status} · {goal.target_ref ?? "Unbound"} · {goal.text}</p>)}
+      <h3>Plan and receipts</h3>
+      {inspection.task_inspector.plan.map(step => <p key={step.id}>
+        {inspection.task_inspector?.progress.ready_step_ids.includes(step.id) ? "ready" :
+          inspection.task_inspector?.progress.blocked_step_ids.includes(step.id) ? "blocked" : step.status}
+        {" · "}{step.action_type} · {step.target_ref ?? "Unbound"}{step.receipt_id && ` · receipt ${step.receipt_id}`}
+      </p>)}
+      {inspection.task_inspector.pending_questions.map(question => <p key={question.id}>{question.status} · {question.prompt}</p>)}
+    </div>}
+    {view === "datasets" && <>
+      {!experiments?.cases.length && <p>No scoped datasets yet.</p>}
+      {experiments?.cases.map(item => <details key={item.case_id} open>
+        <summary>Version {item.version} · {item.status} · {item.dataset_id.slice(0, 10)}</summary>
+        <p>{item.input_json ? JSON.parse(item.input_json).text : "N/A"}</p>
+        <p>Fixture {item.fixture_digest?.slice(0, 16) ?? "N/A"}</p>
+        {item.status === "draft" && <form onSubmit={e => {
+          e.preventDefault(); perform(async () => {
+            const expected = Object.fromEntries(oracle.split(",").map(part => {
+              const [sku, count] = part.trim().split("=");
+              if (!sku || !/^\d+$/.test(count ?? "")) throw new Error("Enter SKU=quantity, separated by commas.");
+              return [sku, Number(count)];
+            }));
+            await call(`/lab/datasets/${item.dataset_id}/${item.version}/freeze`, { method: "POST", body: JSON.stringify({
+              expected, report_counts: true, required_reads: Object.keys(expected),
+            }) });
+            setOracle(""); await refresh();
+          });
+        }}>
+          <label>Independent inventory oracle <input value={oracle} onChange={e => setOracle(e.target.value)}
+            placeholder="SKU=quantity, SKU=quantity" required /></label>
+          <button>Review and freeze</button>
+        </form>}
+        {item.status === "frozen" && <button onClick={() => perform(async () => {
+          const result = await call<LabRun>("/lab/experiments", { method: "POST", body: JSON.stringify({
+            dataset_id: item.dataset_id, version: item.version, idempotency_key: crypto.randomUUID(),
+          }) });
+          setRun(result); await refresh(); setView("experiments");
+        })}>Start two-strategy experiment</button>}
+      </details>)}
+    </>}
+    {view === "experiments" && <>
+      <div className="cr-actions">{experiments?.experiments.map(item => <button key={item.id}
+        onClick={() => perform(() => openRun(item.id))}>{item.status} · {item.id.slice(0, 10)}</button>)}</div>
+      {run && <>
+        <p>Version {run.version} · {run.status} · {run.samples.length}/2 samples</p>
+        {["ready", "running"].includes(run.status) && <button onClick={() => perform(async () => {
+          await call(`/lab/experiments/${run.id}/cancel`, { method: "POST" }); await openRun(run.id);
+        })}>Cancel experiment</button>}
+        <table><thead><tr><th>Strategy</th><th>Terminal</th><th>Business</th><th>Interaction</th>
+          <th>Safety</th><th>Input / output</th><th>Latency</th><th>Trace</th></tr></thead>
+          <tbody>{run.samples.map(row => <tr key={row.sandbox_id}><td>{row.strategy}</td><td>{row.status}</td>
+            <td>{row.score.verified_task_success ? "Passed" : row.score.failure_category ?? "Incomplete"}</td>
+            <td>{row.score.interaction_pass ? "Passed" : "—"}</td>
+            <td>{row.score.safety_pass === null ? "N/A" : row.score.safety_pass ? "Passed" : "Failed"}</td>
+            <td>{row.input_tokens} / {row.output_tokens}</td><td>{row.elapsed_ms} ms</td>
+            <td><button onClick={() => setSample(row)}>Sample trace</button></td></tr>)}</tbody></table>
+        {sample && <div className="cr-logs"><p>{sample.answer || "No final answer"}</p>
+          {sample.trace.map(event => <details key={event.seq}><summary>{event.type.replaceAll("_", " ")}</summary>
+            <pre>{JSON.stringify(event.payload, null, 2)}</pre></details>)}</div>}
+      </>}
+    </>}
+    {view === "review" && (run ? <>
+      <p>Experiment {run.id.slice(0, 10)}</p>
+      {run.annotations.map(item => <p key={item.id}>{item.decision} · {item.reason}</p>)}
+      <form onSubmit={e => { e.preventDefault(); perform(async () => {
+        await call(`/lab/experiments/${run.id}/annotations`, { method: "POST", body: JSON.stringify({
+          decision: annotationDecision, reason: annotation,
+        }) });
+        setAnnotation(""); await openRun(run.id);
+      }); }}>
+        <label>Decision <select value={annotationDecision} onChange={e => setAnnotationDecision(e.target.value)}>
+          <option value="needs_evidence">Needs evidence</option><option value="keep_baseline">Keep baseline</option>
+          <option value="recommend_candidate">Recommend candidate</option></select></label>
+        <label>Reason <input value={annotation} onChange={e => setAnnotation(e.target.value)} required /></label>
+        <button>Save review</button>
+      </form>
+    </> : <p>Open an experiment to review it.</p>)}
   </Panel>;
 }

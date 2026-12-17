@@ -1,4 +1,4 @@
-"""Gate F: Same-window (16K) paired comparison of legacy_full vs harness_v2 on live PG 17 + external Worker + Qwen3.5:9b."""
+"""Historical Gate F smoke comparator and explicit strict inventory scoring entry point."""
 
 import json
 import os
@@ -175,4 +175,15 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    if len(sys.argv) == 3 and sys.argv[1] == "--score-observation":
+        from cartremedy.strict_scoring import InventoryObservation, InventoryOracle, score_inventory_case
+
+        document = json.loads(Path(sys.argv[2]).read_text())
+        result = score_inventory_case(InventoryOracle.model_validate(document["frozen_oracle"]),
+                                      InventoryObservation.model_validate(document["independent_observation"]),
+                                      document["trace"])
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif sys.argv[1:] == ["--legacy-smoke"]:
+        raise SystemExit(main())
+    else:
+        raise SystemExit("Use --score-observation PATH for strict inventory scoring or --legacy-smoke for the historical comparator.")

@@ -68,6 +68,8 @@ class ClarificationQuestion(Record):
     options: list[str] = Field(default_factory=list)
     status: Literal["open", "answered", "dismissed"] = "open"
     answer: str | None = None
+    source_message_id: str | None = None
+    answer_source_message_id: str | None = None
 
 
 class IntentDelta(Record):
@@ -81,6 +83,7 @@ class IntentDelta(Record):
 
 
 class ProgressLedger(Record):
+    signature: str | None = None
     verified_facts: list[str] = Field(default_factory=list)
     open_questions: list[str] = Field(default_factory=list)
     stagnation_count: int = Field(default=0, ge=0)
@@ -92,6 +95,14 @@ class ProgressLedger(Record):
 
 class ContextManifest(Record):
     request_id: str
+    plan_revision: int = 0
+    context_digest: str = ""
+    archived_call_refs: list[str] = Field(default_factory=list)
+    output_reserve: int = 0
+    protocol_reserve: int = 0
+    visual_reserve: int = 0
+    protected_constraint_ids: list[str] = Field(default_factory=list)
+    active_tools: list[str] = Field(default_factory=list)
     task_revision: int = Field(default=0, ge=0)
     intent_revision: int = Field(default=0, ge=0)
     strategy_version: str = "harness-v2"
@@ -131,6 +142,7 @@ class TaskState(Record):
     plan: list[PlanStep] = Field(default_factory=list)
     completed_steps: list[str] = Field(default_factory=list)
     pending_approval: str | None = None
+    plan_revision: int = Field(default=0, ge=0)
     continues_task: str | None = None
     pending_questions: list[ClarificationQuestion] = Field(default_factory=list)
     intent_deltas: list[IntentDelta] = Field(default_factory=list)

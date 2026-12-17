@@ -1,0 +1,7 @@
+Using CPython 3.12.1 interpreter at: /usr/local/bin/python3.12
+Creating virtual environment at: .venv
+   Building cartremedy @ file:///private/tmp/cartremedy-r5.K9ANelAY
+      Built cartremedy @ file:///private/tmp/cartremedy-r5.K9ANelAY
+Installed 57 packages in 201ms
+CartRemedy API and Worker are ready on port 20849.
+Stopped local CartRemedy processes.

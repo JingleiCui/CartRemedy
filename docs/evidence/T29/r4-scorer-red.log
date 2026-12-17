@@ -1,0 +1,16 @@
+
+==================================== ERRORS ====================================
+______________ ERROR collecting tests/test_t26_strict_scoring.py _______________
+ImportError while importing test module '/Users/cuijinglei/PycharmProjects/CartRemedy/tests/test_t26_strict_scoring.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_t26_strict_scoring.py:3: in <module>
+    from cartremedy.strict_scoring import InventoryOracle, InventoryObservation, score_inventory_case
+E   ModuleNotFoundError: No module named 'cartremedy.strict_scoring'
+=========================== short test summary info ============================
+ERROR tests/test_t26_strict_scoring.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.05s

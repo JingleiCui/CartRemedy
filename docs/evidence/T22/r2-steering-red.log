@@ -1,0 +1,33 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_model_revision_preserves_unaffected_goal_and_invalidates_only_changed_write _
+
+    def test_model_revision_preserves_unaffected_goal_and_invalidates_only_changed_write():
+        from cartremedy.task_contract import ContractCandidate, validate_contract
+    
+        a = Goal(id="a", source_message_id="old", text="Check stock A", target_ref="AR-1002",
+                 predicate={"kind": "inventory_stock", "stock_below": 10, "target_stock": 12})
+        b = Goal(id="b", source_message_id="old", text="Check stock B", target_ref="AR-1003",
+                 predicate={"kind": "inventory_stock", "stock_below": 10, "target_stock": 12})
+        read = PlanStep(id="old-read-a", goal_ids=["a"], action_type="get_listings",
+                        target_ref=a.target_ref, status="completed")
+        pending = PlanStep(id="old-write-a", goal_ids=["a"], action_type="manage_inventory",
+                           target_ref=a.target_ref, dependency_ids=[read.id])
+        unrelated = PlanStep(id="old-read-b", goal_ids=["b"], action_type="get_listings",
+                             target_ref=b.target_ref, status="completed")
+        parent = TaskState(id="parent", session_id="session", goals=[a, b], plan=[read, pending, unrelated],
+                           plan_revision=2, intent_revision=2)
+        task = parent.model_copy(update={"id": "next", "continues_task": parent.id, "plan": []})
+        candidate = ContractCandidate.model_validate({
+            "base_intent_revision": 2, "operation": "update",
+            "goals": [{"id": "update_a", "kind": "inventory_stock", "objective": "Change stock target", "source": "AR-1002"}],
+            "steps": [{"id": "refresh", "goal_id": "update_a", "action": "get_listings"}],
+        })
+>       result = validate_contract(candidate, task, "Change the target for AR-1002 to 10 units.", "change",
+                                   {"get_listings"}, {"manage_inventory"}, parent=parent)
+E       TypeError: validate_contract() got an unexpected keyword argument 'parent'
+
+tests/test_t22_harness_bcd.py:259: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_t22_harness_bcd.py::test_model_revision_preserves_unaffected_goal_and_invalidates_only_changed_write
+1 failed, 9 deselected in 0.19s

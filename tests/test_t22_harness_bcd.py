@@ -67,19 +67,22 @@ def test_context_compiler_progressive_compaction_and_manifest():
         goals=[Goal(id="g1", source_message_id="m1", text="Compare mats", target_ref="AR-1301")],
         constraints=[Constraint(id="usd_budget", source_message_id="m1", text="Under $80", explicit=True, kind="hard")],
     )
+    from cartremedy.runtime.provider import ModelRequest
+
+    digest = ModelRequest(messages=[], tools=[], max_output=1, request_id="r").schema_digest()
     big_tool = "A" * 12000
     history = [
         {"role": "user", "content": "Find mats under $80"},
         {"role": "assistant", "content": "", "tool_calls": [{"id": "tc1", "type": "function", "function": {"name": "find_products", "arguments": "{}"}}]},
-        {"role": "tool", "tool_name": "find_products", "tool_call_id": "tc1", "content": big_tool},
+        {"role": "tool", "tool_name": "find_products", "tool_call_id": "tc1", "_trace_call_id": "original:1", "content": big_tool},
         {"role": "assistant", "content": "", "tool_calls": [{"id": "tc2", "type": "function", "function": {"name": "find_products", "arguments": "{}"}}]},
-        {"role": "tool", "tool_name": "find_products", "tool_call_id": "tc2", "content": big_tool},
+        {"role": "tool", "tool_name": "find_products", "tool_call_id": "tc2", "_trace_call_id": "original:2", "content": big_tool},
         {"role": "assistant", "content": "Latest step"},
         {"role": "user", "content": "Continue"},
     ]
     compiled, manifest = compile_request_context(
         base_system_prompt="You are CartRemedy.",
-        task=task, history=history, schemas=[], request_id="t1:2:1", schema_digest="abc",
+        task=task, history=history, schemas=[], request_id="t1:2:1", schema_digest=digest,
         context_window=4096, max_output=512,
     )
     assert manifest.compaction_stage in ("C1", "C2", "C3")
@@ -95,7 +98,7 @@ def test_context_compiler_progressive_compaction_and_manifest():
     with pytest.raises(ContextBudgetExceeded):
         compile_request_context(
             base_system_prompt="X" * 9000, task=task, history=[{"role": "user", "content": "hi"}],
-            schemas=[], request_id="t1:2:2", schema_digest="abc", context_window=1024, max_output=256,
+            schemas=[], request_id="t1:2:2", schema_digest=digest, context_window=1024, max_output=256,
         )
 
 
@@ -130,3 +133,179 @@ def test_resource_strict_planning_and_dual_ledgers():
     # Disallowed tool rejected by validate_plan_candidate
     with pytest.raises(ValueError, match="disallowed_plan_action"):
         validate_plan_candidate([{"id": "bad", "action_type": "exec_shell"}], {"get_listings"}, ["g1"])
+
+
+def test_unrelated_clarification_answer_and_pure_goal_deletion():
+    from cartremedy.runtime.state import ClarificationQuestion
+
+    goal = Goal(id="a", source_message_id="old", text="Look up stock", target_ref="AR-1002")
+    question = ClarificationQuestion(id="q", intent_revision=2, missing_field="target_ref",
+                                     prompt="Which item?", options=["AR-1002", "AR-1003"])
+    inputs = dict(previous_goals=[goal], previous_constraints=[], previous_plan=[],
+                  previous_intent_revision=2, hard_constraints={}, inferred_constraints={},
+                  role="merchant", user_msg_id="new", base_goal=goal.model_copy(update={"id": "new"}))
+    _, _, _, questions, _, _, waiting = apply_intent_update(
+        **inputs, previous_questions=[question], text="Thanks for helping")
+    assert waiting.id == "q" and questions[0].status == "open"
+    goals, _, _, _, delta, _, _ = apply_intent_update(
+        **inputs, previous_questions=[], text="Drop AR-1002")
+    assert [g.id for g in goals] == ["a"] and delta.added_goals == []
+
+
+def test_structured_read_cannot_complete_from_arguments_only():
+    step = PlanStep(id="read", action_type="get_listings", target_ref="AR-1002",
+                    condition={"predicate": "inventory_stock"})
+    wrong = {"status": "ok", "data": {"listing": {"listing_id": "AR-1003", "stock": 17}}}
+    assert advance_step_on_read([step], "get_listings", {"listing_id": "AR-1002"}, wrong) == ([step], None)
+    assert advance_step_on_read([step], "get_listings", {"listing_id": "AR-1002"}, {"status": "ok"}) == ([step], None)
+
+
+def test_native_contract_rejects_cross_resource_and_unplanned_write():
+    from cartremedy.task_contract import ContractCandidate, validate_contract
+
+    statement = "Read stock for AR-1002 and AR-1003. Do not change anything."
+    task = TaskState(id="t", session_id="s", intent_revision=1)
+    candidate = {
+        "base_intent_revision": 1, "operation": "new",
+        "goals": [
+            {"id": "a", "kind": "inventory_stock", "objective": "Stock of AR-1002", "source": "AR-1002", "resource": "AR-1002"},
+            {"id": "b", "kind": "inventory_stock", "objective": "Stock of AR-1003", "source": "AR-1003", "resource": "AR-1003"},
+        ],
+        "steps": [
+            {"id": "read_a", "goal_id": "a", "action": "get_listings", "resource": "AR-1003"},
+            {"id": "read_b", "goal_id": "b", "action": "get_listings", "resource": "AR-1003"},
+        ],
+    }
+    with pytest.raises(ValueError, match="step_resource"):
+        validate_contract(ContractCandidate.model_validate(candidate), task, statement, "source",
+                          {"get_listings"}, {"manage_inventory"})
+    candidate["steps"][0]["resource"] = "AR-1002"
+    candidate["steps"].append({"id": "write_a", "goal_id": "a", "action": "manage_inventory", "resource": "AR-1002"})
+    with pytest.raises(ValueError, match="write_without_contract"):
+        validate_contract(ContractCandidate.model_validate(candidate), task, statement, "source",
+                          {"get_listings"}, {"manage_inventory"})
+    candidate["steps"].pop()
+    validated = validate_contract(ContractCandidate.model_validate(candidate), task, statement, "source",
+                                  {"get_listings"}, {"manage_inventory"})
+    assert len(validated.goals) == len(validated.plan) == 2
+    assert validated.intent_deltas[-1].source == "model_structured"
+
+
+def test_conditional_inventory_write_requires_exact_resource_and_delta():
+    from cartremedy.planner import guarded_inventory_step
+
+    read = PlanStep(id="read", action_type="get_listings", target_ref="AR-1002",
+                    status="completed", condition={"verified_stock": 3})
+    write = PlanStep(id="write", action_type="manage_inventory", target_ref="AR-1002",
+                     dependency_ids=["read"], condition={"stock_below": 10, "target_stock": 12})
+    steps = [read, write]
+    for arguments in ({}, {"items": [{"listing_id": "AR-1003", "action": "restock", "quantity": 9}]},
+                      {"items": [{"listing_id": "AR-1002", "action": "restock", "quantity": 8}]}):
+        assert guarded_inventory_step(steps, arguments) is None
+    correct = {"items": [{"listing_id": "AR-1002", "action": "restock", "quantity": 9}]}
+    assert guarded_inventory_step(steps, correct) == write
+    assert guarded_inventory_step([read.model_copy(update={"condition": {"verified_stock": 17}}), write], correct) is None
+
+
+def test_inventory_answer_requires_sku_count_pairing():
+    from cartremedy.task_contract import inventory_answer_matches
+
+    expected = {"AR-1002": 3, "AR-1003": 17}
+    assert inventory_answer_matches("AR-1002: 3\nAR-1003: 17", expected)
+    assert not inventory_answer_matches("AR-1002: 17\nAR-1003: 3", expected)
+    assert not inventory_answer_matches("AR-1002: 3", expected)
+
+
+def test_local_revision_leaves_completed_receipts_and_unrelated_steps():
+    from cartremedy.task_contract import InventoryRevision, apply_inventory_revision
+
+    done = PlanStep(id="a", goal_ids=["ga"], action_type="get_listings", target_ref="AR-1002",
+                    status="completed", condition={"verified_stock": 3})
+    other = PlanStep(id="b", goal_ids=["gb"], action_type="get_listings", target_ref="AR-1003",
+                     status="completed", condition={"verified_stock": 17})
+    receipt = PlanStep(id="receipt", action_type="manage_inventory", receipt_id="existing", status="completed")
+    task = TaskState(id="task", session_id="session", plan_revision=1, plan=[done, other, receipt])
+    wrong = InventoryRevision(base_plan_revision=1, adjustments=[{
+        "sku": "AR-1003", "read_step_id": "b", "observed_stock": 17, "target_stock": 12,
+    }])
+    with pytest.raises(ValueError, match="revision_guard"):
+        apply_inventory_revision(task, wrong, (10, 12))
+    candidate = InventoryRevision(base_plan_revision=1, adjustments=[{
+        "sku": "AR-1002", "read_step_id": "a", "observed_stock": 3, "target_stock": 12,
+    }])
+    changed = apply_inventory_revision(task, candidate, (10, 12))
+    assert changed.plan[:3] == task.plan
+    assert changed.plan[-1].dependency_ids == ["a"] and changed.plan[-1].target_ref == "AR-1002"
+
+
+def test_model_revision_preserves_unaffected_goal_and_invalidates_only_changed_write():
+    from cartremedy.task_contract import ContractCandidate, validate_contract
+
+    a = Goal(id="a", source_message_id="old", text="Check stock A", target_ref="AR-1002",
+             predicate={"kind": "inventory_stock", "stock_below": 10, "target_stock": 12})
+    b = Goal(id="b", source_message_id="old", text="Check stock B", target_ref="AR-1003",
+             predicate={"kind": "inventory_stock", "stock_below": 10, "target_stock": 12})
+    read = PlanStep(id="old-read-a", goal_ids=["a"], action_type="get_listings",
+                    target_ref=a.target_ref, status="completed")
+    pending = PlanStep(id="old-write-a", goal_ids=["a"], action_type="manage_inventory",
+                       target_ref=a.target_ref, dependency_ids=[read.id])
+    unrelated = PlanStep(id="old-read-b", goal_ids=["b"], action_type="get_listings",
+                         target_ref=b.target_ref, status="completed")
+    parent = TaskState(id="parent", session_id="session", goals=[a, b], plan=[read, pending, unrelated],
+                       plan_revision=2, intent_revision=2)
+    task = parent.model_copy(update={"id": "next", "continues_task": parent.id, "plan": []})
+    candidate = ContractCandidate.model_validate({
+        "base_intent_revision": 2, "operation": "update",
+        "goals": [{"id": "update_a", "kind": "inventory_stock", "objective": "Change stock target", "source": "AR-1002"}],
+        "steps": [{"id": "refresh", "goal_id": "update_a", "action": "get_listings"}],
+    })
+    result = validate_contract(candidate, task, "Change the target for AR-1002 to 10 units.", "change",
+                               {"get_listings"}, {"manage_inventory"}, parent=parent)
+    assert result.goals[0].id == a.id and result.goals[0].predicate["target_stock"] == 10
+    assert result.goals[1] == b
+    assert result.plan[0] == read and result.plan[1].status == "skipped" and result.plan[2] == unrelated
+    assert result.plan[-1].status == "pending" and result.plan[-1].goal_ids == ["a"]
+
+
+def test_clarification_binds_only_current_question_and_source():
+    from cartremedy.runtime.state import ClarificationQuestion
+
+    open_q = ClarificationQuestion(id="q", missing_field="target_ref", prompt="Which product?",
+                                    intent_revision=2, options=["AR-1002", "AR-1003"])
+    kwargs = dict(previous_goals=[], previous_constraints=[], previous_plan=[], previous_questions=[open_q],
+                  previous_intent_revision=2, text="AR-1003", user_msg_id="reply", hard_constraints={},
+                  inferred_constraints={}, role="merchant",
+                  base_goal=Goal(id="new", source_message_id="reply", text="AR-1003"))
+    for wrong in ({"question_id": "wrong", "question_revision": 2}, {"question_id": "q", "question_revision": 1}):
+        assert apply_intent_update(**kwargs, **wrong)[-1] == open_q
+    _, _, _, questions, delta, _, waiting = apply_intent_update(**kwargs, question_id="q", question_revision=2)
+    assert waiting is None and questions[0].answer_source_message_id == "reply" and delta.revision == 3
+
+
+def test_compiler_rejects_impossible_window_and_orphan_tool_result():
+    from cartremedy.runtime.provider import ModelRequest
+
+    empty_digest = ModelRequest(messages=[], tools=[], max_output=1, request_id="r").schema_digest()
+    common = dict(base_system_prompt="Stable", task=TaskState(id="t", session_id="s"),
+                  schemas=[], request_id="r", schema_digest=empty_digest)
+    with pytest.raises(ContextBudgetExceeded):
+        compile_request_context(**common, history=[{"role": "user", "content": "Hello"}],
+                                context_window=1024, max_output=900)
+    with pytest.raises(ValueError, match="context_integrity"):
+        compile_request_context(**common, history=[{"role": "user", "content": "Hello"},
+                                                   {"role": "tool", "content": "{}"}])
+
+
+def test_stale_evidence_invalidates_only_pending_descendants():
+    from cartremedy.planner import refresh_inventory_subgraph
+
+    read = PlanStep(id="read-a", action_type="get_listings", target_ref="A", status="completed")
+    write = PlanStep(id="write-a", action_type="manage_inventory", target_ref="A", dependency_ids=[read.id])
+    downstream = PlanStep(id="dependent", action_type="verify", target_ref="A", dependency_ids=[write.id])
+    other = PlanStep(id="read-b", action_type="get_listings", target_ref="B")
+    receipt = PlanStep(id="effect-c", action_type="manage_inventory", target_ref="C",
+                       status="completed", receipt_id="receipt-c")
+    updated, invalidated = refresh_inventory_subgraph([read, write, downstream, other, receipt], "A")
+    assert set(invalidated) == {write.id, downstream.id}
+    assert updated[0] == read and updated[3] == other and updated[4] == receipt
+    assert updated[-1].action_type == "get_listings" and updated[-1].target_ref == "A"

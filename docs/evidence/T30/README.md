@@ -26,7 +26,9 @@
 - **核心 Harness 深化与同窗口策略对照（A1/A2 → B → C → D → E → F）**：
   - 同窗口（16K）正式 PG 17 + 独立 Worker + Qwen3.5:9b 配对对照（[harness-v2-comparison.json](../T29/harness-v2-comparison.json)）：`legacy_full` **4/4**（9,260 in / 455 out, 24.75s）vs `harness_v2` **4/4**（10,282 in / 471 out, 25.61s，`ContextManifest` 全记录，歧义澄清 0 模型 token，0 元 API 成本）；
   - 第三方归属已按 `upstream/manifest.toml` 核对更新（`anthropics/commerce-agents` commit `fdb88e34` / Apache-2.0，`tau2-bench` commit `d9222900` / MIT，Medusa v2.18.0 / MIT）。
-- **离线回归与锁文件验证**：`uv lock` 与 `uv run --locked pytest -q` 全部通过（**86 passed, 0 failed**）；干净 Python 3.12 离线安装与迁移日志见 [clean-environment-pg.log](clean-environment-pg.log)。
+- **离线回归与锁文件验证**：`uv lock` 与 `uv run --locked pytest -q` 全部通过（**110 passed, 0 skipped, 0 failed**，含独立 PG 数据库 R1/R4 测试，见 [r5-full-pytest.log](r5-full-pytest.log)）；干净 Python 3.12 隔离目录真实启动、审批写入、重复审批、SSE、KB 与正式 PG Lab 表验证见 [r5-clean-py312.log](r5-clean-py312.log) 与 [r5-clean-start.json](r5-clean-start.json)；历史干净环境日志保留于 [clean-environment-pg.log](clean-environment-pg.log)。
+- **R4 正式 PG Lab 六视图浏览器闭环**：真实 Playwright 验收（任务浏览 → Context Inspector → 提取 case → 冻结 oracle → 启动 PG Worker 两策略隔离实验 → 样本轨迹 → 保存人工审核）与截图见 [T26/r4-browser/run.json](../T26/r4-browser/run.json) 及 `docs/evidence/T26/r4-browser/{context,experiment,sample,review}.png`。
+- **R5 严格独立评测**：[T29/r5-strict-compiler-eval.json](../T29/r5-strict-compiler-eval.json)（`inventory-strict-v1`，两组均 2/2 `verified_task_success`，0 虚假完成，0 元 API 费用）。
 
 ## 唯一剩余阻塞（非技术项）
 

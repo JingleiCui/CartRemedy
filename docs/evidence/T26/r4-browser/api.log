@@ -1,0 +1,57 @@
+INFO:     Started server process [49593]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:20830 (Press CTRL+C to quit)
+INFO:     127.0.0.1:50792 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50804 - "OPTIONS /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50804 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:50804 - "OPTIONS /merchant/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50805 - "OPTIONS /sessions/66b6b95ff4da42a2bf3314bcea75f186/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50804 - "GET /merchant/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50807 - "GET /sessions/66b6b95ff4da42a2bf3314bcea75f186/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50804 - "OPTIONS /lab/traces HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50805 - "GET /lab/traces HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50805 - "OPTIONS /lab/traces/3b281db83b1144bcb1e5500e0452bcd1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50804 - "OPTIONS /lab/traces/3b281db83b1144bcb1e5500e0452bcd1/inspect HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50805 - "GET /lab/traces/3b281db83b1144bcb1e5500e0452bcd1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50808 - "GET /lab/traces/3b281db83b1144bcb1e5500e0452bcd1/inspect HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50808 - "OPTIONS /lab/traces/3b281db83b1144bcb1e5500e0452bcd1/extract-case HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50805 - "POST /lab/traces/3b281db83b1144bcb1e5500e0452bcd1/extract-case HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50805 - "OPTIONS /lab/experiments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50808 - "GET /lab/experiments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50808 - "OPTIONS /lab/datasets/aacaf82ff18c437cbc9a51426ec9a390/1/freeze HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50805 - "POST /lab/datasets/aacaf82ff18c437cbc9a51426ec9a390/1/freeze HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50805 - "GET /lab/experiments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50805 - "POST /lab/experiments HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:50805 - "GET /lab/experiments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50805 - "OPTIONS /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50808 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51071 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51071 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "OPTIONS /lab/experiments/07f4888143a049b298d1ef254fc08c63/annotations HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51710 - "POST /lab/experiments/07f4888143a049b298d1ef254fc08c63/annotations HTTP/1.1" 201 Created
+INFO:     127.0.0.1:51710 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52174 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52174 - "GET /lab/experiments/07f4888143a049b298d1ef254fc08c63 HTTP/1.1" 403 Forbidden
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [49593]

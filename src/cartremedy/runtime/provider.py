@@ -68,7 +68,7 @@ class OllamaProvider:
 
     async def complete(self, request: ModelRequest) -> ModelResponse:
         think = request.retry_attempt > 0
-        max_output = max(request.max_output, 1536) if think else request.max_output
+        max_output = request.max_output
         payload = self.endpoint._payload(request.messages, request.tools, think, max_output, False)
         payload["options"]["num_ctx"] = request.context_window or self.context_window
         if think:

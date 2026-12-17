@@ -1,0 +1,12 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______ test_conditional_inventory_write_requires_exact_resource_and_delta ______
+
+    def test_conditional_inventory_write_requires_exact_resource_and_delta():
+>       from cartremedy.planner import guarded_inventory_step
+E       ImportError: cannot import name 'guarded_inventory_step' from 'cartremedy.planner' (/Users/cuijinglei/PycharmProjects/CartRemedy/src/cartremedy/planner.py)
+
+tests/test_t22_harness_bcd.py:192: ImportError
+=========================== short test summary info ============================
+FAILED tests/test_t22_harness_bcd.py::test_conditional_inventory_write_requires_exact_resource_and_delta
+1 failed, 7 deselected in 0.15s

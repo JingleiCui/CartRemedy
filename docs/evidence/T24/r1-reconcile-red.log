@@ -1,0 +1,199 @@
+F.F                                                                      [100%]
+=================================== FAILURES ===================================
+________ test_medusa_remote_write_response_lost_reconciles_via_readback ________
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-325/test_medusa_remote_write_respo0')
+
+    def test_medusa_remote_write_response_lost_reconciles_via_readback(tmp_path):
+        """When Medusa inventory write succeeds remotely but response drops, readback reconciles into a receipt without blind retry."""
+        state = {"stocked_quantity": 10, "post_calls": 0}
+    
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.method == "GET" and request.url.path == "/admin/inventory-items/iitem_1":
+                return httpx.Response(200, json={
+                    "inventory_item": {
+                        "id": "iitem_1",
+                        "location_levels": [{"location_id": "sloc_1", "stocked_quantity": state["stocked_quantity"]}],
+                    }
+                })
+            if request.method == "POST" and request.url.path == "/admin/inventory-items/iitem_1/location-levels/sloc_1":
+                state["post_calls"] += 1
+                # Simulate remote write succeeded on server, then network dropped before client received response!
+                state["stocked_quantity"] = json.loads(request.content)["stocked_quantity"]
+                raise httpx.ReadTimeout("simulated response loss after remote commit")
+            return httpx.Response(404)
+    
+        adapter = MedusaAdapter(
+            "http://127.0.0.1:9000", publishable_key="pk_test", admin_token="adm_test",
+            location_id="sloc_1", transport=httpx.MockTransport(handler),
+        )
+        storage = Storage(tmp_path / "medusa_rec.db")
+        session = storage.create_session(MERCHANT, profile="full")
+        task = storage.create_task(session.id, MERCHANT)
+        task = storage.checkpoint(task.model_copy(update={"status": "running"}), MERCHANT, uuid4().hex, "turn_started")
+    
+        ctrl = Controller(storage, adapter.registry(), MERCHANT, task.id)
+        staged = asyncio.run(ctrl.invoke(
+            ToolCall(call_id="c1", name="medusa_update_inventory",
+                     arguments={"inventory_item_id": "iitem_1", "stocked_quantity": 15},
+                     task_id=task.id, revision=task.revision),
+            publish_for_host=True,
+        ))
+        assert staged["status"] == "waiting_approval"
+    
+        receipt = ctrl.decide(staged["proposal_id"], staged["digest"], True)
+>       assert receipt["status"] == "effect_unknown"
+E       AssertionError: assert 'applied' == 'effect_unknown'
+E         
+E         - effect_unknown
+E         + applied
+
+tests/test_t24_medusa_reconcile.py:56: AssertionError
+_ test_medusa_prior_intent_recovery_reconciles_without_re_sending_http_or_duplicate_approval _
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-325/test_medusa_prior_intent_recov0')
+
+    def test_medusa_prior_intent_recovery_reconciles_without_re_sending_http_or_duplicate_approval(tmp_path):
+        """A2: When a prior operation_intent exists without a receipt, recovery must ONLY reconcile via readback and NEVER re-send POST or duplicate approval."""
+        state = {"stocked_quantity": 20, "post_calls": 0, "get_calls": 0}
+    
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.method == "GET" and request.url.path == "/admin/inventory-items/iitem_rec":
+                state["get_calls"] += 1
+                return httpx.Response(200, json={
+                    "inventory_item": {
+                        "id": "iitem_rec",
+                        "location_levels": [{"location_id": "sloc_1", "stocked_quantity": state["stocked_quantity"]}],
+                    }
+                })
+            if request.method == "POST":
+                state["post_calls"] += 1
+                return httpx.Response(200, json={"ok": True})
+            return httpx.Response(404)
+    
+        adapter = MedusaAdapter(
+            "http://127.0.0.1:9000", publishable_key="pk_test", admin_token="adm_test",
+            location_id="sloc_1", transport=httpx.MockTransport(handler),
+        )
+        storage = Storage(tmp_path / "medusa_a2.db")
+        session = storage.create_session(MERCHANT, profile="full")
+        task = storage.create_task(session.id, MERCHANT)
+        task = storage.checkpoint(task.model_copy(update={"status": "running"}), MERCHANT, uuid4().hex, "turn_started")
+    
+        # Stage at 20, then simulate a remote effect changing the version before recovery
+        ctrl = Controller(storage, adapter.registry(), MERCHANT, task.id)
+        staged = asyncio.run(ctrl.invoke(
+            ToolCall(call_id="c-a2", name="medusa_update_inventory",
+                     arguments={"inventory_item_id": "iitem_rec", "stocked_quantity": 25},
+                     task_id=task.id, revision=task.revision),
+            publish_for_host=True,
+        ))
+        # Simulate prior worker wrote approval + operation_intent and crashed before writing receipt
+        storage.append_event(
+            task.id, MERCHANT, uuid4().hex, "operation_intent",
+            {"proposal_id": staged["proposal_id"], "tool": "medusa_update_inventory", "digest": staged["digest"]},
+        )
+        with storage.connection(write=True) as conn:
+            conn.execute("INSERT INTO approvals VALUES (?, 'approved', '2026-12-17T00:00:00+00:00')", (staged["proposal_id"],))
+    
+        state["stocked_quantity"] = 25
+    
+        # Recovery decide() must NOT call POST and must NOT fail on duplicate approval
+>       receipt = ctrl.decide(staged["proposal_id"], staged["digest"], True)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_t24_medusa_reconcile.py:153: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <cartremedy.governance.Controller object at 0x105226c60>
+proposal_id = '8f735439f8c84ca99d37fe60cbbd8924'
+digest = 'd900cc26dabc7c04747d9dc16a577026d6fa5b7c03c09562e15bb92d79d8ad02'
+approved = True, job = None
+
+    def decide(self, proposal_id, digest, approved, *, job=None):
+        from .durable import PgJobQueue
+    
+        is_pg = getattr(self.storage, "dialect", "sqlite") == "postgresql"
+        remote_ctx = None
+    
+        with self.storage.connection(write=True) as conn:
+            if job is not None and is_pg:
+                PgJobQueue.verify_fence(conn, job)
+            task = self.storage._task(conn, self.task_id, self.principal)
+            proposal = conn.execute(
+                "SELECT * FROM proposals WHERE id = ? AND task_id = ?", (proposal_id, self.task_id),
+            ).fetchone()
+            if task is None or proposal is None:
+                raise Rejected("not_found")
+            if digest != proposal["digest"]:
+                raise Rejected("digest_mismatch")
+            body = json.loads(proposal["body"])
+            # Check idempotency_key BEFORE executing any effect
+            key_receipt = conn.execute(
+                "SELECT id, proposal_id, result FROM receipts WHERE idempotency_key = ?",
+                (proposal["idempotency_key"],),
+            ).fetchone()
+            if key_receipt is not None:
+                prior_data = json.loads(key_receipt["result"])
+                if key_receipt["proposal_id"] != proposal_id or prior_data.get("args_digest") not in (None, digest):
+                    raise Rejected("idempotency_conflict")
+                if approved:
+                    if job is not None and is_pg:
+                        conn.execute(
+                            "UPDATE task_jobs SET status = 'succeeded', lease_owner = NULL, lease_until = NULL, updated_at = NOW() WHERE id = ?",
+                            (job.job_id,),
+                        )
+                    return prior_data
+                raise Rejected("already_applied")
+            prior = self._existing(conn, proposal)
+            if prior["status"] == "applied":
+                if approved:
+                    if job is not None and is_pg:
+                        conn.execute(
+                            "UPDATE task_jobs SET status = 'succeeded', lease_owner = NULL, lease_until = NULL, updated_at = NOW() WHERE id = ?",
+                            (job.job_id,),
+                        )
+                    return prior
+                raise Rejected("already_applied")
+            if prior["status"] == "rejected":
+                if not approved:
+                    return prior
+                raise Rejected("rejected")
+            now = self.clock()
+            if now >= datetime.fromisoformat(body["expires_at"]):
+                raise Rejected("expired")
+            state = TaskState.model_validate_json(task["state"])
+            if state.status != "waiting_approval" or state.pending_approval != proposal_id:
+                raise Rejected("proposal_not_ready")
+            if state.revision != body["task_revision"] + 1:
+                raise Rejected("stale_state")
+            if body.get("intent_revision") is not None and state.intent_revision != body["intent_revision"]:
+                raise Rejected("stale_intent")
+            if not approved:
+                conn.execute("INSERT INTO approvals VALUES (?, ?, ?)", (proposal_id, "rejected", now.isoformat()))
+                self.storage._append(conn, task, uuid4().hex, "proposal_rejected",
+                                     {"proposal_id": proposal_id}, allow_duplicate=False)
+                self._finish_task(conn, task, proposal_id, "cancelled")
+                if job is not None and is_pg:
+                    conn.execute(
+                        "UPDATE task_jobs SET status = 'cancelled', lease_owner = NULL, lease_until = NULL, updated_at = NOW() WHERE id = ?",
+                        (job.job_id,),
+                    )
+                return {"status": "rejected", "proposal_id": proposal_id}
+            if now >= datetime.fromisoformat(body["expires_at"]):
+                raise Rejected("expired")
+            tool = self.registry.get(body["tool"])
+            if tool is None or tool.version is None or self.principal.role not in tool.roles:
+                raise Rejected("denied")
+            arguments = body["arguments"]
+            if not self.registry.valid(tool.name, arguments):
+                raise Rejected("invalid_schema")
+            if canonical(tool.version(conn, self.principal, arguments)) != canonical(body["expected_versions"]):
+>               raise Rejected("stale_state")
+E               cartremedy.governance.Rejected: stale_state
+
+src/cartremedy/governance.py:446: Rejected
+=========================== short test summary info ============================
+FAILED tests/test_t24_medusa_reconcile.py::test_medusa_remote_write_response_lost_reconciles_via_readback
+FAILED tests/test_t24_medusa_reconcile.py::test_medusa_prior_intent_recovery_reconciles_without_re_sending_http_or_duplicate_approval
+2 failed, 1 passed in 0.22s

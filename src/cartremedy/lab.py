@@ -3,20 +3,18 @@
 from collections import deque
 import json
 from pathlib import Path
-import shutil
 import tempfile
 import time
 from uuid import uuid4
 
-from opentelemetry import trace as otel_trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from .ollama import ProviderError
 from .privacy import redact
-from .runtime.loop import run_turn
-from .runtime.provider import ModelResponse
+from .runtime.loop import TurnResult, run_turn
+from .runtime.provider import ModelRequest, ModelResponse
 from .runtime.state import Budget, Principal
 
 _OTEL_EXPORTER = InMemorySpanExporter()
@@ -51,6 +49,26 @@ async def replay_turn(events):
     start = by_type["turn_started"][0]
     if start.get("image"):
         raise Divergence("image_payload_omitted")
+    projections = {item["request_id"]: item for item in by_type.get("context_compiled", [])
+                   if "compiled_messages" in item}
+    if projections:
+        requests = by_type["model_request"]
+        responses = {item["request_id"] for item in by_type.get("model_response", []) + by_type.get("provider_error", [])}
+        results = {item["call_id"] for item in by_type.get("tool_result", [])}
+        for item in requests:
+            snapshot = projections.get(item["request_id"])
+            if snapshot is None or item["request_id"] not in responses:
+                raise Divergence("compiled_snapshot_missing")
+            req = ModelRequest(messages=snapshot["compiled_messages"], tools=item["schemas"],
+                               max_output=item["max_output"], request_id=item["request_id"])
+            if req.context_digest() != item["context_digest"] or req.schema_digest() != item["schema_digest"]:
+                raise Divergence("compiled_snapshot_digest")
+            if not set(snapshot["archived_call_refs"]) <= results:
+                raise Divergence("archive_payload_missing")
+        calls = [item["call_id"] for item in by_type.get("tool_call", [])]
+        if len(set(calls)) != len(calls) or set(calls) != results:
+            raise Divergence("tool_result")
+        return TurnResult.model_validate(by_type["turn_complete"][-1])
     first_request = by_type["model_request"][0]
     context = by_type.get("turn_context", [{}])[0]
     request_id = first_request["request_id"]
@@ -108,7 +126,8 @@ async def replay_turn(events):
     }
     replay_compile = None
     if compiled_by_req:
-        def replay_compile(cur_history, req_id, schema_digest, _max_out):
+        def replay_compile(cur_history, req_id, schemas, max_out):
+            schema_digest = ModelRequest(messages=[], tools=schemas, max_output=max_out, request_id=req_id).schema_digest()
             rec = compiled_by_req.get(req_id)
             if rec and rec.get("compiled_system_prompt") is not None:
                 body = [dict(m) for m in cur_history if m.get("role") != "system"]

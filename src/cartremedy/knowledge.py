@@ -312,6 +312,9 @@ class KnowledgeBase:
         if mode == "bm25":
             ranked_indices = bm25_order
             score_map = {i: float(bm25_scores[i]) for i in ranked_indices}
+            if len(corpus) == 1 and bm25_order:
+                # BM25Okapi can report a nonpositive IDF for every term in a singleton corpus.
+                score_map[0] = float(len(set(terms) & set(corpus[0])))
         elif mode == "dense":
             ranked_indices = dense_order
             score_map = {i: float(dense_scores[i]) for i in ranked_indices}
@@ -324,7 +327,8 @@ class KnowledgeBase:
             score_map = fused
 
         best_dense = max((dense_scores[i] for i in ranked_indices[:limit]), default=0.0)
-        best_bm25 = max((bm25_scores[i] for i in ranked_indices[:limit]), default=0.0)
+        best_bm25 = max(((score_map[i] if mode == "bm25" else bm25_scores[i])
+                         for i in ranked_indices[:limit]), default=0.0)
         insufficient = (
             not ranked_indices
             or (mode == "bm25" and best_bm25 <= 0.0)

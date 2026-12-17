@@ -1,0 +1,13 @@
+{
+  "inventory_item": "iitem_01MA04B1ACWZFCCNGQP3G3RFPP",
+  "before": 11,
+  "after_interrupt": 19,
+  "after_recovery": 19,
+  "remote_write_requests": 1,
+  "writes_on_recovery": [],
+  "process_exit": -9,
+  "takeover_epoch": 2,
+  "recovery": "effect_unknown",
+  "manual_action_required": true,
+  "receipt_present": false
+}
