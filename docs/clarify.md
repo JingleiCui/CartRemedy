@@ -1,8 +1,6 @@
 # CartRemedy 澄清与当前决策
 
-最新有效新增决策为文末 D26–D33；此前记录保留作为历史依据，同主题冲突以最新决定为准。
-
-2026-12-17；唯一项目，不再维护版本化规格目录。当前基线 GitHub 2ec7d25（历史 168d86b）。以下为有效决策，过去阶段取舍保留在历史 tasks/evidence，不再作为当前执行限制。
+2026-12-17；当前基线 [93f7424](https://github.com/JingleiCui/CartRemedy/commit/93f74247e8ec60beca13ab8608c076c0218fe7b1)。以下为当前有效决策及必要历史依据，同主题已失效的执行要求原位更新。完整任务和证据在 tasks/evidence，不要求阅读旧 Chat/Git 才能恢复开发。唯一状态入口为 tasks；本文件解释决策，不维护进度。
 
 | ID | 当前决策 | 理由 / 边界 |
 |---|---|---|
@@ -16,10 +14,10 @@
 | D08 | 默认 Ollama Qwen3.5 9B、产品 full 16K/basic 8K，Benchmark Basic 8K 默认，Enhanced 显式候选 | 保留已验收配置；本地大模型只按资源与诊断需要；额外 API 0 元 |
 | D09 | 解析使用成熟库，BM25 + pgvector + RRF，重排与 ANN 按真实效果决定 | 不把 FTS 当 BM25，不强制 OCR/独立图像向量 |
 | D10 | 经验候选只来自已验证开发轨迹；隔离回归、host 批准、版本加载与撤回 | 不自动改生产策略；不执行生成脚本，不使用隐藏测试答案 |
-| D11 | 保留已验收底座；本轮按 tasks R1→R2→R3→R4→R5，严格 scorer 反例可提前 | 保留历史任务、结果与编号；不重复完整审计；T15 不阻塞本地开发 |
+| D11 | 保留已验收底座与 R1–R5、X1–X4 的历史实证；本轮只执行 tasks 顶部细化 AC，独立反例先写 | 保留历史任务、结果与编号；不重复完整审计；T15 不阻塞本地开发 |
 | D12 | 本地零费用开发调试与验证连续授权；不设固定批次次数 | 保留单任务 runtime 预算、有限恢复、正式实验冻结；无新证据不空转 |
 | D13 | 产品与 τ-bench 数据、工具及评测隔离 | 独立测试不用于调参；custom-local 不冒充官方分数；已完成结果永久保留 |
-| D14 | 文档平铺 docs，tasks 唯一状态入口；同名文档直接替换完整稿 | 人可读技术设计，不在 Markdown 放实现源码或大段 SQL；保留源码位置及测试入口；不新增 CLAUDE.md |
+| D14 | 文档平铺 docs，tasks 唯一状态入口；同名文档直接替换完整稿；有效任务、设计、已验证条件、历史结果保留在最新版 | 人与 Agent 共用 Markdown；仅删除重复/明确失效内容，修改原位替换；不得把有效信息改成仅 Git/Chat 链接；不新增 CLAUDE.md |
 | D15 | 自有代码 AGPL-3.0-only 已确认，保留第三方原始许可，修正错误归属 | Git 由用户自己管理，Coding Agent 不 commit/push/release；技术验收不等待发布 |
 
 | D16 | 优先 Codex/Claude/Pi/Oh My Pi/OpenHands 的具体上下文与目标机制；Magentic-One 双账本；LangSmith/AgentEvals/Langfuse/Phoenix/Inspect AI 的 Lab 机制 | DeepSeek Harness 仅作事件投影/结构化澄清辅助；不按国别或品牌平均采用；不推断闭源内部实现 |
@@ -34,22 +32,26 @@
 | D24 | 旧同窗4/4仅宽松 smoke，两组各1 succeeded、1 waiting_user、2 partial；新版输入 +11.04% | 保留原结果，禁宣传严格成功率100%；严格 scorer/对照见 evaluation §7，候选效果不足不强制默认 |
 | D25 | R1 修复安全边界后深化 R2/R3，R4 严格 scorer 与可用 Lab，R5 最终验证 | 不增加 T31，不重跑旧独立集，不用新技术栈；详细算法以 plan §13 为准 |
 
-## 上一轮（2ec7d25）尚需实测的历史记录
+## 上一轮（2ec7d25）当时尚需实测的历史记录（保留）
 
-最新 2ec7d25 已有真实多 Worker 接入、规则型 Intent/模板规划、Context Manifest、历史起点重跑、Lab JSON 实验；86 回归为开发者报告。当前待验收：真实模型语义候选与局部重规划、真实压缩与上下文完整性、旧 Worker 边界及 Medusa prior intent 断点、独立严格评分与 PG scoped Lab 浏览器实际闭环、可复现启动。既往六旗舰/15类及历史 T19/T29 成绩只属于对应旧配置。新增设计未经真实运行，不能称已完成或效果更优。普通可逆适配按明确契约实施；仅涉及付费、不可逆、真实交易、重大范围或许可权属需额外确认。
+当时 2ec7d25 已有真实多 Worker 接入、规则型 Intent/模板规划、Context Manifest、历史起点重跑、Lab JSON 实验；86 回归为开发者报告。当时待验收：真实模型语义候选与局部重规划、真实压缩与上下文完整性、旧 Worker 边界及 Medusa prior intent 断点、独立严格评分与 PG scoped Lab 浏览器实际闭环、可复现启动。既往六旗舰/15类及历史 T19/T29 成绩只属于对应旧配置。新增设计未经真实运行，不能称已完成或效果更优。普通可逆适配按明确契约实施；仅涉及付费、不可逆、真实交易、重大范围或许可权属需额外确认。
 
 
-## 96f4c87 最新决策（覆盖同主题旧决策；历史保留）
+## 跨领域与评测决策（D26–D33；原 96f4c87 方向，当前适用）
 
 | ID | 已确定决策 | 不允许的解释 |
 |---|---|---|
 | D26 | X1 统一可信领域 registry：库存（保留）、采购结账、条件售后、经营分析；其他已有领域 legacy 保留 | 不再以库存特判当通用 Harness，不要求全15类重写，不新增多 Agent |
 | D27 | 模型候选、host 类型校验、统一门禁/receipt/verification；名称 lookup 允许未知资源先调查；用户授权始终来自 host | 不能用候选自授权、不能只靠关键词、不能删现有写门禁 |
 | D28 | 复用 read_tool_page，增加受限 typed lookup，完整目录扫描由 host 执行并保留证据，实时事实独立核验；维持固定任务预算 | 不让模型反复翻1000字符作为唯一机制，不加轮数追分、不硬编码答案 |
-| D29 | 真实 R5 2/2 compiler-only，harness输入+9.79%；长任务尚未verified成功；110 passed/1 deselected/1 warning | 不把历史宽松 smoke 当成功率，不挑单次低token夸大，不把接管/压缩当业务成功 |
+| D29 | R5 2/2 compiler-only、harness 输入+9.79%；历史长任务未成功，X2 之后已记录严格成功（8668 input、4轮、3工具、3次C2、Replay 200）；R5 原始日志110 passed/1 deselected/1 warning，X4 报告112 passed/2 skipped/1 deselected/1 warning | X2 与历史50176的82.7%差异仅开发观察，不当作受控消融；不把宽松 smoke、接管或压缩当成功 |
 | D30 | 保留 legacy_full/harness_v2 两策略；auto 仅适应性路由候选，证据支持后才设默认；A/B 固定策略 | 不新增产品版本，不强制新策略胜出，不混淆模型/窗口/安全变量 |
 | D31 | PG Lab 多案例与 typed Oracle；真实 trace owner scope、注册 synthetic shopping actor sandbox；merchant 实验角色门禁不变 | 不使用跨主体真实订单、任意DSN/actor、真实支付或 Medusa 写；不冒称SQLite样本为正式PG并发实验 |
 | D32 | Lab 独立全宽工作台，移除闲置 assistant，真实 data mapping、非空 Context/DAG/Experiment 浏览器验收 | HTML 原型不是生产实现或实验数据，不仅美化JSON |
-| D33 | X1–X4 为唯一当前质量门；详细方案 plan §14、评分 evaluation §8；保留 R1–R5 与历史数据 | 不新增 T31，不重跑旧冻结集，不再重复调研/重写底座；Git 用户自行管理 |
+| D33 | X1–X4 曾被标 Completed；当前只重开 X1/X3/X4 尚未满足的真实接入条件及受影响 X2 验收，归属 T22/T26/T28/T29/T30 | 方案 plan §14、评分 evaluation §8；历史实证全部保留；不新增 T31、不重跑旧冻结集、用户自行 Git |
+| D34 | 采用新版 Project Development Skill 的 Deep 路径与任务就绪/完成定义；按 AC 保存实际证据 | 现有文档复用，不增加平行进度或强制重跑旧流程；未经授权不得改核心契约和降低验收 |
+| D35 | 项目最高质量目标是支撑高水平 AI Agent 应用研发的技术能力证明：可复用的语义决策、上下文、可靠治理和真实评测 | 用工程证据和真实业务场景衡量，而非功能数量或堆栈数量；不要求虚假 SOTA，不承诺求职结果 |
+| D36 | 实际 MacBook 为本轮开发和验收环境；本地 PG + Worker + Ollama + 双端，旧跨平台证据保留 | 不新增 Windows 实机/双端同步前置；不把其他平台的历史结果当本轮验证 |
+| D37 | 保持单一可信领域 registry、统一候选和门禁；真实 observation 独立于 Oracle；Lab 正常多案例闭环 | 不重写底座，不从 oracle 填实际，不把注册/编译/截图当端到端通过 |
 
-当前尚待真实验证：新领域语义合同及安全治理、长任务独立完成、Lab 多 Oracle 和专业界面。已实现功能与新设计明确区分；不以新旧策略优越性作为预设结论。
+当前技术目标和边界已明确，无需为普通可逆实现再次请求用户决策。实际缺口、任务状态与验收记录见 tasks，算法见 plan §14，独立判定见 evaluation §8。重大范围、费用、权限、安全和发布仍依用户授权。

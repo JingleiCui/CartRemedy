@@ -1,9 +1,10 @@
-## 最新开发授权与连续执行（覆盖旧 QS 批次限制）
+# CartRemedy 开发与交接入口
 
-- 项目唯一名称 CartRemedy，核心文档位于 `docs/` 根目录（`constitution.md`、`spec.md`、`clarify.md`、`plan.md`、`tasks.md`、`architecture.md`、`evaluation.md`），任务权威 `docs/tasks.md`，历史验证证据位于 `docs/evidence/`。本轮授权覆盖完整建设 T18–T30 及 T15 里程碑；不再止于 MVP。保留原有代码、历史状态、用户修改和真实证据；不创建 CLAUDE.md、不重复生成规格。
-- 文档维护按需更新，复用已有有效产物，不因单次修改重写全部文档：普通修复与任务完成只更新 `docs/tasks.md` 与必要证据；需求变化更新 `docs/spec.md`、`docs/clarify.md` 及受影响的 `docs/plan.md`/`docs/tasks.md`；技术方案变化更新 `docs/plan.md` 及受影响任务；实际架构变化同步 `docs/architecture.md`；核心原则变化经授权更新 `docs/constitution.md`；评测协议变化更新 `docs/evaluation.md`；`research.md`/`implementation-guide.md`/`interview.md` 按实际需要维护。开发时渐进式读取上下文：先读 `AGENTS.md`、`docs/constitution.md` 与 `docs/tasks.md` 当前任务，再按需读 `spec.md`/`plan.md` 及相关源码、测试与证据。
-- 先核对仓库、最新任务及相关 evidence，按依赖持续执行；首选 T18 修通，再 T19，T15 准备；其他依赖就绪的 Full 任务可推进。任务状态与证据在实际完成时写回，不因例行汇报中断。无需为本地无付费测试、普通修复、公开依赖下载逐次询问。一个真实 blocker 不应阻塞无关任务。
-- 不再设置开发每场景两次、固定批次数、每批模型调用次数或重新授权门。每次试验有新修复/假设/对照价值，失败保留；无进展的同配置重复不得空转。产品运行时仍限制单任务步数、超时、工具、token 和有界重试；独立评测必须预登记预算且冻结。零付费 API，禁止远程模型 fallback；本地资源可行时允许诊断模型对照，不擅自改变正式实验。
-- 优先现有 Trace、Replay、自动化回归、成熟开源实现；按任务只读取相关 spec/plan/source，避免整个仓库反复分析。基于真实业务需要采用 Codex/Pi/Anthropic Commerce/Hermes/RAGFlow 等机制，保留可核实的版本、许可、引用与个人贡献边界。不要以来源名义编造未读实现。
-- 保持真实身份/权限/审批/版本/幂等/对账/验证；禁止注入测试答案、改 evaluator 或将模拟当真模型。发布、push、付费、真实外部写入、不可逆操作或改变核心范围/验收门必须另获授权；许可证未确认只阻塞发布，不阻塞本地开发。
-- 完成 T30 后冻结交付，不无限新增功能。当前真实架构只由代码和证据更新；plan 为目标，tasks 为进度，spec 为行为，evaluation 为实验，其他文件不另维护状态。
+项目唯一名称 CartRemedy；使用 [Project Development Skill](https://github.com/JingleiCui/project-development-skill)（可用时协调 Superpowers，遵循实际技能的必要前置条件）。本轮采用其 Deep 路径（复杂 Agent、权限和可靠性），复用已批准的阶段产物，不重新立项。当前唯一执行状态入口为 `docs/tasks.md`。以用户授权、constitution、spec、plan、evaluation 为依据；实际代码与证据说明现状，不反向改写需求来迁就缺陷。
+
+- 阅读顺序：本文件 → `docs/constitution.md` → `docs/tasks.md` 当前任务卡及 AC → 对应 `docs/plan.md`、`docs/evaluation.md` 段落 → 相关源码与测试。只读必要研究、历史 evidence。先核对分支、工作区和基线；保留用户修改。不创建 CLAUDE.md，不另建进度表、重复验收文档或人类/Agent 双版本。最新版文档必须保留有效设计、完整原任务和历史已验证条件/实测，不能把这些信息替换为仅 Git/Chat 链接；失效要求原位更新，重复内容合并，原始 evidence 永不覆盖。Git 用于追溯，不作为完整阅读前置。
+- 已批准设计直接实施，不重复调研、选型、全仓扫描。每个任务一个主要工程结果，先落实明确反例与可观察 AC，再按步骤接入真实调用链。普通实现自主决定；核心契约、授权、验收变化不得自行决定。任务缺证据保持 Verifying；父任务所有必要子项及集成通过才 Completed。不得用适配器注册、mock、编译、截图、测试数或 status=succeeded 代替真实业务结果。每条 AC 写真实方法/结果/证据，未运行或不适用单独说明，skip/deselect 明示；不得为通过评测修改 Oracle 或给模型注入正确参数。
+- 零付费本地开发调试与复测持续授权；无固定开发批次限制，不因普通汇报停止。重复失败须新假设/改动；独立冻结实验不重试追分、不删失败、不放宽分母。保持原任务轮次/时间/工具/token 预算及安全门禁。Ollama 本地 Qwen3.5:9b；无远程付费 fallback。正式 PG，SQLite 仅显式 lite 或隔离 Lab 样本。MacBook 为实际开发与验证目标，不新增 Windows 验收要求。
+- 服务端主体、owner/tenant/backend、版本、审批、幂等、fence、回执、独立验证不可绕过；模型不能自授权；未知远端效果只对账，不盲重试。仅授权沙箱交易；禁止真实支付/发货/营销投放、未经授权外部写入、破坏性操作、付费、git commit/push/release 或公开部署。Git 与公开发布由用户本人管理。自有代码 AGPL-3.0-only，保留第三方原始许可和可核实来源。
+- 当前开发只完成 tasks 中重新开放的具体验收；不新增产品范围，不重做已验收底座、R1–R5、旧独立集或整体 UI。真实阻塞不拖住无关就绪任务；技术交付与发布授权分开。完成后停止扩大范围。以真实业务价值、技术深度、工程可靠性、独立可复现验证和可讲解性为目标，禁止为简历堆叠框架或虚报成绩。
+- 文档精而不繁：spec 写行为，clarify 写决定，plan 写算法/接口/状态与失败分支，tasks 写步骤/验收/状态，architecture 写实际实现，evaluation 写判定，research 写来源；代码在源码，长日志在 evidence。普通变更仅更新受影响记录，必要技术变更同步 plan，实际结构同步 architecture，批准需求才更新 spec/clarify。无需再建交接文件。

@@ -1,4 +1,4 @@
-## 完整产品建设范围（最新冻结方向）
+# CartRemedy 产品定位与完整建设范围
 
 产品唯一名称 CartRemedy；此前 MVP 是里程碑而非终点。Shopping、Merchant、Core、Lab 不变，保留 S1–S7、M1–M8 及 F1–F6。完整产品在相同领域范围内提升每类真实模型自主执行、业务深度、知识检索、跨环境复用与可靠性，不建立第二套商城。
 
@@ -11,7 +11,9 @@
 | M4–M5 | 价格与促销约束、营销商品组合与活动草稿，不真实投放 |
 | M6–M8 | 事件触发履约调查、受影响订单分析、局部重规划、审批与审计、恢复与对账 |
 | Core | 混合 Agent+Workflow、意图/任务/上下文状态、可信 Skills、知识库、持久化调度、角色权限、可切换模型与 backend |
-| Lab | Trace/Replay/Checkpoint fork、故障分析、版本化策略与零付费独立对照 |
-| 环境 | Retail 默认可启动；Medusa 独立本地电商后端适配验证；SQLite 默认，PostgreSQL/多 Worker 扩展模式 |
+| Lab | Trace/Replay/保存的历史任务起点隔离重跑（非任意 checkpoint 时间旅行）、故障分析、版本化策略与零付费独立对照 |
+| 环境 | Retail 默认可启动；Medusa 独立本地电商后端适配验证；PostgreSQL 17/pgvector + 独立多 Worker 为正式默认；SQLite 为显式 lite/隔离 Lab 样本 |
+
+产品核心价值是让模型负责理解与决策、确定性程序负责事实与授权、独立验证负责完成判定。四领域合同复用、可恢复执行和真实 Lab 对照为重点，其他15类业务保留原范围；设计目标不等于已验收能力。
 
 不要求真实收款发货、全量 Medusa API、完整商用多租户 SaaS、广告投放、自研推荐训练、完整 Coding/Personal Agent、无证据的复杂多 Agent。独立图像向量检索与远程 MCP 为条件增强。详细验收见 spec FR-18–28，任务见 tasks T20–T30；实现现状见 architecture/evidence。

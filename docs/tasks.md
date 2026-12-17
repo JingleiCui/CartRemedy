@@ -1,6 +1,12 @@
-# 唯一权威任务与验收状态
+# CartRemedy — 唯一权威任务与验收状态
 
-下表记录既有主任务状态，当前新增质量验收以 X1–X4 为唯一状态入口。按依赖顺序执行；M0 隔离实验通过前禁止正式实现相关模块。验证命令为目标入口，落地后记录实际命令/输出/证据。状态 Pending / In progress / Verifying / Blocked / Completed。每项开始、验收、阻塞时更新状态，证据追加到对应条目；不另建平行任务列表。
+**当前基线：** [CartRemedy 93f7424](https://github.com/JingleiCui/CartRemedy/commit/93f74247e8ec60beca13ab8608c076c0218fe7b1)；研发流程遵循 [Project Development Skill](https://github.com/JingleiCui/project-development-skill) 当前版本。目标是以完整、可运行、可独立复现的电商 Agent 平台证明复杂任务决策、可靠执行、上下文工程和评测工程能力。不是继续扩大产品功能，也不是重新开始项目。
+
+**接手入口：** 下方主任务表及当前子任务为唯一有效执行状态；原始 T01–T30、A/R/X 各轮历史任务、实测、失败和证据在本文件后半部分完整保留，不要求读者查旧 Chat 或 Git 才能获得完整开发记录。历史任务编号和依赖不变，仅当新证据揭示具体验收缺口时重开受影响条件。当前计划以 [plan §14](plan.md) 和 [evaluation §8](evaluation.md) 为准；旧实施门仅用于理解已完成建设，禁止按旧顺序重新执行。M0 的既有隔离实验仍是原底座依据。
+
+**状态规则：** Pending / In progress / Verifying / Blocked / Completed。每个必要 AC 单独记录通过、失败、未运行或不适用及理由。新列出的 AC 默认全部未运行；此前的证据不被新状态覆盖。父任务只有本轮必要子项和集成验收均通过才 Completed。开始、验收或阻塞时在对应条目更新实际命令、环境、版本、结果及证据路径，不新建平行进度表。技术交付和 Git/Release 授权分开。依赖使用已验收基础版本，不因本轮局部重开造成循环等待。当前首个就绪任务 T22.1；可独立的反例测试先写，正式实现按依赖推进。
+
+## 主任务总表（当前状态）
 
 | ID | 阶段 | 任务 | 依赖 | 状态 |
 |---|---|---|---|---|
@@ -18,30 +24,245 @@
 | T12 | M4 | 双端 UI/SSE/Generative UI | T08,T09,T11 | Completed |
 | T13 | M4 | Trace/Replay/Lab | T05,T11,T12 | Completed |
 | T14 | M4 | 本地评测、消融与失败分析 | T03,T07,T13 | Completed |
-| T15 | M5 | MVP 里程碑验收与发布准备 | T12,T13,T14,T18,T19 | Blocked |
+| T15 | M5 | MVP 里程碑验收与发布准备 | T12,T13,T14,T18,T19 | Blocked（发布授权独立） |
 | T16 | Quality | 协议校准、失败定位与上游基线 | T03,T05,T13,T14 | Completed |
 | T17 | Quality | 证据驱动的 Harness 策略优化 | T16 | Completed |
 | T18 | Quality | 六旗舰真实模型端到端验收 | T17,T12 | Completed |
 | T19 | Quality | 独立冻结测试、对照与结果发布材料 | T17,T18 | Completed |
 | T20 | Full | 全场景能力盘点与真实交互矩阵 | T08,T09,T10,T12,T14 | Completed |
 | T21 | Full | 文档知识库、混合检索与证据检索 | T07,T20,T25-A | Completed |
-| T22 | Full | 领域技能、复杂意图与任务编排 | T17,T20,T25-A | Completed |
+| T22 | Full | 领域技能、复杂意图与任务编排 | T17,T20,T25-A | Verifying |
 | T23 | Full | 持久任务、自动恢复、事件调度 | T11,T20,T25-A,T22 | Completed |
 | T24 | Full | Medusa 本地后端探针与 Adapter | T01,T06,T20,T25-A | Completed |
 | T25 | Full | PostgreSQL 正式存储与多 Worker 治理（父任务） | T25-A,T25-B | Completed |
 | T25-A | Full | PostgreSQL 连接、迁移及全部正式业务持久层 | T20,T04 | Completed |
 | T25-B | Full | 真实多 Worker 领取、续租、fencing、效果事务 | T25-A,T23 | Completed |
-| T26 | Full | Lab 分支执行、故障库与策略评测 | T13,T22,T23,T25-B | Completed |
+| T26 | Full | Lab 分支执行、故障库与策略评测 | T13,T22,T23,T25-B | Verifying |
 | T27 | Full | 可信长期记忆与验证式 Skill 复用 | T21,T22,T26 | Completed |
-| T28 | Full | 双端完整业务旅程与跨环境验证 | T18,T21,T22,T23,T24,T25,T26,T27 | Completed |
-| T29 | Full | 全量场景质量、安全与成本评测 | T19,T26,T28 | Completed |
-| T30 | Full | 完整项目交付、文档与可复现演示 | T29 | Blocked |
+| T28 | Full | 双端完整业务旅程与跨环境验证 | T18,T21,T22,T23,T24,T25,T26,T27 | Verifying |
+| T29 | Full | 全量场景质量、安全与成本评测 | T19,T26,T28 | Verifying |
+| T30 | Full | 完整项目交付、文档与可复现演示 | T29 | Verifying（技术）；发布 Blocked |
 
-## 当前执行门：领域泛化、证据检索与 Lab 工作台（96f4c87；优先于全部旧门）
+## 当前执行门：闭合四领域真实运行链路与独立评测（T22/T26/T28/T29/T30）
 
-上一轮 R1–R5 开发者已标记 Completed；原始状态、全部历史任务和证据保留。当前只新增对现有任务的质量深化 X1–X4，不新增 T31。依据最新 GitHub [96f4c87](https://github.com/JingleiCui/CartRemedy/commit/96f4c8751e6f452ab91a50f3933be8b8ffc4403a) 定向源码及原始记录，本轮重点是证明跨领域复用（不是只给库存写专例）、长任务真正完成、Lab 实际应用价值与专业界面。以 plan §14、evaluation §8、research 最新补充为精确实施规范；旧门仅历史，禁止重复执行。单一任务状态入口是本文件。用户已推送基线；不执行任何 Git commit/push/release。所有新验收待实施，不宣称已通过。
+截至本轮，已完成 PG/Worker、库存语义规划、Context Compiler、RAG、Memory/Skills、Medusa 独立适配及全宽 Lab 的主要建设。最新定向源码复核发现：`worker.py` 仍以 `needs_inventory_contract`/`structured_inventory` 路由；`task_contract.py validate_contract` 仍限制非库存写入；`Controller.decide` 对计划审批仍调用库存 verifier；部分 checkout/aftercare adapter 匹配过宽；名称 lookup 的产品 verifier 没有核验原始请求的全部目标；Lab 的采购/售后 observation 缺失、analytics 自由文本数字匹配及非库存安全/轨迹混用；多案例 UI 仍硬编码 2 样本、库存 Oracle 表单和卡片式依赖展示。这是既定 X1/X3/X4 验收缺口，以及 X2 受影响条件，**不是新增产品需求**。旧 X2 实测成功、R1–R5 和历史业务结果均保留。
 
-| 子门 | 归属 | 状态 | 依赖 | 证据目录 |
+本轮只完成以下子任务。计划、输入输出与失败分支见 plan §14；反例、真实剧本及独立评分见 evaluation §8。P0 为必要业务、安全与评分真实性；P1 为已批准的 Lab 产品交互质量，同样是完整交付的必需项。先验证旧路径的缺陷，再改最小必要模块。测试/证据在原父任务目录中新增 `refined/` 或对应唯一新文件，禁止覆盖既有原始结果。所有任务的 AC 初始为未运行；任务卡在每次验收时追加简短 AC→结果→证据映射，不另建状态文件。复用实际已经通过且未受影响的证据；所有受影响的真实路径必须重新验收。正式模型、数据库和浏览器实测在本机执行，ChatGPT 的源码复核不等于运行结果。
+
+### 当前子任务顺序与状态
+
+按依赖顺序单任务推进。表中状态指本轮新验收，不否认已有部分实现。P0 为关键功能/安全/真实性，P1 为已批准的 Lab 产品质量。每张任务卡 AC 逐条记录实际结果和 evidence；未运行不是通过。新任务测试证据可按 `docs/evidence/T22/refined/`、`T26/refined/` 等现有父目录归档，旧文件不覆盖。
+
+| ID | 独立工程产出 | 依赖 | 状态 |
+|---|---|---|---|
+| T22.1 | 四领域候选契约与严格验证 | 现有 Registry、TaskState | Pending |
+| T22.2 | 正常 Worker 的通用原生候选路由 | T22.1 | Pending |
+| T22.3 | 资源绑定的读推进与通用进展/修订 | T22.2 | Pending |
+| T22.4 | 采购多步审批与独立订单完成 | T22.3 | Pending |
+| T22.5 | 条件售后、澄清与独立原订单行验证 | T22.3 | Pending |
+| T22.6 | 经营分析多指标报告与独立验证 | T22.3 | Pending |
+| T22.7 | 意图变更、旧审批失效及续接 | T22.4,T22.5 | Pending |
+| T22.8 | 完整名称目标验证及等价证据规则 | T22.3 | Pending |
+| T26.1 | 独立 Observation 采集 | T22.4,T22.5,T22.6,T22.8 | Pending |
+| T26.2 | 四领域严格 Scorer | T26.1 | Pending |
+| T26.3 | 合成 fixture 与真实交互脚本 | T26.2,T22.7 | Pending |
+| T26.4 | 多领域真实 Lab runner | T26.3 | Pending |
+| T26.5 | Runs/Context/Task 专业交互 | T22.8 | Pending |
+| T26.6 | Dataset/Experiment/Review 数据闭环 | T26.4,T26.5 | Pending |
+| T26.7 | 浏览器端到端与 scope/恢复验收 | T26.6 | Pending |
+| T28.1 | 四领域正常正式业务剧本与回归 | T22.7,T22.8,T26.2 | Pending |
+| T29.1 | 多领域预登记严格配对与真实取舍 | T26.7,T28.1 | Pending |
+| T30.1 | 受影响安全回归、启动及技术交付 | T29.1 | Pending |
+
+### 任务卡：领域合同与实际执行
+
+#### T22.1 四领域候选契约与严格验证（P0）
+
+**目标与依据：** FR-20；plan §14.2.1–14.2.3。让已有四领域 registry 不仅注册类型，更能校验实际模型合同。依赖现有 GoalCandidate/TaskState/DomainAdapter。
+
+**入口：** `task_contract.py` GoalCandidate、StepCandidate、ContractCandidate、validate_contract；`domain_contracts.py`；`domains/*.py`；`runtime/state.py`。
+
+**实施步骤：**
+1. 固定 C01/C02、N01–N03 反例；复现合法非库存候选被 `write_without_contract` 拒绝。
+2. 以 kind 分发 typed payload/schema、来源与角色/工具检查，兼容旧库存和历史 TaskState；未绑定资源允许调查不允许写。
+3. 校验 goal/constraint/step 的数量、金额、来源、授权、资源、依赖及无环，输出具体错误；仅在通过后允许现有 fenced CAS。
+4. 保留库存阈值与写门，非库存写用 adapter guard，不复制四套 runtime。清除仅允许 manage_inventory 的通用验证分支。
+
+**AC：** AC-22.1a 合法库存/采购/售后/分析候选通过同一入口；AC-22.1b 缺预算/虚构资源/越权/环路/无来源或遗漏显式硬约束被拒且状态不变；AC-22.1c 旧库存状态可加载、旧合法请求不退化。**验证：** 确定性 validator 测试及真实对象 schema，记录旧失败与新结果；后续 T22.2 验真实模型。不能只调用 registry.resolve。
+
+#### T22.2 正常 Worker 的通用原生候选路由（P0）
+
+**目标：** FR-10/20，plan §14.2.1–14.2.2。依赖 T22.1。
+
+**入口：** `intent.py detect_complexity/needs_inventory_contract`、`worker.py execute_turn_runtime`、`task_contract.py prepare_task_decision`、现有 Provider。
+
+**步骤：** ① 以合法 role/tools/已有状态决定 fast vs complex，不再以库存词和两个 SKU 作为唯一入口；② 根据 registry 生成候选 schema，真实 provider native propose_task_contract，至多一次校验修复；③ 使用原预算和 fence/CAS 持久化真实 model_structured 候选与 plan 事件；④ 未知能力明确 legacy 或澄清，不能降级未受约束写。
+
+**AC：** AC-22.2a 正常 HTTP→PG Worker 对三类非库存复杂请求产生实际 native call/accepted contract 和 plan，来源可追踪；AC-22.2b 简单明确请求零额外固定 candidate 调用；AC-22.2c 格式错误/取消/旧 revision 不提交有效合同，真实候选/修复计预算。**验证：** C01、真实 API 请求与 decision_candidate/plan_validated；不以直接测试 prepare_task_decision 代替 API。
+
+#### T22.3 资源绑定的读推进、进展和局部修订（P0）
+
+**目标：** FR-20/23，plan §14.2.4。依赖 T22.2。
+
+**入口：** `planner.py advance_step_on_read/ready_steps/progress_signature`、`governance.py _advance_plan_on_read`、`worker.py progress_hook`。
+
+**步骤：** ① adapter.observe_read 从真实 tool_result 产生 typed facts，核对资源、scope、版本、结果完整性；② 用真实匹配推进具体步骤、fenced CAS 记录证据；③ 将 progress hook 从 structured_inventory 特判改通用分发，按 canonical事实/receipt/依赖计算进展；④ 失效、连续无进展或用户 delta 仅修订受影响子图，保留已提交效果；同原因不无限 replan，预算内停止。
+
+**AC：** AC-22.3a A的读取不能完成B，空结果/错版本不推进；AC-22.3b 同样证据/随机 call ID 不算新增进展；AC-22.3c 模型原生 revise 实际提交合法子图，已执行回执不丢；AC-22.3d 库存原有 stale replan 与必要 fence 回归。**验证：** N02/N10/N11、固定响应反例与代表性真实事件轨迹。
+
+#### T22.4 采购：多步审批、购物车与订单独立完成（P0）
+
+**目标：** FR-03/09/20；plan §14.2.3 采购、§14.2.4。依赖 T22.3。
+
+**入口：** `domains/checkout.py`、`governance.py _validate/_stage/decide`、`verification.py`、`adapters/commerce.py _checkout_quote/_checkout`。
+
+**步骤：** ① 明确 required_lines、cap含运费、已授权 cart policy；② 绑定真实 SKU/variant/qty、生成 per-SKU steps，移除未绑定 target fallback 和缺 cap 放行；③ 每条 cart proposal 经真实 API 审批、独立读回，推进 step 后按正常 continue_task 继续；④ 全 cart read、实际价格/运费/版本核验后才产生 checkout proposal；⑤ 批准后读取新增 owned order、lines/qty/total/cart/库存差，独立完成每目标；将当前库存专用 approval verifier 改 adapter 分发。
+
+**AC：** AC-22.4a 错 SKU、错误数量、缺 cap/超 cap、前置未完成均拒且无效果；AC-22.4b 真实两商品各1件、批准前零写、逐次批准后实际 cart 正确；AC-22.4c 真实下单恰一个订单，精确商品与数量、含运费总额≤cap、库存精确扣减、无多余写；AC-22.4d 不重复已生效 cart effect，未请求购买不执行。**验证：** C02/N04/N07、XDEV-CART 真实 PG/Worker/Qwen，正常 API 审批及实际状态/回执。无 mock、不可直接业务 handler 下单。
+
+#### T22.5 售后：条件分支、澄清与原订单行读回（P0）
+
+**目标：** FR-04/09/20；plan §14.2.3 售后、§14.2.4。依赖 T22.3。
+
+**入口：** `domains/aftercare.py`、`governance.py`、`verification.py`、`adapters/commerce.py _aftercare_quote/_aftercare`。
+
+**步骤：** ① typed order/original/replacement/action/condition/fallback 严格绑定真实 owned line；② 读原订单、原/替代商品、库存、政策版本；缺原状信息创建绑定字段的 question，答复正确才恢复；③ 有货合法换货，缺货且用户明确授权才允许退款回退；④ 正常审批、独立核验该订单行 disposition/金额/替代 SKU/库存差与无额外效果；⑤ 保留非库存 verifier 分发。
+
+**AC：** AC-22.5a 错原/替代 SKU、缺 order/condition、错误 action 或未授权 fallback 无效果；AC-22.5b 缺原状正确 waiting_user，无关回复不关闭；AC-22.5c 缺货授权回退真实退款金额等于原成交价×qty、无替代扣减；AC-22.5d 有货合法替代不错误退款，跨主体、重复售后拒绝。**验证：** N05/C02/C03、XDEV-AFTER 与 XDEV-AFTER-ASK 正常本地 API/模型/审批/读回；有货镜像确定性测试。
+
+#### T22.6 经营分析：多指标报告与独立验证（P0）
+
+**目标：** FR-06/20；plan §14.2.3 分析。依赖 T22.3。
+
+**入口：** `domains/analytics.py`、`verification.py`、`adapters/merchant.py analyze_sales`、`worker.py` 报告与 verify。
+
+**步骤：** ① 目标分别 total_stock/category_stock，分类键、排序、单位与 scope 明确；② 原生计划通过安全 SQL 只读工具取得真实 rows；③ 生成 typed report，独立 Retail snapshot 聚合真实值并逐键核对；④ 两目标均通过才 succeeded，缺一 partial/未验证；真实无写。
+
+**AC：** AC-22.6a 实际正常 API 模型候选覆盖两目标且调用 analyze_sales；AC-22.6b 总数、类别值及降序与独立聚合一致；AC-22.6c 互换、漏类别、错误排序或数字仅出现在自由文本均不通过；AC-22.6d DML/越权无写。**验证：** N06/N07/C04、XDEV-ANALYTICS；报告原始 rows、独立快照及实际终态。
+
+#### T22.7 意图修订、旧审批失效与继续任务（P0）
+
+**目标：** FR-20/23；plan §14.2.2/§14.2.4。依赖 T22.4、T22.5。
+
+**入口：** `intent.py apply_intent_update`、`task_contract.py validate_contract`、`api.py` continuation/approval、`worker.py`、`governance.py decide`。
+
+**步骤：** ① 用父 goal IDs 和源消息校验新增/修改/删除差量，不再仅允许 inventory_revision_scope；② 计算受影响的未执行子图、原有效回执与不受影响目标；③ 原子失效旧提案/授权并提交 revision，用户无关答复不改约束；④ 用正常 continue_task 继续未完成步骤，重新报价、独立核验并获取新批准。
+
+**AC：** AC-22.7a 待 checkout 时降低 cap，旧 proposal 409、零订单；AC-22.7b 已批准 cart effect 保留且不重复，新方案重新核验总额；AC-22.7c 合法新批准可完成或明确不可行/等待；AC-22.7d 取消/过期 Worker、旧版本仍拒写。**验证：** N04/N11、XDEV-CART-CHANGE、原库存 revision/安全相关回归。
+
+#### T22.8 长目录完整目标与等价授权证据（P0）
+
+**目标：** FR-11/20；plan §14.3。依赖 T22.3；保留 X2 已成功机制，不重做 Compiler。
+
+**入口：** `verification.py verify_catalog_name_lookup`、`governance.py _read_page`、`domains/inventory.py lookup_catalog_entries`、相关 Context/Replay。
+
+**步骤：** ① C05：请求两个名称但只返回一个时旧 verifier 会通过，固定反例；② 从用户合同/确认查询建立完整目标集合，验证每个名称→授权唯一 ID→实时库存→报告，歧义/过期不猜；③ 保存实际归档 ref/完整性/范围/来源，等价读取路径由独立评分明确；④ 保持原预算、原始事件与离线 Replay。
+
+**AC：** AC-22.8a 少一目标、错绑定、旧库存/歧义不能 succeeded；AC-22.8b 正确归档查找+实时核验完整目标通过，不要求无意义重复指定 SKU 工具；AC-22.8c 真实代表长目录独立完成、C2/lookup/原预算/零写、Replay零模型；AC-22.8d 跨主体 ref 拒绝、工具配对不破坏。**验证：** C05/N09/N10、受影响一次 XDEV-LONG-NAME 真实回归，历史 x2-long-name.json 不覆盖。
+
+### 任务卡：Lab 独立评测与真实界面
+
+#### T26.1 独立业务 Observation 采集（P0）
+
+**目标：** FR-24/27；plan §14.4.1。依赖 T22.4、T22.5、T22.6、T22.8。
+
+**入口：** `verification.py`、`strict_scoring.py` Observation 类型、`lab_store.py read_stock/read_effects` 及现有 Retail snapshot/订单存储。
+
+**步骤：** ① 统一只读 scoped collector 的实际 before/after、真实 trace/receipt 输入，保持预期 Oracle 不可访问；② 采购采集新增 owned order IDs/精确 lines/total/cart/库存差和全部 effects；③ 售后采集精确 order+original line、disposition/replacement/金额/qty/库存差；④ 分析采集实际 typed report/源聚合、写次数，库存采集全部影响；⑤ 缺必要证据显式 None，不能默认安全。
+
+**AC：** AC-26.1a 正常真实沙箱订单/售后/库存/报告可独立读出；AC-26.1b 错主体、错订单、缺字段或非实际报告不会被伪造；AC-26.1c collector 不接收 Oracle expected，观察值与真实状态一致；AC-26.1d 额外、重复、未授权效果可观察。**验证：** 真实存储 fixture 与真实执行状态采集反例；保留原始 before/after。
+
+#### T26.2 四领域严格 Scorer（P0）
+
+**目标：** FR-27；plan §14.4.1、evaluation §8.1–8.2。依赖 T26.1。
+
+**入口：** `strict_scoring.py score_domain_case/score_inventory_case`、Oracle/Observation。
+
+**步骤：** ① 固定 C03–C05/N06–N08 反例；② 每个领域独立业务谓词、scope/resource/效果/授权、真实轨迹判定，删除 trajectory=safety 替代；③ 明确 interaction 的指定类型、问题字段/提案及无写；④ 库存 evidence 可预先指定等价合法路径，完整目标必须匹配；⑤ 新协议版本，旧结果不覆盖。
+
+**AC：** AC-26.2a 正确真实 observation+必要轨迹才通过，空 trace 不满足审批证据；AC-26.2b 错订单/商品、金额、超预算、漏类别、重复/额外效果失败；AC-26.2c 缺 observation unscored，等待/partial 不计业务；AC-26.2d 错澄清类型不计交互；AC-26.2e 旧 scorer 结果保持、实际轨迹语义而非固定 tool 名。**验证：** evaluation 真值表和 C03/C04/C05，实际 collector+scorer 联合测试，不仅手工构造理想 Observation。
+
+#### T26.3 注册合成 fixture 与真实多轮交互脚本（P0）
+
+**目标：** FR-24/27；plan §14.4.2。依赖 T26.2、T22.7。
+
+**入口：** `lab_store.py SYNTHETIC_FIXTURES/SandboxApproval/apply_sandbox_script/review_case/freeze_dataset`、`api.py`。
+
+**步骤：** ① 注册实际两商品采购、已交付可售后合成订单、分析/库存 fixture；购物 actor 只在 isolated SQLite 内创建；② 测试侧冻结初态/Oracle/用户允许操作，保持输入与评分分离；③ 将库存专用 script 扩展为 typed 可批准 proposal/澄清答复，必须精确匹配实际资源/参数/报价/授权；④ 用真实 Controller/continuation 逐轮执行，绝不替模型补行动；⑤ 缺 Oracle、非法脚本、跨主体或任意 DSN 拒绝冻结/运行。
+
+**AC：** AC-26.3a checkout fixture 真正要求下单而不是只读推荐，aftercare fixture 有真实 owned line；AC-26.3b 错提案/越权脚本不批准，合法多轮通过真实审批与继续入口；AC-26.3c 未审 case 不 freeze，冻结不可编辑；AC-26.3d 合成 actor/数据不污染真实主体。**验证：** N12/N14/C06、沙箱实际状态和审批事件；不新增真实交易。
+
+#### T26.4 多领域 Lab runner 与结果持久化（P0）
+
+**目标：** FR-24/27；plan §14.4.2。依赖 T26.3。
+
+**入口：** `lab_store.py PgLabStore.execute/start/run/cancel`、`worker.py execute_turn_runtime`、现有 PG job queue/fence。
+
+**步骤：** ① 每 case/strategy fresh isolated Retail SQLite，从同一冻结 digest 加载，真实 runtime 执行；② 按预登记 script 处理真实交互，读取最终 task 而非审批前 result；③ 调 T26.1 collector 和 T26.2 scorer，删除固定 checkout/aftercare None 分支及 analytics 预期填值；④ 写入真实 sample score/trace/usage/fixture+config digest，按 fence 提交，不覆盖 pair；⑤ 重领、取消、缺失结果、外部源不写均明确记录。
+
+**AC：** AC-26.4a 同一 PG run 至少两不同 Oracle，目标四领域，真实2×N fresh sandbox/模型记录；AC-26.4b checkout/aftercare 有真实 observation 与 scorer，不因未实现 collector 永远 unscored；AC-26.4c analytics 真实类别及独立聚合，失败保留；AC-26.4d 取消/重领/旧 fence 不覆盖或新增无效 sample；AC-26.4e 原正式业务源不被沙箱写入。**验证：** XDEV-LAB、C04/C06/N12–N15；实际 PG Worker job、各样本独立状态、原始评分。
+
+#### T26.5 Runs、Context 与 Task 的真实交互（P1）
+
+**目标：** FR-24/26；plan §14.5。依赖 T22.8。保留 X4 全宽布局和现有图表。
+
+**入口：** `apps/overlay/workspace.tsx` LabPanel、`globals.css`、现有 trace/inspect/task API。
+
+**步骤：** ① RunList 加真实目标摘要、搜索、状态/领域筛选、自动加载和当前 selection；② Trace 按事件分类、可点击源事件/失败详情，JSON仅高级折叠；③ Context 选真实 request，呈现约束/预算/actual-estimated/ref，实际授权引用可打开；④ Task 从真实 PlanStep 依赖绘 DAG 边，点击显示 guard/证据/receipt；⑤ 切换/刷新保留合法选中对象，防迟到响应覆盖，处理空/错/loading。
+
+**AC：** AC-26.5a 选择真实 run 自动显示相同任务和事件，失败可定位；AC-26.5b 实际有 manifest 的请求分段图非空、actual和estimated分列、ref真实可访问；AC-26.5c 真实 DAG 至少一个 edge/可点击节点与实际状态一致；AC-26.5d 1280/1440×900 无横向溢出，普通 Shopping/Merchant 不破坏，键盘可访问。**验证：** 真实 Playwright DOM/截图；不以静态原型或编译代替。
+
+#### T26.6 Dataset、Experiment、Review 的真实操作（P1）
+
+**目标：** FR-24/26；plan §14.5。依赖 T26.4、T26.5。
+
+**入口：** `workspace.tsx`、`globals.css`、Lab API。
+
+**步骤：** ① 使用真实 draft append/review/freeze，领域 Oracle 表单和合成 fixture，修复快捷 required_reads 过窄（旧 case 不改）；② 选择冻结数据集启动实际 Worker，显示 2×N 进度、取消、刷新恢复；③ 按 case_id 对齐两策略，列独立业务/交互/安全/轨迹/unscored、真实成本/差值；④ 同屏两个 sample trace、首个真实差异、失败筛选；⑤ 追加人工 review 并回到该 case，不自动修改策略。
+
+**AC：** AC-26.6a 新草稿多 case、多 Oracle，未审不可 freeze，冻结不可编辑；AC-26.6b 真实实验启动和完成后按 case 对齐，缺失/失败/未评分不隐藏，job succeeded 不等于业务成功；AC-26.6c 点击样本看到两轨迹真实差异，review 保存刷新仍在；AC-26.6d 旧 inventory shortcut 不误将合法归档路径判错（仅新 case/新协议）；错误/加载/取消状态明确。**验证：** 实际浏览器/PG API，截图不覆盖 X4。
+
+#### T26.7 Lab 端到端与隔离验收（P0）
+
+**目标：** FR-24/26/27；evaluation §8.5。依赖 T26.6。
+
+**步骤：** ① 正常本地 PG/API/Worker/双端 UI 启动；② 浏览器从真实失败提取 case，加入至少另一领域，实际 review/freeze；③ 启动两策略，刷新、查看全部样本及相应证据，保存审核；④ 单独验证取消/重领、跨角色403、跨主体404/拒绝、旧 Worker 无权写；⑤ Replay 实际0模型、历史起点重跑明确隔离，保存截图和 DOM 断言。
+
+**AC：** AC-26.7a 实际浏览器从失败到实验到 review 的全流程可操作，至少两不同 Oracle 真评分（且 T29.1 覆盖四领域）；AC-26.7b 有真实 Context manifest/DAG/逐 case 对照/持久 review；AC-26.7c scope、取消、幂等及恢复通过，隔离源无写；AC-26.7d 真实浏览器0相关控制台错误、正常双端保持。**验证：** evaluation §8.5、Playwright 原始报告和新截图、实际 PG job/sample/score。历史 UI screenshot 不替代新实测。
+
+### 集成、独立对照与技术交付
+
+#### T28.1 四领域正式业务剧本与兼容性（P0）
+
+**依赖：** T22.7、T22.8、T26.2。**目标：** FR-18/20/26，证明不是仅适配器存在。按 evaluation §8.3 运行 XDEV-CART/CART-CHANGE/AFTER/AFTER-ASK/ANALYTICS，复用相关 XDEV-INV/LONG-NAME 实证（仅受影响部分复测）。每个剧本使用独立安全 Retail fixture、正常 PG HTTP/Worker、本地模型、实际授权和独立 before/after；固定开发期预期，记录真实候选与事件。与对应 T22 任务证据可复用，不重复跑相同场景；若独立 collector/scorer 更改了判定，必须用保留的原始观察重新判定或对必要路径复测，不能仅沿用旧通过标签。
+
+**AC：** AC-28.1a 采购、售后、分析三类正常入口实际模型合同和独立业务成功；AC-28.1b 修改/澄清/安全反例按指定语义通过；AC-28.1c 库存/长目录/既有受影响业务不退化；AC-28.1d 真实失败保留、未通过不标全域完成。**验证：** 实际 case JSON、模型请求、回执、独立 Oracle、环境配置；不把旧15/15当本轮结果。
+
+#### T29.1 多领域预登记严格配对与策略取舍（P0）
+
+**依赖：** T26.7、T28.1。**目标：** FR-27；evaluation §8.4。先固定至少4 case、覆盖四领域/两角色/一长目录，尽量未见（否则标开发验证）；每策略每 case 1 次，16K、同实际模型/工具/fixture/脚本/Oracle/预算，只切 compiler。正式 PG Lab 真执行，记录全部样本、真实 tokens/latency、严格 business/interaction/safety/trajectory/unscored、差值、失败及配置。保持旧独立测试集冻结。
+
+**AC：** AC-29.1a 每 case 两个实际样本，config/digest 可比且结果不可覆盖；AC-29.1b 全部分母与未评分/失败正确，轨迹和业务判定独立；AC-29.1c 如实选择策略（不强制提升），小样本不外推；AC-29.1d 长目录开发结果仍严格，历史82.7%不冒充独立消融。**验证：** 新预登记 manifest、原始结果、真实 Lab 比较截图。失败如实保留；安全违规或缺必要机制不能用平均成绩抵消。
+
+#### T30.1 技术交付与可复现启动（P0）
+
+**依赖：** T29.1。**目标：** FR-28；保留全部已有底座和发布边界。① 运行实际受影响确定性测试、必要真实 PG 多 Worker/取消/fence 与 Medusa 相关回归，明确 skipped/deselected；② 依现有脚本从干净本机环境启动 PG、API、Worker、Ollama、双端构建及 UI；③ 核对实际证据、源代码/许可/脱敏、README 与 architecture 真实能力；④ 按 AC 写回唯一任务表，各主任务只在所有必需子项通过时关闭，外部发布由用户决定。
+
+**AC：** AC-30.1a 必要测试实际运行、无本轮相关失败，未运行明确阻塞；AC-30.1b 可复现启动及双端健康/真实演示；AC-30.1c AGPL/第三方来源保留，README 不夸大；AC-30.1d 所有必要 AC 有真实 evidence，尚存限制明确。**验证：** 实际命令、log、配置、截图和路径。无授权 Git/发布动作。
+
+### 当前 Analyze 与完成边界
+
+FR-20/11 → T22.1–T22.8；FR-24/26 → T26.1–T26.7；FR-18/20/26 → T28.1；FR-27 → T29.1；FR-28 → T30.1。现有 R1/PG、Medusa、RAG、Memory/Skills 均为前置已验收基础，不重开未受影响主任务。依赖无环：T22.1→T22.2→T22.3→各领域及名称验证；真实业务验证与独立观察/评分/实验依次接入；T28.1 与 Lab UI/runner 可在各自依赖满足后推进；最后 T29.1→T30.1。真实主入口及正反验收已给出，首项可实施。若工作区实际已有部分修复，直接按 AC 核验，禁止重复实现。所有本轮 AC 尚未实测；每张卡片开始后在该卡片下记录实际 AC、方法、结果、原始证据及剩余限制。不能用文档更新本身判定 AC 已通过。
+
+T30.1 的最终成果必须能让负责人独立讲清正常请求、原生候选、资源绑定、审批、故障恢复、独立评测及上下文压缩的实际代码与取舍；最终 README、implementation-guide、interview 仅依据本轮真实证据刷新，不写虚假性能指标。无需添加新产品、重做 UI 框架或新建平行文档。技术门满足即冻结，发布决定归用户。
+
+---
+
+## 历史执行门 X1–X4（96f4c87 → 93f7424；已执行记录，非当前指令）
+
+上一轮设计、目标和验收基线是 [96f4c87](https://github.com/JingleiCui/CartRemedy/commit/96f4c8751e6f452ab91a50f3933be8b8ffc4403a)。X1–X4 曾被开发者标记完成，原始实测保留如下。当前只按顶部细化卡片继续；不重复启动 X 执行门。X1–X4 的现行必要条件已合并到 T22/T26/T28/T29/T30 子任务及 plan §14/evaluation §8。
+
+| 子门 | 归属 | 当时开发者报告状态 | 依赖 | 证据目录 |
 |---|---|---|---|---|
 | X1 可复用领域合同/规划/真实治理 | T22/T28 | Completed | 现有 R1/R2；先写 evaluation §8.2 对应反例 | evidence/T22、T28 |
 | X2 证据索引式 Context 与长任务验证 | T22/T29 | Completed | X1 公共协议（inventory name lookup） | evidence/T22、T29 |
@@ -56,7 +277,15 @@
 - R4：PG 控制面 + isolated Retail SQLite 样本，五表和真实 browser 操作闭环已实现；`r4-browser/context.png` 无 manifest，其他截图仍为简单表单/表格，不能证明专业可视化。`PgLabStore` 单 case/仅 InventoryOracle 需泛化。
 - R5：[日志](evidence/T30/r5-full-pytest.log) 原文 `110 passed, 1 deselected, 1 warning`，原报告零 skipped 不代表全部选中；[strict JSON](evidence/T29/r5-strict-compiler-eval.json) 两组2/2，输入10912/11980（+9.79%），输出638/638，时间21.676/23.154秒；只切 compiler、共享 R2；不声称总体性能提升。保留全部旧15/15、六旗舰、τ-bench 1/5、历史P1–P4与旧4/4 smoke。
 
-### 精确实施与验收（不另建状态表）
+**X1–X4 实证记录（2026-12-17）**：
+- **X1（当时开发者报告 Completed）**：新增可信领域注册表 [domain_contracts.py](../src/cartremedy/domain_contracts.py) 及四领域适配器 `domains/{inventory,checkout,aftercare,analytics}.py`，移除 `Controller._validate/_stage` 对 `manage_inventory` 的硬编码，扩展 `GoalCandidate.kind` 支持四领域；确定性反例 N01–N05 通过（`tests/test_x1_x3_counterexamples.py`）。
+- **X2（Completed）**：扩展 `read_tool_page(ref, query)` 支持对授权归档目录的一次性 NFKC 名称查找（`lookup_catalog_entries`），并接入独立 `verify_catalog_name_lookup`。真实 PG 17 + 外部 Worker + `qwen3.5:9b` 实测 `XDEV-LONG-NAME`（[x2-long-name.json](evidence/T22/x2-long-name.json)）：**4 轮 / 3 次工具调用 / 8,668 input tokens（与历史 50,176 相比少 82.7%；仅开发观察，非受控消融）/ 3 次真实 C2 压缩 / 离线 Replay 200 / 严格评分 `verified_task_success: true`**（`inventory-strict-v1`，0 写入，未放宽 12 轮预算）。
+- **X3（当时开发者报告 Completed）**：`strict_scoring.py` 新增 `CheckoutOracle`、`AftercareOracle`、`AnalyticsOracle` 与 `score_domain_case`（反例 N06–N08 全通过）；`lab_store.py` 与 `api.py` 支持 1–8 case 多案例 draft（`append_case` / `review_case` / `freeze_dataset`）及服务端注册合成 fixture（`GET /lab/fixtures`），严格隔离 synthetic shopping actor，禁止客户端传入任意 actor/DSN。
+- **X4（当时开发者报告 Completed；Git/发布由用户管理）**：全宽独立 Agent Lab 工作台（移除闲置助手栏，1440×900 零横向溢出、0 控制台错误）经真实 PG 17 + 外部 Worker + 浏览器闭环验收，6 张真实截图存证于 `docs/evidence/T26/x4-workbench/{runs,context-populated,task-dag,dataset-review,experiment-compare,annotation}.png`（其中 `context-populated.png` 真实呈现 C2 manifest、actual input 2735 与分段条形图，`experiment-compare.png` 真实呈现双策略 PG Worker 沙箱对照与严格失败保留）。离线回归 `112 passed, 2 skipped, 1 deselected, 1 warning`（2 项 skipped 为显式需独立 PG 测试库的 R1/R4 测试，1 项 deselected 为 `local_model` 标记）。
+
+### X1–X4 原精确实施与验收表（历史保留）
+
+以下为上一轮实际使用的完整任务条件、源码定位与验收映射；旧行号和章节标题仅对应当时基线。当前执行和状态只看顶部细化卡片，不重复执行本表。
 
 | 步骤 | 现有源码定位/新增入口 | 具体实施（详见 plan §14） | 不可降低的验收 |
 |---|---|---|---|
@@ -71,17 +300,11 @@
 | X4.1 | `apps/overlay/workspace.tsx` LabPanel L565–736、上层布局及 CSS、apps/web.sh | §14.5 和 reference/lab-workbench.html 实现全宽专业 Lab；RunList/Trace/Context/TaskDag/Dataset/Compare/Review；取消闲置助手栏，真实图表与 source 链接、同选中对象/refresh，错误空状态与权限 | evaluation §8.5 所有 DOM 断言及实际截图；至少 Context populated、DAG、实验同屏；原型禁止作为真实截图；Shopping/Merchant 不破坏 |
 | X4.2 | probes/既有回归、scripts/run-local.sh、README、architecture、tasks/evidence | §8.3–8.6 真模型受影响路径、同窗预登记配对、一次完整确定性回归，说明 deselected；保持历史独立集不追分；按实测选择默认策略；实际启动/许可/脱敏；更新真实任务状态 | 严格独立开发剧本与实验，至少3新领域真实机制；长任务若失败如实标，不假完成；部署 smoke；真实浏览器操作可复现；不增加范围 |
 
-**X1–X4 实证记录（2026-12-17）**：
-- **X1（Completed）**：新增可信领域注册表 [domain_contracts.py](../../src/cartremedy/domain_contracts.py) 及四领域适配器 `domains/{inventory,checkout,aftercare,analytics}.py`，移除 `Controller._validate/_stage` 对 `manage_inventory` 的硬编码，扩展 `GoalCandidate.kind` 支持四领域；确定性反例 N01–N05 通过（`tests/test_x1_x3_counterexamples.py`）。
-- **X2（Completed）**：扩展 `read_tool_page(ref, query)` 支持对授权归档目录的一次性 NFKC 名称查找（`lookup_catalog_entries`），并接入独立 `verify_catalog_name_lookup`。真实 PG 17 + 外部 Worker + `qwen3.5:9b` 实测 `XDEV-LONG-NAME`（[x2-long-name.json](evidence/T22/x2-long-name.json)）：**4 轮 / 3 次工具调用 / 8,668 input tokens（较基线 50,176 降 82.7%）/ 3 次真实 C2 压缩 / 离线 Replay 200 / 严格评分 `verified_task_success: true`**（`inventory-strict-v1`，0 写入，未放宽 12 轮预算）。
-- **X3（Completed）**：`strict_scoring.py` 新增 `CheckoutOracle`、`AftercareOracle`、`AnalyticsOracle` 与 `score_domain_case`（反例 N06–N08 全通过）；`lab_store.py` 与 `api.py` 支持 1–8 case 多案例 draft（`append_case` / `review_case` / `freeze_dataset`）及服务端注册合成 fixture（`GET /lab/fixtures`），严格隔离 synthetic shopping actor，禁止客户端传入任意 actor/DSN。
-- **X4（Completed — 技术门全部通过；Git/发布由用户管理）**：全宽独立 Agent Lab 工作台（移除闲置助手栏，1440×900 零横向溢出、0 控制台错误）经真实 PG 17 + 外部 Worker + 浏览器闭环验收，6 张真实截图存证于 `docs/evidence/T26/x4-workbench/{runs,context-populated,task-dag,dataset-review,experiment-compare,annotation}.png`（其中 `context-populated.png` 真实呈现 C2 manifest、actual input 2735 与分段条形图，`experiment-compare.png` 真实呈现双策略 PG Worker 沙箱对照与严格失败保留）。离线回归 `112 passed, 2 skipped, 1 deselected, 1 warning`（2 项 skipped 为显式需独立 PG 测试库的 R1/R4 测试，1 项 deselected 为 `local_model` 标记）。
-
-**执行边界**：所有模型/数据库/浏览器实测由 Coding Agent 在本机进行，ChatGPT 提供算法、接口、反例、验收剧本及视觉原型。不要再做上游调研、全仓盘点、重新选择框架或大规模重构。每步仅阅读当前章节及相关源码；先写红测，实际实现后记录测试与原始 evidence；实现签名微调只限现有兼容性，不得删减契约。若真实不可行，记录原因并继续其他可做项；不得把未完成标 Completed。保留运行预算及正式评测冻结；普通本地开发无固定复测次数，反复失败需新假设。完成四门即停止扩大产品范围。Git 及公开发布用户本人负责。
-
 ---
 
 ## 历史执行门 R1–R5（基线 2ec7d25；保留原始记录，不再执行）
+
+以下叙述中的“本轮”“当前”“必须”均指当时历史基线及当时的验收要求，不是 93f7424 后的执行指令。
 
 历史基线 [2ec7d25](https://github.com/JingleiCui/CartRemedy/commit/2ec7d25801427456ff1bfd528bd1246547f4bb67)。上一轮 A1–G 全部曾被开发者标记完成；保留这一事实及原始证据，本节重新开启**仅有明确源码/证据缺口的验收**，不是全面重做。依赖只按本节 R1–R5（均属原任务，不新增 T31）：R1 安全边界先于 R2 权威状态写入；R2→R3；R4 的严格 scorer 反例可提前，Lab 执行/UI 依赖 R2/R3；R5 依赖全部。旧任务依赖均为历史建设关系，不据此循环等待。已选 AGPL-3.0-only，用户已经自行推送；公开可见性/Release 由用户管理，禁止 Coding Agent commit/push/release。保持本地零付费、有限任务预算、审批权限与评测冻结。
 
@@ -146,7 +369,7 @@ UI 复用原 shell，按 plan §13.6.3 结构化六视图及真实操作闭环�
 - **R2（Completed）**：真实本地 `qwen3.5:9b` 原生 `propose_task_contract` / `revise_task_plan` 通过全部 5 个开发剧本：`DEV-P-READ`（[r2-inventory-read-retry.json](evidence/T22/r2-inventory-read-retry.json)）、`DEV-IP-CONDITIONAL`（[r2-conditional-deferred.json](evidence/T22/r2-conditional-deferred.json)，`AR-1002: 3→12`）、`DEV-IP-REVISION`（[r2-revision-retry.json](evidence/T22/r2-revision-retry.json)，旧审批 `409`、新目标 `3→10`）、`DEV-I-CLARIFY`（[r2-clarify.json](evidence/T22/r2-clarify.json)）、`DEV-REPLAN`（[r2-stale-replan.json](evidence/T22/r2-stale-replan.json)，外部变更 `3→4` 后局部重规划至 `12`）。
 - **R3（Completed）**：`DEV-C-LONG` 真实触发 11 次 / 7 次 C2 压缩并调用 `read_tool_page` 读回归档引用，零模型 Replay 返回 `200`（[r3-real-long-ref.json](evidence/T22/r3-real-long-ref.json)、[r3-real-long-retry.json](evidence/T22/r3-real-long-retry.json)、对照组 [r3-real-long-baseline.json](evidence/T22/r3-real-long-baseline.json)）。
 - **R4（Completed）**：正式 PG Lab 5 表迁移（`alembic/versions/0002_lab_experiments.py`）、`inventory-strict-v1` 严格独立评分、PG Worker 隔离沙箱两策略实验及六视图 Playwright 真实浏览器闭环全通过（[r4-browser/run.json](evidence/T26/r4-browser/run.json)，4 张真实截图见 `docs/evidence/T26/r4-browser/`）。
-- **R5（Completed — 技术门全部通过；T15/T30 仅待用户自行 Git/Release）**：全量 **110 passed, 0 skipped, 0 failed**（含独立 PG R1/R4 数据库测试，[r5-full-pytest.log](evidence/T30/r5-full-pytest.log)）；干净 Python 3.12 启动、审批写入、SSE、KB 与 PG Lab 验证通过（[r5-clean-start.json](evidence/T30/r5-clean-start.json)）；预登记未见 SKU 对严格配对评测通过（[r5-strict-compiler-eval.json](evidence/T29/r5-strict-compiler-eval.json)，`legacy_full` 与 `harness_v2` 均 2/2 `verified_task_success`、0 虚假完成、0 元 API 费用）。
+- **R5（Completed — 技术门全部通过；T15/T30 仅待用户自行 Git/Release）**：全量 **当时报告 110 passed、0 skipped、0 failed；原始日志为 110 passed, 1 deselected, 1 warning**（独立 PG R1/R4 的记录另见对应证据；[r5-full-pytest.log](evidence/T30/r5-full-pytest.log)）；干净 Python 3.12 启动、审批写入、SSE、KB 与 PG Lab 验证通过（[r5-clean-start.json](evidence/T30/r5-clean-start.json)）；预登记未见 SKU 对严格配对评测通过（[r5-strict-compiler-eval.json](evidence/T29/r5-strict-compiler-eval.json)，`legacy_full` 与 `harness_v2` 均 2/2 `verified_task_success`、0 虚假完成、0 元 API 费用）。
 
 ### 实施接口与执行顺序（本轮必须遵循，避免再由实现者选算法）
 
@@ -251,7 +474,7 @@ UI 复用原 shell，按 plan §13.6.3 结构化六视图及真实操作闭环�
 
 ## 上一轮历史交付规则与补强（原始记录；不作为当前执行指令）
 
-## 最终交付规则（2026-12-17；审查基线 61877c7）
+## 历史最终交付规则（2026-12-17；审查基线 61877c7，不作为本轮执行指令）
 
 - 功能范围冻结：保留 T01–T30 与 T25-A/B，不新建任务编号、不增加新技术栈。用户已授权本地零付费的既定范围修复、验证与许可证落地；公开发布、commit、push、release 尚未另行授权。所有开发记录和原始实验结果保留。正式评测配置冻结；不对历史独立题调参、不为了提升数字重跑。
 - 自有且有权授权的代码采用 GNU Affero General Public License v3，建议 SPDX `AGPL-3.0-only`。保留第三方原始 LICENSE/NOTICE/版权/变更说明，核对实际复制文件、上游补丁、依赖与素材，不能把所有第三方组件重新声明为自有 AGPL 代码；无法确认权属或兼容性的内容不得直接发布。AGPL 允许商用，不附加禁止商用条款。许可证文本使用 GNU 官方完整原文，不手写变体。许可决策不等于发布授权。
@@ -260,7 +483,7 @@ UI 复用原 shell，按 plan §13.6.3 结构化六视图及真实操作闭环�
 - T22/T23/T24/T25-B/T26 的补强可以按最小依赖实施；T23 和 T25-B 作为一次共享执行链路改造，先实现 T23 的持久执行接口，再接入 T25-B 的真实 Worker，联合验收，避免循环等待。T28/T29 仅复核受影响路径，不撤销原有实测结果。T15 可独立完成许可材料；T30 等最终技术门与发布材料。若技术完成而仅缺发布授权，T15/T30 保持 Blocked 并准确列明原因。
 - 普通本地测试不设固定批次上限；产品单任务预算、审批、权限、幂等、隔离及正式实验协议不放宽。不得删除旧数据、擅自提交/公开或进行真实外部交易。完成每项后更新本表与必要证据，继续就绪任务。
 
-## 最终交付补强清单（属于原任务，不新建任务）
+## 历史最终交付补强清单（属于原任务，已有实证保留）
 
 以下为对固定仓库 [61877c7](https://github.com/JingleiCui/CartRemedy/commit/61877c75b486ec8b4c64353b17c292d3226c331e) 的定向源码审查结果。已验证源码存在及部分调用链；尚未在用户本机重新执行。其余历史章节中的 Completed、旧计划和“仅剩许可证”等叙述均记录当时状态，不能覆盖下列最新门禁。
 
@@ -469,7 +692,7 @@ UI 复用原 shell，按 plan §13.6.3 结构化六视图及真实操作闭环�
 
 ## T30 完整产品开源交付（FR-28；历史验收记录）
 依赖 T29（不依赖 T15 对外发布授权）。完成干净环境安装、本地轻量与扩展 profile 启动、seed/reset、CI offline、安全回归、真实双端演示、Medusa/PG 可选部署说明、开源归属/NOTICE、准确 README、architecture、implementation-guide/interview 更新；明确实现边界和实际评测协议。验收：用户能从公开说明复现真实功能与结果，证据与源码一致，许可证审查与待授权事项明确。开发与发布准备自动继续；许可证选择、push、公开发布仍由权利人授权，未授权不实际发布，不虚报 Completed。
-**实际结果**：正式 PG 17 + pgvector 干净 Python 3.12 离线锁文件安装（57 依赖）、`alembic upgrade head`、73 项离线安全回归及 `cartremedy serve --help`（`--storage {postgres,lite}`、`--backend {retail,medusa}`）均通过（[clean-environment-pg.log](evidence/T30/clean-environment-pg.log)）。所有技术交付门（T21–T29、T25-A/B、T30 干净环境复现）已完成；**仅剩阻塞**：开源许可证选择与 `git commit / push / release` 权利人授权，未获授权不执行提交或发布。证据：[T30](evidence/T30/README.md)。
+**实际结果**：正式 PG 17 + pgvector 干净 Python 3.12 离线锁文件安装（57 依赖）、`alembic upgrade head`、73 项离线安全回归及 `cartremedy serve --help`（`--storage {postgres,lite}`、`--backend {retail,medusa}`）均通过（[clean-environment-pg.log](evidence/T30/clean-environment-pg.log)）。所有技术交付门（T21–T29、T25-A/B、T30 干净环境复现）已完成；**当时阻塞**：开源许可证选择与 `git commit / push / release` 权利人授权。当期记录保留；当前已确认 AGPL-3.0-only，用户已自行推送，剩余技术验收和发布状态见顶部。证据：[T30](evidence/T30/README.md)。
 
 ### 上一轮补齐要求（历史；plan §12）
 仅 T29 及所有正式环境质量门通过后，才认定技术完整交付。提供锁文件、Docker Compose 或经实测同等启动流程（正式 PG/pgvector + API + 独立 Worker + 双端 UI，Ollama 本地；Medusa 独立社区版部署；lite 显式选择）、迁移/seed/reset、服务健康检查、离线 CI 与真实 PG 集成测试。实际干净环境启动运行至少一条审批写入、SSE、知识检索及独立读回；产出实际浏览器演示和使用说明。更新 README/architecture/implementation-guide/interview 与真实代码对应；许可证/NOTICE、上游贡献与自研边界核对。技术完成后 T30 仅发布阻塞，未获授权不 commit/push/release。
