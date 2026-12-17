@@ -59,8 +59,12 @@ def contains_remote_schema(schema):
 
 RESULT_PAGE = "read_tool_page"
 RESULT_PAGE_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["ref", "offset"],
-    "properties": {"ref": {"type": "string", "maxLength": 100}, "offset": {"type": "integer", "minimum": 0}},
+    "type": "object", "additionalProperties": False, "required": ["ref"],
+    "properties": {
+        "ref": {"type": "string", "maxLength": 100},
+        "offset": {"type": "integer", "minimum": 0},
+        "query": {"type": "string", "minLength": 1, "maxLength": 200},
+    },
 }
 
 
@@ -133,7 +137,7 @@ class Controller:
         return [tool.native_schema() for tool in self.registry.permitted(self.principal.role)
                 if self.selected is None or tool.name in self.selected] + [{
                     "type": "function", "function": {"name": RESULT_PAGE,
-                        "description": "Read an archived tool result. Copy its complete ref including all colon-separated parts; never use the task ID as the ref.",
+                        "description": "Read an archived tool result. Pass ref + query (product name or SKU) to look up matching entries across the entire archived catalog in ONE call, or pass ref + offset for raw character paging. Copy the complete ref including all colons.",
                         "parameters": RESULT_PAGE_SCHEMA},
                 }]
 
@@ -210,7 +214,8 @@ class Controller:
         if not Draft202012Validator(RESULT_PAGE_SCHEMA).is_valid(call.arguments):
             return {"status": "invalid_schema"}
         reference = call.arguments["ref"]
-        offset = call.arguments["offset"]
+        offset = int(call.arguments.get("offset", 0))
+        query = call.arguments.get("query")
         with self.storage.connection() as conn:
             rows = conn.execute(
                 "SELECT payload FROM events WHERE task_id=? AND type='tool_result'",
@@ -220,6 +225,23 @@ class Controller:
         if not row:
             return {"status": "not_found"}
         value = row["payload"]
+        if query:
+            from .domains.inventory import lookup_catalog_entries
+
+            parsed = json.loads(value)
+            data = parsed.get("data", {}) if isinstance(parsed, dict) else {}
+            entries = data.get("listings") or data.get("products") or (data if isinstance(data, list) else None)
+            if not isinstance(entries, list):
+                return {"status": "not_a_catalog_archive", "ref": reference}
+            result = lookup_catalog_entries(entries, query)
+            return {
+                "status": "ok",
+                "data": {
+                    "ref": reference,
+                    "full_scan_count": len(entries),
+                    "lookup": result,
+                },
+            }
         end = min(len(value), offset + 1000)
         return {"status": "ok", "data": {"ref": reference, "content": value[offset:end],
                                          "next_offset": end if end < len(value) else None}}
@@ -288,9 +310,10 @@ class Controller:
         if not self.registry.valid(call.name, call.arguments):
             return {"status": "invalid_schema", "detail": self.registry.first_error(call.name, call.arguments)}
         if tool.version is not None and task.intent_deltas and task.intent_deltas[-1].source == "model_structured":
-            from .planner import guarded_inventory_step
+            from .domain_contracts import DOMAIN_REGISTRY
 
-            if call.name != "manage_inventory" or guarded_inventory_step(task.plan, call.arguments) is None:
+            avail = {t.name for t in self.registry.permitted(self.principal.role)}
+            if DOMAIN_REGISTRY.match_ready_effect(task, self.principal, avail, call.name, call.arguments) is None:
                 return {"status": "prerequisite_unmet", "reason": "write_without_ready_guard"}
             return None
         if tool.version is not None and task.plan:
@@ -327,21 +350,23 @@ class Controller:
             state_obj = TaskState.model_validate_json(task["state"])
             planned = None
             if state_obj.intent_deltas and state_obj.intent_deltas[-1].source == "model_structured":
-                from .planner import guarded_inventory_step
+                from .domain_contracts import DOMAIN_REGISTRY
 
-                planned = guarded_inventory_step(state_obj.plan, call.arguments)
+                avail = {t.name for t in self.registry.permitted(self.principal.role)}
+                planned = DOMAIN_REGISTRY.match_ready_effect(state_obj, self.principal, avail, tool.name, call.arguments)
                 if planned is None or tool.name != planned.action_type:
                     raise Rejected("write_without_ready_guard")
-                entries = [entry for item in preview.get("items", []) for entry in item.get("change", {}).get("items", [])]
-                read_steps = [step for step in state_obj.plan if step.id in planned.dependency_ids
-                              and step.target_ref == planned.target_ref]
-                latest_version = (versions.get(planned.target_ref) or {}).get("revision")
-                if (not any(step.condition.get("inventory_revision") == latest_version for step in read_steps)
-                        or len(entries) != 1 or entries[0].get("target") != planned.target_ref
-                        or entries[0].get("after") != planned.condition["target_stock"]
-                        or not isinstance(entries[0].get("before"), (int, float))
-                        or entries[0]["before"] >= planned.condition["stock_below"]):
-                    raise Rejected("guard_version_changed")
+                if tool.name == "manage_inventory":
+                    entries = [entry for item in preview.get("items", []) for entry in item.get("change", {}).get("items", [])]
+                    read_steps = [step for step in state_obj.plan if step.id in planned.dependency_ids
+                                  and step.target_ref == planned.target_ref]
+                    latest_version = (versions.get(planned.target_ref) or {}).get("revision")
+                    if (not any(step.condition.get("inventory_revision") == latest_version for step in read_steps)
+                            or len(entries) != 1 or entries[0].get("target") != planned.target_ref
+                            or entries[0].get("after") != planned.condition["target_stock"]
+                            or not isinstance(entries[0].get("before"), (int, float))
+                            or entries[0]["before"] >= planned.condition["stock_below"]):
+                        raise Rejected("guard_version_changed")
             body = canonical({
                 **({"plan_step_id": planned.id, "goal_ids": planned.goal_ids, "plan_revision": state_obj.plan_revision} if planned else {}),
                 "proposal_id": proposal_id, "idempotency_key": call.call_id, "task_id": self.task_id,

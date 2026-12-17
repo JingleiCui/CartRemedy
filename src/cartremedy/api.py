@@ -550,6 +550,49 @@ def create_app(
     class ExperimentReview(InventoryOracle):
         sandbox_approval: SandboxApproval | None = None
 
+    class AppendCaseRequest(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        source_task: str | None = None
+        fixture_id: str | None = None
+
+    class ReviewCaseRequest(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        oracle: dict
+        sandbox_approval: SandboxApproval | None = None
+
+    @app.get("/lab/fixtures")
+    def list_lab_fixtures(principal: Actor):
+        from .lab_store import SYNTHETIC_FIXTURES
+
+        formal_lab(principal)
+        return {"fixtures": [
+            {"fixture_id": f["fixture_id"], "domain": f["domain"], "role": f["role"], "text": f["text"]}
+            for f in SYNTHETIC_FIXTURES.values()
+        ]}
+
+    @app.post("/lab/datasets/{dataset_id}/{version}/cases", status_code=201)
+    def append_lab_case(dataset_id: str, version: int, req: AppendCaseRequest, principal: Actor):
+        return lab_operation(
+            formal_lab(principal).append_case, principal, dataset_id, version,
+            source_task=req.source_task, fixture_id=req.fixture_id,
+        )
+
+    @app.post("/lab/datasets/{dataset_id}/{version}/cases/{case_id}/review")
+    def review_lab_case(dataset_id: str, version: int, case_id: str, req: ReviewCaseRequest, principal: Actor):
+        from .lab_store import parse_oracle_spec
+
+        try:
+            oracle = parse_oracle_spec(req.oracle)
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail=f"invalid_oracle:{exc}") from exc
+        return lab_operation(
+            formal_lab(principal).review_case, principal, dataset_id, version, case_id, oracle, req.sandbox_approval,
+        )
+
+    @app.post("/lab/datasets/{dataset_id}/{version}/freeze-all")
+    def freeze_lab_all(dataset_id: str, version: int, principal: Actor):
+        return lab_operation(formal_lab(principal).freeze_dataset, principal, dataset_id, version)
+
     @app.post("/lab/datasets/{dataset_id}/{version}/freeze")
     def freeze_lab(dataset_id: str, version: int, review: ExperimentReview, principal: Actor):
         oracle = InventoryOracle.model_validate(review.model_dump(exclude={"sandbox_approval"}))

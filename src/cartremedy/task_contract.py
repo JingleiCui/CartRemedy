@@ -21,7 +21,7 @@ TOOL = "propose_task_contract"
 
 class GoalCandidate(Record):
     id: LocalId
-    kind: Literal["inventory_stock", "unresolved"]
+    kind: Literal["inventory_stock", "checkout_bundle", "aftercare_item", "analytics_stock", "unresolved"]
     objective: Snippet
     source: Snippet
     resource: LocalId | None = None
@@ -260,12 +260,36 @@ async def prepare_task_decision(provider, registry, principal, task, text, sourc
 
 
 def inventory_answer_matches(answer, expected):
-    """Require each visible answer line to associate the exact SKU with its count."""
+    """Require each visible answer entry to associate the exact SKU with its exact integer stock count (same-line or scoped SKU block; rejects swapped/missing counts)."""
+    all_lines = answer.splitlines()
+    any_sku = re.compile(r"\bAR-\d{4}\b", re.I)
+    stock_line = re.compile(r"(?:stock|count|available|库存|现货)\D*(\d+)\b", re.I)
     for sku, count in expected.items():
         pattern = rf"(?<![\w-]){re.escape(sku)}(?![\w-])"
-        lines = [line for line in answer.splitlines() if re.search(pattern, line, re.I)]
-        if not lines or any(re.findall(r"(?<![\w-])\d+(?![\w-])", re.sub(pattern, "", line, flags=re.I))
-                            != [str(count)] for line in lines):
+        matched_indices = [i for i, line in enumerate(all_lines) if re.search(pattern, line, re.I)]
+        if not matched_indices:
+            return False
+        sku_ok = False
+        for idx in matched_indices:
+            line = all_lines[idx]
+            nums = re.findall(r"(?<![\w-])\d+(?![\w-])", re.sub(pattern, "", line, flags=re.I))
+            if nums:
+                if nums != [str(count)]:
+                    return False
+                sku_ok = True
+            else:
+                # Multi-line bullet block: scan subsequent lines until blank line or next SKU
+                found_counts = []
+                for follow in all_lines[idx + 1 : idx + 6]:
+                    if not follow.strip() or any_sku.search(follow):
+                        break
+                    m = stock_line.search(follow)
+                    if m:
+                        found_counts.append(m.group(1))
+                if found_counts != [str(count)]:
+                    return False
+                sku_ok = True
+        if not sku_ok:
             return False
     return bool(expected)
 

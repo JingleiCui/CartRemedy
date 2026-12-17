@@ -129,7 +129,7 @@ def compile_request_context(
                     "tool_name": msg.get("tool_name"),
                     "preview": msg["content"][:180],
                     "ref": ref, "source": {"task_id": evidence_scope}, "next_offset": 0,
-                    "note": "Use read_tool_page with the complete ref value, including every colon, and next_offset. The source task ID is not the ref.",
+                    "note": "Use read_tool_page with the complete ref (including colons) and query='<product name or SKU>' to look up matching catalog entries in one call, or pass next_offset for raw paging. The source task ID is not the ref.",
                 }
                 compiled[idx] = {**msg, "content": json.dumps(stub, ensure_ascii=False)}
                 archived_count += 1

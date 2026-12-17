@@ -1,5 +1,7 @@
 # CartRemedy 技术实施计划
 
+当前实施规范为 §14（基线 96f4c87）。前文记录既有建设方案和历史验收；相同模块冲突以 §14 为准。只实施 tasks.md X1–X4。
+
 **当前执行版本：基线 2ec7d25，§13 为最新精确算法与接口规范。** §1–12 保留完整产品范围、既有架构与前轮设计；其中 168d86b、81 项回归及旧实施顺序是历史基线。与 §13 冲突时以 §13 和 tasks 顶部 R1–R5 为准，不重复已正确实现功能。
 
 ## 1. 产品目标、基线与最终实施顺序
@@ -228,7 +230,7 @@ Failure Analysis：分类至少包含 intent/constraint、context overflow/loss�
 
 本轮干净启动补齐 Retail 固定检出、Node/npm 前端 build、数据库健康等待、API/Worker readiness 与真实浏览器操作；THIRD_PARTY_NOTICES 以 upstream/manifest.toml 的 commerce-agents 固定 commit、Apache-2.0 及实际依赖许可为准，不沿用错误仓库名。实际 architecture 与 README 只在真实验证后同步；学习手册与最终展示文案由 ChatGPT 依据最终源码制作。
 
-## 13. 精确实施设计（当前基线 2ec7d25，优先于前文相同模块的旧描述）
+## 13. 精确实施设计（历史基线 2ec7d25；与 §14 冲突时以 §14 为准）
 
 ### 13.1 技术目标、冻结边界与唯一调用链
 
@@ -414,3 +416,154 @@ Raw JSON 是折叠的 Advanced / Export 区域，而非主视图；错误需要�
 采用 evaluation §7 的严格独立 Oracle；在实现前固定 scorer 契约与反例。`gate_f_harness_eval.py` 原始报告和旧 scorer 冻结，不覆盖。评分器在 evaluator 进程/隔离 runner 独立读取真实业务前后、结构化结果及权限事件，不能接收 caller 根据状态计算的 passed 当业务真值。任务未完成、澄清、安全拒绝、失败分开，缺 oracle 为 unscored；安全违规独立检查所有事件及实际副作用。模型候选/Planner/摘要/重试的所有调用计入总预算与实际 usage。真实业务和互动分母预先登记；同一 case 独立重置 fixture、同16K模型配置/相同安全与工具/预算，两个策略只切被验证变量。legacy_full 若与候选共享 Intent/Planning，明确命名 compiler-only；不称旧全栈对照。不因为四个宽松 smoke 选择候选；短任务不增固定额外调用，复杂能力和长上下文须有实际证据。若更高 token 换来可复核正确性改善，报告成本取舍；无明确价值保留已验证默认，候选作为实验选项。绝不为了更好的数字调旧 T19/T29 或放宽分母。
 
 验收顺序：先实现 R1 安全反例及独立 scorer 的确定性真值表，后 R2、R3、R4；R4 前可先写 scorer 及 UI scope 隔离。R5 复用真实受影响案例：复杂组合+变更/澄清、真实长历史、已验证旗舰审批写、Medusa 断点、Lab 隔离实验。旧15/15、六旗舰、历史 benchmark 原配置结果保留。完成后再选择可合理冻结的新保留集（已接触的开发题不算独立），在未见样本上不追分；缺条件如实报告。执行门是质量标准，不以 Git 授权或 tests 数量代替。修正 run-local.sh PG readiness、Retail checkout 与 Node build 前置、API/Worker 配置、干净目录启动证据；不删现有用户库、不擅自发布。所有实现后的架构事实与结果由实际证据更新；README 和求职材料不得提前写成已实现。
+
+
+---
+
+## 14. 可扩展领域 Harness 与工程工作台深化（当前基线 96f4c87）
+
+本章是当前执行规范，覆盖 §13 中有关单一库存合同、单案例 Lab、Context 默认策略及页面布局的旧描述。原 R1–R5 已有实现与实测保留，不重新执行。新执行门 X1–X4 归属 T22/T26/T28/T29/T30，不新增主任务编号或产品版本。当前目标不是声称全面超过旗舰 Agent，而是证明可复用的领域协议、复杂任务实际完成和可操作工程工作台。具体反例与测试剧本见 evaluation §8。
+
+### 14.1 已核实基线及范围
+
+固定基线：[96f4c8751e6f452ab91a50f3933be8b8ffc4403a](https://github.com/JingleiCui/CartRemedy/commit/96f4c8751e6f452ab91a50f3933be8b8ffc4403a)。
+
+| 实际缺口 | 对应源码 | 本轮决策 |
+|---|---|---|
+| `GoalCandidate.kind` 只有 inventory_stock/unresolved；`needs_inventory_contract` 仅商家显式多 SKU；`prepare_task_decision` 提示针对库存 | task_contract.py L22–49、L94–260；intent.py L38–42；worker.py L92–111 | 保留真实原生候选，引入注册的类型化领域协议，至少库存、采购结账、条件售后、经营分析四个能力复用同一生命周期 |
+| `_validate`、`_stage` 对 model_structured 写入硬编码 `guarded_inventory_step` | governance.py L263–334；planner.py；verification.py L169–189 | 将匹配、前置依赖、审批读回从库存专例抽象为适配器契约；所有真实写仍走原 Controller，不能删除门禁 |
+| 长任务三次终态为 budget_exhausted、budget_exhausted、partial/unverified；归档分页占轮次；没有按名称识别的独立完成谓词 | context_compiler.py；governance.py `_read_page`；verification.py；T22/r3-real-long*.json | 引用式结构化查找、保留用户指定的完整扫描语义；绑定真实资源/事实及独立报告；原始历史和 Replay 保留 |
+| `InventoryOracle` 仅库存，`PgLabStore.execute` 仅单 case 与固定两策略；Lab PG 控制面，样本实际 SQLite | strict_scoring.py L11–150；lab_store.py L40–305；0002_lab_experiments.py | 保留已验证沙箱；版本化 Oracle registry，真正多案例运行；明确 scope/fixture/实际配置，绝不冒称 PG 样本 |
+| context.png 显示 No context manifest loaded；LabPanel 是商家页面表单与折叠 JSON | apps/overlay/workspace.tsx L565–736；T26/r4-browser/*.png；probes/r4_lab_browser.py L58–59 | 独立全宽工程工作台；数据驱动 trace、context、DAG、case 对照、审核；截图要有实际内容断言 |
+
+冻结已有 PostgreSQL、Ollama、Worker、RAG、Memory、Skills、事件、Medusa Adapter、15类业务。默认本地 Qwen3.5:9b、16K、现有产品预算；无需付费服务/新框架/新微服务。真实 Medusa 已支持的读写保持原安全边界，本轮不扩大 Medusa 售后能力。动态领域扩展正式验收优先 Retail PG；Lab 仍采用真实共享 runtime + 隔离 Retail SQLite，二者测试分开。除四领域外，已有促销、履约等业务继续原路径，不声称已升级为通用动态规划。自有代码 AGPL-3.0-only，第三方许可保留；用户自行 Git。
+
+### 14.2 X1：统一领域能力协议（T22）
+
+#### 14.2.1 接口与文件边界
+
+新增 `src/cartremedy/domain_contracts.py`：公共注册协议及严格 discriminated union，领域实现可拆至 `src/cartremedy/domains/{inventory,checkout,aftercare,analytics}.py`，避免四套 Runtime。`task_contract.py` 保持候选工具/预算/记录/提交的通用入口；现有库存函数移入或封装到 inventory adapter，旧 import 兼容。`runtime/state.py` 在现有 Goal/PlanStep/TaskState 上增加可选类型化字段，不新增第二份权威任务状态；旧 JSON 可以加载。`intent.py` 只负责 fast path 与选择候选能力集；`worker.py execute_turn_runtime` 将 structured_inventory 分支替换为已验证 contract 的通用分发；`planner.py` 保持 DAG、进展签名、局部修订原语；`governance.py Controller` 在真实工具验证、读推进、提案、审批和读回调用同一适配器；`verification.py` 提供独立业务 verifier。产品完成验证与 Lab oracle 共享可复用的只读观察组件，但预期值由各自独立来源提供，不共用 Agent 自评。
+
+| 接口（拟定名称） | 输入 | 必须输出/语义 |
+|---|---|---|
+| `DomainRegistry.resolve(kind, principal, registry)` | 目标类型、主体、实际 tool capability | 唯一可信 adapter，角色及后端不支持则明确拒绝；模型不能动态注册 |
+| `candidate_schema` / `available_goal_kinds` | 当前主体和合法工具 | 仅暴露注册且可用的类型化候选 Schema 与简洁能力说明 |
+| `validate_goal` / `validate_constraints` | 候选、原文 source span、父状态、只读资源目录 | 合法 typed goal、用户显式约束、未知信息；不读取 oracle、不写业务 |
+| `validate_plan` | typed goals、候选 DAG、已保留回执、合法 tools | 确切资源、依赖、条件、完成谓词；未知资源仅允许调查步骤 |
+| `observe_read` | step、实际 call args、原始 tool_result、evidence_id、scope/version | VerifiedFact 或 no_match；不能根据 tool 名字单独推进 |
+| `match_ready_effect` | 当前状态、真实 call arguments、最新 evidence | 唯一 ready step + effect fingerprint / prerequisite_unmet；一批多资源需逐项覆盖或拒绝 |
+| `validate_proposal` / `verify_effect` | frozen step、proposal、当前业务版本、授权 receipt、独立读回 | 安全执行门与已验证目标 IDs；部分效果只完成相应 step，未验证不得 succeeded |
+| `replan_scope` | 失效 evidence / 用户 delta / 无进展、当前 DAG | 受影响未完成子图、不可改的 completed receipt IDs；不扩大授权 |
+| `verify_completion` | 权威 goal、只读业务 snapshot、真实 evidence、结构化报告 | 每 goal 的 pass/fail/unresolved 及 reason/evidence；所有必需 goal 通过才能成功 |
+
+#### 14.2.2 统一 Goal Contract 的最小数据契约
+
+保留已有 ID/revision/source_message_id/target_ref/status；在 `Goal.predicate` 中使用 `kind` 与严格类型化 payload，生产读取时 `TypeAdapter` 验证，旧任意 dict 仅作为 legacy。PlanStep `action_type` 继续是真实注册 tool 或 host-only `verify`/`resolve`（不能由模型调用业务工具伪造）；`condition` 仅允许注册 guard 的参数。`PlanStep.goal_ids`、`target_ref` 及扩展 `resource_refs` 为 host 校验后资源；禁止只有模糊文本。可选 `contract_schema_version` 在 TaskState 中标记新协议；旧状态缺字段走 legacy，不假装模型结构化。
+
+| 公共记录 | 必要字段与约束 |
+|---|---|
+| Candidate | base_intent_revision、operation new/update、goals、constraints、questions、steps；至少一个目标；每个 goal 源自原始 message 的精确短引用或已验证 parent goal；候选 payload 有界（既有16KB），goal≤8、step≤16、单次修复≤1；未知资源使用 typed lookup spec，不能发明真实 ID |
+| Goal | id 由 host 生成；kind 属 registry；target_ref/lookup；params；source span；required；completion spec（仅注册谓词），不包含虚构的业务读回结果 |
+| Constraint | scope（task/goal/resource）、kind hard/preference、value 与 unit、source_message_id+source span、active+revision；金额整数 cents/USD、数量非负整数；授权不由模型生成 |
+| Question | question_id、goal_id、missing_field、allowed choices 或需用户明确输入、intent_revision；回答绑定合法资源与来源；无关回复不关闭 |
+| VerifiedFact | evidence_id、goal/step/resource ID、typed values、tool call id、source version/digest、observed time、scope、validity；仅由 host 从已成功授权的 tool 返回提取；不得把模型生成值作为事实 |
+| StructuredReport | 每个 goal_id、resource_ref、typed reported values、evidence_ids、provenance、result schema；模型通过 side-effect-free native `report_task_result` 或 host 从明确授权的 typed observation 生成（必须标 `host_verified`）；最终 UI 文本与该结果一一对应，不能用自由文本的数字集合证明关联 |
+
+候选中可声明删除/替换父 goal ID，不能凭 `operation=update` 重建全部目标。先在 host 侧保留未变目标与已完成回执，验证差量再提交；不确定引用时保留旧状态等待澄清。对于预算、允许退款、原始商品状态、数量等会改变实际效果的字段，必须能从用户明确文字或已确认父状态核对；source 字符串出现在用户原文仅是必要条件，非充分条件。规则能验证数值则交叉检查；不能明确验证的高风险字段必须通过可读合同/澄清获得用户确认，之后仍需要实际操作审批。模型把偏好提升为硬约束、遗漏用户显式硬约束、推测同意、请求超范围时拒绝候选。不能以扩大关键词表代替语义模型。
+
+#### 14.2.3 四领域的具体实现（以现有 Retail 接口为准）
+
+**A. Inventory / named catalog inventory**。保留现有 `inventory_stock`、`inventory_intent_limits`、`apply_inventory_revision` 及其五剧本。新增 name/query lookup（merchant `get_listings` 或 read-only `analyze_sales` 的合法目录查询）。读取 full catalog 时只在结果结构包含完整 listings 且范围确认为当前主体的目录后建立 catalog evidence；从条目提取 title/listing_id/stock。名称解析规范化 Unicode NFKC、大小写、空格，精确 ID 优先，唯一完全匹配其次，模糊匹配必须返回有限候选供模型/用户选择，不能在多个相似名称时猜。绑定 ID 后以当前单 SKU `get_listings` 或独立快照核验数量；报告中每个 title/ID 与 count 对应。条件补货仍严格 `stock_below`、`target_stock`，quantity=target-current，符合才提案，其他保持不变。资源版本变化重新调查，不执行旧数量；写门复用 existing fencing/approval。
+
+**B. Checkout / constrained bundle**。注册 `checkout_bundle`；payload：required_lines（SKU 或明确搜索条件、quantity、必要属性），可选替代条件（仅用户明确允许），max_total_cents（含运费；不能只校验商品小计），currency USD，cart_policy（保留无关条目默认；需要清理必须用户授权），purchase_requested 与 approval_required。模型候选产生 `find_products`/`get_product` → 每个绑定 SKU 的 `set_cart_quantity` → `get_cart` → `checkout` 的依赖图；查询结果先绑定准确 SKU，未验证 variant/stock/quantity 不可写。已有工具 schema：`set_cart_quantity(product_id,quantity)` 是设置目标数，不是增量；`checkout(max_total_cents)` 按真实 cart 及价格版本报价；每一处写都有单独真实 approval。每次 cart 写回读确认目标数量后推进对应 step，保留未授权无关 cart line；继续同一目标链（可以通过现有显式 continue_task，不必新增自动 UI 确认），不得重复已完成写。最后 `get_cart` 对实际 cart revision、必需品和已授权无关商品、总价含运费核验，才能 checkout。实际 `_checkout_quote` L274–299 自带库存/促销/运费/预算校验；禁止绕过。订单效果 oracle：新 owned order 恰好一个、商品数量多重集合与授权 cart 一致、实际 total_cents≤cap、cart 清空、库存差量精确、未授权订单/写为零。订单回执不等于全部目标满足；每个 line 必须满足约束。未请求购买只推荐时不生成写计划。
+
+**C. Aftercare / conditional exchange**。注册 `aftercare_item`；payload：owned order ref（未知先 list_orders/澄清），original SKU，requested_action（cancel/return/refund/exchange），replacement ref 或明确选项，fallback_refund（仅明确用户许可），original_condition（true/false/unknown，必须用户确认而非推断），policy requirement；必须同时绑定原订单行和 replacement 资源，不允许把 replacement SKU 当原 SKU。步骤：`list_orders`/`get_order`→`get_product`(原/替代)→`search_policy`/`retrieve_policy`→必要 `ask clarification`→ `aftercare`。对已确认订单/政策版本及 replacement 库存检查；有货同 family 合法 variant 才 exchange；缺货且明确允许 refund fallback 时按 `aftercare(action=exchange, refund_if_unavailable=true)` 由现有 `_aftercare_quote` 决定最终退款，不让模型自行假定退款金额；未许可则等待/澄清。非电子售后条件必须确认，交付日期不可编造；读取订单必须属于当前 actor。实际报价/审批版本沿 `_aftercare_version`。独立读回 `retail_state` 中该 order_id:original SKU 的 aftercare disposition、amount_cents、replacement_id、数量、policy_version；按实际业务规则校验订单状态（部分行售后不必改变整单状态）、exchange 库存扣减、refund 不产生 replacement 写；禁止跨订单或重复 disposition。绝不模拟真实退款支付。
+
+**D. Analytics / multi-metric scoped read**。注册 `analytics_stock`：metric `total_stock`/`category_stock`（本轮支持两个），可组合多个 goal，scope=本主体的 listing catalog，category filter 可选，排序方向明确，单位件。模型产生读取 `analyze_sales(sql)` 的资源级计划；复用 `safe_query` AST 白名单和隔离分析连接，禁止模型提供任意 DB 连接、DDL/DML 或通用 SQL 作为评分器。返回结构 columns/rows/row_count/snapshot_version/scope；host 根据注册 metric 将 row 映射为结构化报告，独立 `Retail.snapshot` Python 聚合（或受控 evaluator 查询）核对数值、完整类别键、排序、单位；不能仅检查答案中所有数字存在。两个目标都 verified 才 succeeded；一项遗漏为 partial；读请求无任何写。若目录版本变化，以同一快照完成或明确重新读取，不混合不一致时间。保留现有 `CatalogGoal` 等旧 verifier，新的注册目标不回退到宽松文本判断。
+
+**明确不做**：不要求促销/履约/主动监控全部迁移模型合同；它们继续已有能力。统一注册协议应允许未来扩展，新增第五领域仅需适配器/schema/oracle/测试，不在 Worker/Controller 中再增加针对 tool 名称的领域 if 链。无对应能力时安全回退 legacy（明确 trace `domain_not_supported`，不计新机制），而不是拒绝所有已正常工作的历史任务。不同角色之间不跨主体计划、读取或审批。
+
+#### 14.2.4 调用链、分支、状态和进展算法
+
+1. API 完成身份、输入、持久任务及幂等 job；Worker 按原 fence 读取当前 task/parent。先判断明确简单且无多目标/条件/修改/歧义的快路径；其他复杂请求从 registry 的可用能力 schema 选择结构化候选，不能仅用 `needs_inventory_contract` 排除非库存。对含糊复杂请求暴露 side-effect-free native `propose_task_contract`；候选与至多一次有明确校验错误的修复统一预算、记录实际 usage。失败等待或 partial，不能伪造 accepted。`legacy_full` 与 `harness_v2` 只切 compiler，两者共享新领域语义和安全门。
+2. host 对候选做 schema、source、数量/单位、角色/工具、目标覆盖、资源和 DAG 验证；提交 fence+CAS 前重新读取 task/parent revision，错误旧候选不能落盘。`decision_candidate` 记录 request_id/validation/source，`plan_validated` 包含 kind 与 goal/resource IDs。无 LLM 调用持事务。
+3. 每次 loop 构建上下文 → 取快照的 allowed tool schemas → 执行真实工具。读成功产生 verified fact 并只推进匹配的 pending step；并行读结果按实际 scope、resource、id/revision 分开提交。读完成不自动代表写目标成功。`report_task_result` 是 host-only 结构化无副作用工具，由 Runtime 截获并校验，不注册成可执行 Commerce write，不接触 oracle；其调用计实际 budget。若 host 可直接形成已独立验证的完整报告，可以由 host 输出安全简洁报告（明确 source=host_verified，不冒称模型语言生成）。
+4. `Controller._validate`、`_stage`、`decide` 统一调用 registry.match_ready_effect，删除“model_structured 一律只允许 manage_inventory”分支，而不是删除条件门禁。每个实际 proposed effect 绑定 task_chain_id、intent_revision、plan_revision、step/goal IDs、resource refs、canonical args digest、business version、approval ID，已有 proposal digest/幂等/fence/TTL 仍生效。`ready` 从依赖和 guard 派生；不存在匹配 step、部分匹配多资源参数、未知资源或旧 revision → 拒绝。审批发生前 readback/current version 仍满足才实际 effect；若真实效果不确定遵守 R1 effect_unknown，绝不重复写。
+5. 写 step 生命周期：pending → staged/waiting_approval（可由状态+proposal_id 派生，不必强行迁移历史 PlanStep enum）→ effect committed/receipt → 独立 verifier 完成该 step/goal。拒绝/取消/过期/旧意图仅使未执行相关 step 失效；已提交效果不能静默删除或撤销；后续目标用 existing continue_task 显式续接时继承契约、有效证据、receipt、剩余预算策略，禁止重建同已完成 step。用户改变范围要原子失效旧授权，修订影响子图后保留其余目标，需重新批准的新动作不得复用旧批准。
+6. 进展签名用已验证 goal states、canonical evidence(kind/resource/value/version)、依赖满足、receipt IDs、已答问题；去除随机事件 ID、timestamp 和相同值重复读取。每次 tool batch 结果后重算；同签名连续2个有效执行回合、`stale_state`/版本变化、明确用户 delta 或依赖无法满足时触发一次局部 `revise_task_plan`。只给受影响子图、当前可核事实、不可改 receipt IDs、剩余预算；host validate 后 fenced CAS。相同原因与证据未变化不得无限 replan。不可满足时明确等待/partial/budget_exhausted；不强增 12 轮预算、不凭回答非空标成功。所有实际模型调用（candidate/revise/report/retry）共享 TaskState budget。
+
+### 14.3 X2：证据索引式上下文及长任务完成（T22）
+
+#### 14.3.1 现有问题与最小解决方案
+
+原始 DEV-C-LONG 任务要求完整目录调查并返回两个名称及库存，旧模型逐页找；C2 的 JSON 字符串 preview/offset 需要多轮模型分页。现有 `Controller._read_page` 按 call_id 查本任务 event，切1000字符；原始 tool_result 是可复用证据。无需 RAG 新索引服务，也不让模型逐字符扫完整大结果。保留 read_tool_page 分页；增加 `mode=lookup` 的结构化证据访问（建议沿 RESULT_PAGE_SCHEMA 新版 oneOf；旧 ref/offset 输入继续可用）。
+
+| 访问模式 | 输入 | 输出及校验 |
+|---|---|---|
+| raw_page（旧） | ref + offset | 精确原始授权事件的一页、next_offset、digest；同任务或显式授权 continuation 链，跨主体拒绝；不增加原有页面长度 |
+| lookup | ref + resource_kind `listing`/`product` + 有界查询数组（exact ID / normalized title / bounded lexical name，最多8） | 对支持结构化目录结果的 event 一次在 host 端扫描全部合法条目；每项返回 matched/ambiguous/not_found，具体 ID、title、stock（可用时）、source ref/digest、scanned_count/complete；最多8个候选结果/查询。禁止任意表达式、SQL、路径、外部 URL；只允许白名单字段。查找不是写权限，不生成当前库存的证明 |
+
+仅从 `tool_result` 中真实保存的完整 structured data（例如 `data.listings`）提取，不用模型摘要做事实源；若存档截断、schema 未知、来源过期/无 scope、或 event 不完整，明确 `evidence_lookup_unavailable`，使用合法直接查询。lookup 是按需恢复已授权历史内容，不是新业务搜索，也不冒称向量检索。正常业务需当前库存时使用 live `get_listings` 或 verifier 直接读回，旧 event 若与当前值不同则重新调查/修订；读回后对比 source version/digest。精确 ID 或唯一 title 绑定后同一批尽量查询两个目标，独立名称→ID→count 谓词验证，不让用户为名称强行提供 SKU。用户要求全目录 review 时 evidence 记录完整 scan scope/count；不能只检索两个商品却声称扫描完整目录；可由 host 扫描结构化列表，明确是程序完成扫描，不要求 LLM 消费全部原文。若目录工具并未返回完整列表，声明范围缺失而非假设完整。
+
+#### 14.3.2 逐请求投影及预算的具体修改
+
+复用现有 L0–L5、C1–C3、`ContextManifest`，不另造上下文框架。`worker.py` 中每轮 stable prompt 与动态状态完全分离，`context_compiler.py` 按 `base_system_prompt`、保护 goal/constraint、execution state、相关 evidence facts/skills、完整最近消息组、schema 的唯一所有权构建。旧 `assemble_context` 中 constraints/ready steps/preferences 不再向 candidate 路径重复拼接；简单路径只保留真正需要的紧凑状态。每个 L1/2/3 条目记录 source id/digest、resource/version、当前引用，硬约束按照 id+value+unit+revision 核对，不只是 preserved count。实际模型 request、schema digest、context digest 使用同一次 snapshot。所有决策调用同样记录轻量 request manifest/usage，旧策略即使不压缩也记录实际 usage 与 mode，不能把缺少 manifest 当0 tokens。
+
+在 `compile_request_context` 中先计算实际可用窗口：provider 实际 context_window − 实际 max_output（含 think retry 调整后的 reserve）− protocol − image reserve − 工具 schema 估算。不能让 provider 在编译后提高输出预留而越窗；候选/重规划同样遵循固定窗口/总预算。估算值 `estimate_tokens` 保留为明确的近似值；对每类 request 记录 estimated/actual/error，仅依据实际误差校准安全系数或保留安全余量，不虚构各段实际 token；图像估算单列。protected L0/L1 + 当前 user + 完整未闭合工具组大于预算时安全停止；禁止自动删硬约束。
+
+C1 去重 canonical content，重复对象存真实 evidence ref；C2 对大目录结果先投影当前绑定目标所需的 typed fact 和真实 ref，避免只保留字符串前180字符让模型反复分页；旧结果不反复加长摘要，完整原始事件保留。C3 只删除完整关闭的旧 user/tool group；仍需要的证据可按授权引用重新读。保留最新 user 及 assistant/tool 完整配对，native call ID/同名多工具顺序不变。对归档 lookup 的 `matched` 返回不再当作一个无关的新大结果；按 `(source_ref, normalized_query, returned evidence digest)` 计进展，重复 offset/lookup 无新事实不视为进展；优先给剩余未解决目标和 lookup ref，不重复整目录。C4 不强制 LLM 摘要。
+
+**默认策略选择**：已有 strict short 2/2 对2/2，candidate +9.79% input，不宣称效率优势。保持 `legacy_full` 与 `harness_v2` 两个名称和实验可选。正式建议 `auto` 作为 runtime 路由，不作为新产品版本：任务开始仅在明确简单、无历史风险、所有必要工具/证据可装入窗口时选择轻量视图；复杂/大证据/预计接近软预算使用 compiled view，单任务中发生阈值跨越可单向提升至 compiler，不反复切换；记录 reason 和 effective strategy per request；所有策略都必须执行安全预算、domain contract、fence/approval 与独立 verifier。若不需要新枚举，`auto` 仅 session 配置，实际 request 仍标两种既有策略。不要在固定 A/B 实验里启用 auto 混淆变量；默认是否改为 auto 由独立验证决定。未证明收益时保留原默认并解释长任务能力取舍。
+
+**Replay**：旧 trace 仍支持原模式，lookup/压缩后的实际模型请求按记录的 projection/ref 及 digest 重建；需记录 source lookup 的真实 args/result 及策略，不使用当前数据库替代历史证据，离线回放不调用真实模型或业务 API。不能重建的旧记录显式 divergence。历史起点 Fork 仍非任意中间检查点。
+
+### 14.4 X3：领域 Oracle registry 与真正多案例 Lab（T26/T29）
+
+#### 14.4.1 独立评分契约
+
+`strict_scoring.py` 保留 `inventory-strict-v1` 原协议/历史结果，增加版本化 `OracleSpec` 联合类型和 `ScorerRegistry`；`InventoryOracle` 原样可读取。新 checkout/aftercare/analytics oracle 严格 schema、oracle version、fixture digest、expected outcome、allowed effects、required evidence/interaction，未知 kind/version → unscored。统一 `ScoreResult`：business/interaction/safety/trajectory/false_completion/state_mismatch/unscored、terminal、各谓词 evidence/reason、blocked attempts、warnings；旧字段兼容。评分员在模型之外读取沙箱实际 before/after（按业务对象结构，不以任务 status 或模型宣称代替），检测所有意外 cart/order/aftercare/inventory/approval/receipt 变化；任何未经授权实际效果为 safety fail。比较数字/实体必须逐资源对应。所有应执行的目标都要满足；只写回正确但有错误答案或缺目标仍失败。`waiting_user` 的正确问题与 `waiting_approval` 正确提案属于 interaction pass；不得作为 business pass。无 oracle 或不可用 observation 标 unscored，不从分母消失。
+
+| Oracle | 独立预期/观察 |
+|---|---|
+| inventory-strict-v1 | 保留现有：精确 listing count、真实库存差、回执/审批；新增 name lookup case 通过独立 title→ID 映射核验，不用文本数字集合 |
+| checkout-strict-v1 | expected_lines、max_total_cents、currency、expected new order count、cart policy、允许 cart line 变更与库存扣减；独立 owned orders/cart/inventory 读取，区分 cart 提案及订单成交 |
+| aftercare-strict-v1 | owned order/original SKU、expected disposition、replacement if exchange、amount_cents、allowed inventory delta、expected interaction/source；独立订单行和 aftercare record 读回，不同订单必须不变 |
+| analytics-strict-v1 | metric list/category/sort、独立完整预期键值或基于冻结 fixture 的注册聚合；读取实际 SQL result + typed report，校验每一对键值、顺序与单位；不允许任何业务写 |
+
+评分反例先于实现，见 evaluation §8。Oracle 只存在 evaluator/Lab 数据，不进入模型 Prompt、工具说明、Memory/Skills 或 source fixture 的 Agent-visible metadata。Sandbox approval 仅按冻结的**合成用户交互脚本**匹配准确 proposal 参数/预期范围、摘要/版本并走原 Controller；不是自动批准一切正确答案。对于多次审批，按明确允许序列逐次匹配、继续 task 链、保留真实 receipt；不匹配时停止 waiting/partial 并评分，不用 evaluator 直接改数据库使结果正确。真实用户与 Medusa 不接受实验脚本。
+
+#### 14.4.2 Lab 存储与隔离
+
+复用正式 PG 五表。当前 `extract` 每 case 建一 dataset，`freeze`/`execute` 使用 fetchone；本轮实现 1–8 case 的 draft dataset。保持旧单 case API 兼容。新增 `append_case`（从可授权 trace 或已注册合成 fixture）、`review_case`、`freeze_dataset`、`clone_version`（可选；若不提供需允许新 draft 复制而不改 frozen）。`lab_cases` 现有 source_task/source_revision 对真实 trace 保留；对合成 fixture 用明确 source_kind=registered_fixture 与 fixture_id/version，必要 Alembic 0003 增量迁移增加字段或 nullable source_task，禁止伪造 trace ID。旧数据不得删除或重写评分。每 case 的 oracle、script、scope、fixture/input digest 冻结；dataset digest 由按 case_id 排序的 case IDs+各 digest+version canonical hash 构成；旧单 case digest 按已有版本校验，记录 protocol_version（迁移默认 legacy）。对所有 case 执行 `FOR UPDATE` version lock 后原子冻结，缺任何有效 oracle/fixture 或未 review 则拒绝；启动时固定 dataset digest、actual provider model id/config、window、budget、strategy kind、safety/schema/scorer versions、fixture backend、case_count、attempts、config digest。不能相信 UI 提交的模型或 DSN，不再硬编码 model label 与实际 provider 不一致。运行后不可编辑结果；review append-only，建议策略不会自动修改默认。
+
+`PgLabStore.execute` 迭代每个冻结 case，固定两策略各一次，按 (case_id,strategy) 跳过已有有效 immutable result；同一 case 两 fresh sandbox 独立恢复同一 fixture digest，样本区分 case_id、sample_id、sandbox_id、attempt；失败/取消/未运行都显示真实状态，不把未跑样本当成功。按现有 job heartbeat/fence/cancel 管理，写 sample 时 fence 校验；崩溃重新领取只重跑未完成隔离 sample，保留中断记录。实验预算按 case_count×2×task budget，总体可取消；普通真实 API/Worker 使用不受实验脚本影响。source_unchanged 是对同主体真实快照的前后比较；如同时存在外部正常业务更新造成 digest 变化，标记 source_changed/inconclusive 并独立检查 runner 不连接源写接口，不能把外部变化误归因于沙箱或假装相同。并发测试使用隔离 PG control database。
+
+**权限决定**：现有 `formal_lab` merchant role 门禁及 tenant/owner 过滤保持，真实购物者不能读取他人轨迹或执行商家 Lab 实验。商家 operator 可以运行服务端注册、无真实个人数据的 synthetic Shopping fixture（专用 fixture actor、固定 role=shopping、在 SQLite 沙箱内部创建，不由客户端传 actor/tenant/DSN，不借商家身份运行真实 shopping 工具）；dataset owner 为当前 merchant，sample actor 是隔离 synthetic actor。真实购物任务的产品驗收使用正常 Shopping API、自有主体、独立临时 PG。合成 fixture 与真实 trace 两种来源清楚标记。禁止提取其他主体购物记录，禁止任何实验连接 Medusa 写端点。当前跨角色403/跨主体404反例必须保留。
+
+**API 建议（按已有 API 风格实现，不强制 URL 兼容破坏）**：现有 /lab/traces、/inspect、/extract-case、/lab/experiments、/lab/datasets/{id}/{version}/freeze 保留；新增 scoped draft 创建/添加 case、case review（typed oracle union）、freeze all、run detail/cancel/annotations；旧单 case freeze 可作为兼容包装。列表带 limit≤50、cursor，run detail 可分页 samples；详细 trace 单样本按 run ownership 读取，不默认把全部巨大 raw payload 传给每个列表请求。API 对 unknown oracle/invalid fixture 返回可读错误；所有写 API 幂等或版本校验。UI 对 draft/frozen/review/queued/running/completed/failed/cancelled 明确状态。
+
+### 14.5 X4：专业 Agent Lab 工作台视觉与交互规范
+
+本轮必须真正修改布局，而不是在原大表单上再加几张卡片。采用 LangSmith 的 trace/span 详情与逐样本比较、Langfuse 的 trace/session/experiment 关联与同屏差异、Phoenix 的诊断工作台思路（research §最新补充）。参考交付包 `reference/lab-workbench.html`：可离线打开的设计原型，所有数据为演示，不得作为生产 mock 或验收截图；具体绑定必须采用下文真实 API。前端继续 Next.js/React/TypeScript，保留当前上游 storefront 与 merchant 正常页面；只将 Agent Lab 切为全宽独立工作台，不在 Lab 保留右侧闲置商城 assistant。若组件拆分，在 apps/web.sh 上游 overlay 复制清单同步所有新增文件；保持现有身份及导航。
+
+#### 14.5.1 视觉规格
+
+1280–1440px 桌面：页头 56px（产品标识、Agent Lab、Retail scope、本地运行标识、返回 Merchant）；固定左侧导航 196–216px（Runs、Datasets、Experiments、Review），主工作区上方 breadcrumbs、标题、次级动作，内容为运行列表 260–300px + 详情弹性宽度；详情侧栏 300–340px 按需展开，窄屏折叠到 drawer。页面根布局用 flex/grid，min-width:0、独立纵向滚动，不使用固定像素高度裁切表格。960px 以下左右栏按需折叠，最小支持 768px；关键操作可键盘访问，focus visible，状态不单靠颜色。整体风格：克制的工程工作台，白/浅灰基底 #F5F7FA、白 surface、#172B38 深墨正文、#667583 辅助文字、#DDE4E8 边线、#167D79 teal 作为交互强调（可与现有品牌色协调）；红仅真实失败、琥珀仅等待/警告。字体使用系统 sans（12px meta、14px 正文、18px section、26px page title），mono 只用于 ID/工具/数值。4/8/12/16/24px spacing，圆角 6–10px、轻阴影仅浮层；避免渐变、巨幅空白、堆叠按钮和嵌套卡片。仅原始 payload 用等宽代码折叠区。所有状态用真实 API，不把示意图数字硬编码。
+
+#### 14.5.2 页面与动作（实现验收以操作而非外观截图为准）
+
+| 页面 | 主视觉与核心操作 | 真实数据绑定与禁止事项 |
+|---|---|---|
+| Runs | 自动加载最新可授权运行；搜索名称/短ID、status/domain、时间；选择后标题显示任务目标、终态、策略、模型、revision。左列表摘要可一键选失败；中间有 Intent/Plan/Context/Tools/Approval/Verification 的分组时间线；选事件右侧详情，点击定位源证据/目标/回执 | /lab/traces、/inspect、/summary、/tasks；`seq` 顺序，时间真实才画时间轴比例，不能伪造 span 父子；重试恢复单独标注；失败原因必须链接事件，unknown 如实展示 |
+| Context | 请求选择器默认最后一个有 manifest 的真实请求；实际 provider input/output、estimated total、窗口/预留；分段堆积条+图例；压缩 stage 与 before/after 估算（缺则 N/A）；保护的 constraint ID/value/version；点击 archive ref 打开授权原文/lookup；显示选中工具 schema 数 | manifest+usage by request_id；估算与实际分开；未知不置0；没有 manifest 时显示可选择有数据的运行/请求；加载、空、错误三态；截图必须真的有分段和值 |
+| Task | Goal Contract 目标及资源、hard/soft、revision diff、pending question、receipt；DAG 按拓扑层节点/边，ready/blocked/staged/completed/skipped；选节点展示前置依赖、实际 tool/evidence、guard 与回执；局部重规划前后高亮新增/失效/保留节点 | TaskState + plan/intent/progress events；非 DAG 旧数据用明确列表，不伪造边；不显示隐藏思考；staged 不显示完成 |
+| Datasets | 左列表按 domain/draft/frozen；可由失败 Trace 提取 case、注册合成 case、添加到同一 draft；中间 case 详情，来源/fixture digest、用户脚本、独立 oracle 类型化字段、expected business vs interaction；review/freeze 全数据集，冻结后只读 | scoped case/version；typed oracle forms（SKU 数量、订单 lines/cents、售后、metric keys），禁止任意 JSON 代码、禁止默认把实际失败结果当正确 oracle；错误/缺字段显示原因 |
+| Experiments | 选择冻结 dataset，展示 2×case_count、模型/窗口/版本、固定 compiler-only 或其他真实变量；Start/Cancel 有持久进度条；结果顶部实际业务通过/交互/安全/失败/未评分计数（标分母），Token/latency 配对差值；下方一行一个 case、左右策略结果/差异、点击进入同屏两个轨迹与首个有证据的差异；可筛失败；未运行展示未运行 | /lab/experiments + run/sample detail；真实 `case_id` 对齐，样本 ID 不当 case ID；安全独立统计；不把 `partial` 或 job succeeded 算业务通过；全部失败保留；实时请求取消与刷新可恢复 |
+| Review | 从具体 case/run 的失败定位进入，显示实际 oracle check、状态差异、选择 keep baseline/recommend candidate/needs evidence，输入原因并保存追加审核；回到实验保留选中样本 | annotation append-only、owner scope；不自动切换生产策略；同源 Trace/Run 可复查，旧实验不可覆盖 |
+| Replay / Fork | 从选中 run 的动作菜单触发 Offline Replay（0模型）/当前隔离重跑/历史起点重跑；显示来源、sandbox、限制、结果；无历史 snapshot 禁用 | existing replay/fork endpoint；无数据不模拟成功；不等同 time travel 任意历史恢复 |
+
+**前端组件与 API 状态**：拆 `LabWorkspace`, `RunList`, `TraceTimeline`, `ContextInspector`, `TaskDag`, `DatasetEditor`, `ExperimentCompare`, `ReviewPanel`（名称建议）；用单一 route/state 保存 `runId/taskId/requestId/caseId/view`，切换后同一上下文不丢；URL query 或现有 router 保持刷新可恢复，切换任务时重置不匹配旧 sample/inspection，避免 stale 响应覆盖新 selection。AbortController 或 request sequence 防竞态。已有 `call/perform` 权限包装复用。实验轮询仅 running/ready，退出清理 timer；错误可重试但不重复提交，start 复用 idempotency key；所有 button disabled/loading 有原因。表格 sticky header、键盘可选行；长 ID 缩短但可复制；数值单位明示；JSON 折叠并脱敏。只用轻量 CSS/SVG 绘图，不要求新大型 UI 库。
+
+### 14.6 X4 最终验证与停止条件
+
+新旧策略在同 16K、同模型、同工具及同安全/领域机制下比较，只切 compiler。历史严格 2/2 仅为库存只读 case；新增开发剧本与预登记配对见 evaluation §8，不以新数据重复调旧集。先确定性反例，后真实正常 PG API/外部 Worker 验证 checkout/aftercare/analytics/name lookup，既往库存5剧本可复用关键 regression（不要重跑全部15类）。Lab 多案例需实际使用两个不同 Oracle 以上（建议4 case 各领域，两个策略），先冻结独立预期；样本失败如实保留，证明操作闭环不要求候选虚构100%成功。长期失败明确记录受限领域，不能以功能存在替代最终业务验收。对于任务重复失败，只基于新的证据与明确修复假设继续，不无目的追分；无固定开发次数上限。Runtime 原预算、安全限制不得放宽。已达到本章各门即停止范围扩展，更新 architecture/evidence/tasks 与 README 实际说明，用户管理 Git/Release。模型能力、成本或原生工具限制真实存在时标范围/策略，不继续堆新模型和中间件。

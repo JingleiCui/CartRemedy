@@ -189,6 +189,11 @@ async def execute_turn_runtime(
 
         verify = verify_inventory_contract(storage, retail, principal, task.goals)
         prompt += "\nFor each requested SKU, report its count on its own line using the exact SKU followed by the count."
+    elif verify is None and retail is not None and principal.role == "merchant" and not has_write_intent(text):
+        from .verification import verify_catalog_name_lookup
+
+        verify = verify_catalog_name_lookup(storage, retail, principal)
+        prompt += "\nWhen reporting individual SKU stock counts, include a line per SKU with the exact SKU followed by its integer stock count (e.g. `AR-1002: 3`)."
     if structured_inventory:
         from .task_contract import inventory_intent_limits
 
@@ -342,7 +347,11 @@ async def execute_turn_runtime(
             task = task.model_copy(update={"goals": revised, "status": status})
             if result.status != status:
                 result = result.model_copy(update={"status": status, "error": "unverified_prior_goals"})
-        record("verification", {"goal_id": goal_id, "kind": "inventory_stock" if structured_inventory else effective_goal.kind, "passed": passed})
+        record("verification", {
+            "goal_id": goal_id,
+            "kind": "inventory_stock" if structured_inventory else (effective_goal.kind if effective_goal else "catalog_name_lookup"),
+            "passed": passed,
+        })
     task = finish(task, result)
     return task, result
 

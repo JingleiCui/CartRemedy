@@ -1,5 +1,7 @@
 # CartRemedy 澄清与当前决策
 
+最新有效新增决策为文末 D26–D33；此前记录保留作为历史依据，同主题冲突以最新决定为准。
+
 2026-12-17；唯一项目，不再维护版本化规格目录。当前基线 GitHub 2ec7d25（历史 168d86b）。以下为有效决策，过去阶段取舍保留在历史 tasks/evidence，不再作为当前执行限制。
 
 | ID | 当前决策 | 理由 / 边界 |
@@ -32,6 +34,22 @@
 | D24 | 旧同窗4/4仅宽松 smoke，两组各1 succeeded、1 waiting_user、2 partial；新版输入 +11.04% | 保留原结果，禁宣传严格成功率100%；严格 scorer/对照见 evaluation §7，候选效果不足不强制默认 |
 | D25 | R1 修复安全边界后深化 R2/R3，R4 严格 scorer 与可用 Lab，R5 最终验证 | 不增加 T31，不重跑旧独立集，不用新技术栈；详细算法以 plan §13 为准 |
 
-## 尚需实测的事实
+## 上一轮（2ec7d25）尚需实测的历史记录
 
 最新 2ec7d25 已有真实多 Worker 接入、规则型 Intent/模板规划、Context Manifest、历史起点重跑、Lab JSON 实验；86 回归为开发者报告。当前待验收：真实模型语义候选与局部重规划、真实压缩与上下文完整性、旧 Worker 边界及 Medusa prior intent 断点、独立严格评分与 PG scoped Lab 浏览器实际闭环、可复现启动。既往六旗舰/15类及历史 T19/T29 成绩只属于对应旧配置。新增设计未经真实运行，不能称已完成或效果更优。普通可逆适配按明确契约实施；仅涉及付费、不可逆、真实交易、重大范围或许可权属需额外确认。
+
+
+## 96f4c87 最新决策（覆盖同主题旧决策；历史保留）
+
+| ID | 已确定决策 | 不允许的解释 |
+|---|---|---|
+| D26 | X1 统一可信领域 registry：库存（保留）、采购结账、条件售后、经营分析；其他已有领域 legacy 保留 | 不再以库存特判当通用 Harness，不要求全15类重写，不新增多 Agent |
+| D27 | 模型候选、host 类型校验、统一门禁/receipt/verification；名称 lookup 允许未知资源先调查；用户授权始终来自 host | 不能用候选自授权、不能只靠关键词、不能删现有写门禁 |
+| D28 | 复用 read_tool_page，增加受限 typed lookup，完整目录扫描由 host 执行并保留证据，实时事实独立核验；维持固定任务预算 | 不让模型反复翻1000字符作为唯一机制，不加轮数追分、不硬编码答案 |
+| D29 | 真实 R5 2/2 compiler-only，harness输入+9.79%；长任务尚未verified成功；110 passed/1 deselected/1 warning | 不把历史宽松 smoke 当成功率，不挑单次低token夸大，不把接管/压缩当业务成功 |
+| D30 | 保留 legacy_full/harness_v2 两策略；auto 仅适应性路由候选，证据支持后才设默认；A/B 固定策略 | 不新增产品版本，不强制新策略胜出，不混淆模型/窗口/安全变量 |
+| D31 | PG Lab 多案例与 typed Oracle；真实 trace owner scope、注册 synthetic shopping actor sandbox；merchant 实验角色门禁不变 | 不使用跨主体真实订单、任意DSN/actor、真实支付或 Medusa 写；不冒称SQLite样本为正式PG并发实验 |
+| D32 | Lab 独立全宽工作台，移除闲置 assistant，真实 data mapping、非空 Context/DAG/Experiment 浏览器验收 | HTML 原型不是生产实现或实验数据，不仅美化JSON |
+| D33 | X1–X4 为唯一当前质量门；详细方案 plan §14、评分 evaluation §8；保留 R1–R5 与历史数据 | 不新增 T31，不重跑旧冻结集，不再重复调研/重写底座；Git 用户自行管理 |
+
+当前尚待真实验证：新领域语义合同及安全治理、长任务独立完成、Lab 多 Oracle 和专业界面。已实现功能与新设计明确区分；不以新旧策略优越性作为预设结论。

@@ -186,3 +186,33 @@ def verify_inventory_approval(conn, principal, tool, task, proposal):
         elif before >= goal.predicate["stock_below"] and current[read.target_ref] == before:
             verified.add(goal.id)
     return verified
+
+
+def verify_catalog_name_lookup(storage, retail, principal):
+    """Independent verifier for read-only catalog name lookup turns (X2): confirms matched SKU stocks against live snapshot and final answer."""
+    from .task_contract import inventory_answer_matches
+
+    async def verify(history):
+        if not history or history[-1].get("role") != "assistant":
+            return False
+        matched: dict[str, int] = {}
+        for result in _results(history, {"read_tool_page"}):
+            lk = result.get("lookup")
+            if isinstance(lk, dict) and lk.get("status") == "matched" and lk.get("listing_id") and type(lk.get("stock")) is int:
+                matched[str(lk["listing_id"])] = lk["stock"]
+        for result in _results(history, {"get_listings"}):
+            if isinstance(listing := result.get("listing"), dict) and listing.get("listing_id") and type(listing.get("stock")) is int:
+                matched[str(listing["listing_id"])] = listing["stock"]
+        if not matched:
+            return False
+        with storage.connection() as conn:
+            _, merchant = retail.snapshot(conn)
+            live = {
+                sku: int(merchant._inventory[sku]["stock"] if isinstance(merchant._inventory[sku], dict) else merchant._inventory[sku])
+                for sku in matched if sku in merchant._inventory
+            }
+        if live != matched:
+            return False
+        return inventory_answer_matches(history[-1].get("content", ""), live)
+
+    return verify

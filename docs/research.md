@@ -1,5 +1,7 @@
 # CartRemedy 技术研究与源码依据
 
+当前采用决策及源码映射见文末“最新补充（96f4c87）”；既有固定 Commit 和参考机制保留，不要求重新研究上游。
+
 本轮最新证据与源码位置见文末「最新精确设计的源码映射（基线 2ec7d25）」；旧基线保留为研究历史。
 
 ## 当前优先研究结论（2026-12-17）
@@ -201,3 +203,37 @@
 | [Context screenshot](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/docs/evidence/T30/screenshots/lab-context-inspector-pg.png)、[Experiments screenshot](https://github.com/JingleiCui/CartRemedy/blob/2ec7d25801427456ff1bfd528bd1246547f4bb67/docs/evidence/T30/screenshots/lab-experiments-pg.png) | 实际页面主要原始 JSON，已亲自查看图片；按 §13.6.3 做可操作工作台，保留旧 UI shell，非单纯美化 |
 
 研究结论转化为 §13 明确协议；Coding Agent 只需按任务定位相关源码及实现，不再次浏览所有旗舰仓库。未实测的新机制必须按真实结果更新 architecture/evidence，不能把上游能力直接等同于 CartRemedy 实现。
+
+
+---
+
+## 最新补充：领域协议复用与 Agent Lab（96f4c87，2026-12-17）
+
+本轮不再扩展研究对象数量，采用已经核实的上游机制与最新实际源码，以下为设计采用决策而非复制代码。已有固定 commit/函数位置见 HR-R01–10、ED-R01–13 和上一轮映射。Claude Code 为闭源产品，依据公开文档，不声称内部源码。LangSmith/Langfuse/Phoenix 为观测评测系统，不声称它们是基础模型。DeepSeek Harness 仅补充事件投影/澄清设计；无需复刻其运行时。
+
+| 来源（已核实入口） | 值得采用的机制 | CartRemedy 本轮明确实现 | 不采用 |
+|---|---|---|---|
+| [Pi agent-loop.ts](https://github.com/earendil-works/pi/blob/f47b24b8b015c9c7c7387425cb863da1becd7cd6/packages/agent/src/agent-loop.ts)，runLoop/transformContext/tool hooks | 通用 runtime 生命周期与扩展点 | 领域 registry + Controller/Worker统一生命周期，新增 adapter 不改通用 loop | 多套领域 Agent loop、复制 TypeScript 框架 |
+| [Claude Code how it works](https://code.claude.com/docs/en/how-claude-code-works)、[context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) | 工具与模型上下文管理、按需发现 | 仅当前角色和阶段的合法领域 schema、typed evidence lookup、少量候选调用 | 推测闭源内部实现、无条件加载全部工具 |
+| [Codex compact.rs](https://github.com/openai/codex/blob/d073668a9141b501cb5e84ac8399e251906da919/codex-rs/core/src/compact.rs)，build_compaction_replacement_history；OpenHands HR-R04 | 原始历史与模型投影视图、上下文重建 | 完整原始事件、可授权引用、结构化查找、真实请求digest/回放 | 反复追加全文摘要、宣称新策略一定省Token |
+| Magentic-One HR-R03（已核实 _magentic.py） | 任务账本、进展账本、停滞与重规划 | 共享 TaskState，canonical verified facts/receipts 签名、局部修订 | 多智能体协调框架 |
+| [Anthropic Commerce Agents execution.py](https://github.com/anthropics/commerce-agents/blob/fdb88e34c4e414671fc87a5df2018ebe3bf1e81d/commerce-common/commerce_common/execution.py) 与 grounding.py | 领域工具、grounding、业务执行边界 | 以实际 tool/resource/version/approval/receipt 匹配每个计划 step；库存之外不降低门禁 | 直接让模型写DB或自授权 |
+| [LangSmith evaluation types](https://docs.langchain.com/langsmith/evaluation-types) + 已核实 AgentEvals trajectory/match.py (HR-R07) | dataset 实验与 baseline 比较，轨迹评价独立 | 统一 Oracle registry，case-level 两策略比较，允许等价工具路径，独立结果核验 | LangSmith SaaS、只用LLM judge评估状态 |
+| [Langfuse good trace](https://langfuse.com/docs/observability/best-practices)、[Experiments via UI](https://langfuse.com/docs/evaluation/experiments/experiments-via-ui) | observation→trace→session 层级、版本/模型/请求 metadata，逐项并排与 trace side panel | run/case/request关联、比较表+同屏轨迹、配置/版本差值、失败筛选、保存评审 | 整套部署、伪造父子 span 或延迟 |
+| [Arize Phoenix](https://arize.com/docs/phoenix/)、[Inspect AI eval logs](https://inspect.aisi.org.uk/eval-logs.html) | 调试/回放与独立评分协议 | 原始事件追溯、真实 replay/fork、typed oracle、未评分明确显示 | 接入付费观测平台、自动激活策略 |
+
+上述公开设计资料于本轮核对；新增 UI 参考是设计综合，不是声称逐行研究产品前端内部代码。统一领域 registry、typed lookup 与多 Oracle 是 CartRemedy 基于垂直业务的自有技术设计，不能将它们归称某旗舰产品的内部算法。当前 upstream/manifest 和第三方归属不需重选许可证。
+
+### 实际源码与证据映射（固定 96f4c87）
+
+| 入口 | 已确认行为 | 具体采用/修复 |
+|---|---|---|
+| [task_contract.py L22–260](https://github.com/JingleiCui/CartRemedy/blob/96f4c8751e6f452ab91a50f3933be8b8ffc4403a/src/cartremedy/task_contract.py#L22-L260) | inventory_stock/unresolved，真实 Provider complete native candidate，规则校验数量和资源 | 复用通用候选和预算；按可信类型化 adapter 扩展，不新建模型服务 |
+| [worker.py L92–345](https://github.com/JingleiCui/CartRemedy/blob/96f4c8751e6f452ab91a50f3933be8b8ffc4403a/src/cartremedy/worker.py#L92-L345) + [governance.py L263–334](https://github.com/JingleiCui/CartRemedy/blob/96f4c8751e6f452ab91a50f3933be8b8ffc4403a/src/cartremedy/governance.py#L263-L334) | structured_inventory 特判、模型结构化写仅 manage_inventory | registry dispatch/ready effect/审批回读；必须保留 fenced 事务 |
+| [commerce.py L274–435](https://github.com/JingleiCui/CartRemedy/blob/96f4c8751e6f452ab91a50f3933be8b8ffc4403a/src/cartremedy/adapters/commerce.py#L274-L435) | quote总额含运费、真实 cart/order/inventory；aftercare政策和条件回退 | 复用 `_checkout_quote`、`_aftercare_quote`、真实 order/disposition，独立 Oracle 不依赖模型文本 |
+| [merchant.py L46–85](https://github.com/JingleiCui/CartRemedy/blob/96f4c8751e6f452ab91a50f3933be8b8ffc4403a/src/cartremedy/adapters/merchant.py#L46-L85) | listings全量或单SKU、safe SQL/structured rows/version | 名称绑定、typed lookup、聚合 verifier，不绕过 AST 安全 |
+| [context_compiler.py](https://github.com/JingleiCui/CartRemedy/blob/96f4c8751e6f452ab91a50f3933be8b8ffc4403a/src/cartremedy/context_compiler.py)、[governance.py L206–231](https://github.com/JingleiCui/CartRemedy/blob/96f4c8751e6f452ab91a50f3933be8b8ffc4403a/src/cartremedy/governance.py#L206-L231) | C2 preview/ref、1000字符分页、实际长任务round_limit/partial | 从授权完整事件提取typed lookup，留原始分页与来源，独立名称目标完成 |
+| [strict_scoring.py](https://github.com/JingleiCui/CartRemedy/blob/96f4c8751e6f452ab91a50f3933be8b8ffc4403a/src/cartremedy/strict_scoring.py)、[lab_store.py](https://github.com/JingleiCui/CartRemedy/blob/96f4c8751e6f452ab91a50f3933be8b8ffc4403a/src/cartremedy/lab_store.py) | inventory strict、PG单case两策略、SQLite隔离 | Oracle union、多case、frozen dataset和独立结果、synthetic shopping隔离权限 |
+| [workspace.tsx L565–736](https://github.com/JingleiCui/CartRemedy/blob/96f4c8751e6f452ab91a50f3933be8b8ffc4403a/apps/overlay/workspace.tsx#L565-L736)、[真实截图](https://github.com/JingleiCui/CartRemedy/tree/96f4c8751e6f452ab91a50f3933be8b8ffc4403a/docs/evidence/T26/r4-browser) | LabPanel普通表单；context图无manifest；实际实验/审核已实现 | 全宽Lab工作台、真实数据映射/DOM断言；详见 plan §14.5 与 reference HTML |
+
+完整实施规范见 plan §14；无需 Coding Agent 重查上游仓库，除非发现实际版本不兼容；不能以参考项目名称替代本项目的真实调用链验证。

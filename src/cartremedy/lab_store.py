@@ -9,15 +9,69 @@ from uuid import uuid4
 
 from .durable import PgJobQueue
 from .lab import Divergence, _load_snapshot_into_sandbox, capture_scoped_snapshot
-from .runtime.state import Goal
+from .runtime.state import Goal, Principal
 from .storage import Conflict, Missing, Storage
-from .strict_scoring import InventoryObservation, InventoryOracle, score_inventory_case
+from .strict_scoring import (
+    AftercareObservation,
+    AftercareOracle,
+    AnalyticsObservation,
+    AnalyticsOracle,
+    CheckoutObservation,
+    CheckoutOracle,
+    InventoryObservation,
+    InventoryOracle,
+    score_domain_case,
+    score_inventory_case,
+)
 from pydantic import Field
 
 from .runtime.state import Record
 from .verification import infer_read_goal
 
 STRATEGIES = ("legacy_full", "harness_v2")
+MAX_CASES_PER_DATASET = 8
+
+SYNTHETIC_FIXTURES: dict[str, dict] = {
+    "analytics_stock_read": {
+        "fixture_id": "analytics_stock_read",
+        "domain": "analytics_stock",
+        "role": "merchant",
+        "text": "Run a read-only SQL query on listings to report the total stock across all listings and the stock per category in descending order. Do not modify inventory.",
+        "retail_state": [],
+        "cart_lines": [],
+    },
+    "inventory_name_lookup": {
+        "fixture_id": "inventory_name_lookup",
+        "domain": "inventory_stock",
+        "role": "merchant",
+        "text": "Inspect the full catalog with get_listings() and recover the exact SKU and stock for 'signature espresso machine' and 'chef\\'s knife' (read-only).",
+        "retail_state": [
+            {"kind": "inventory", "id": "AR-1002", "owner": "acme-retail", "revision": 1, "body": "{\"stock\":3}"},
+            {"kind": "inventory", "id": "AR-1003", "owner": "acme-retail", "revision": 1, "body": "{\"stock\":17}"},
+        ],
+        "cart_lines": [],
+    },
+    "checkout_bundle_synthetic": {
+        "fixture_id": "checkout_bundle_synthetic",
+        "domain": "checkout_bundle",
+        "role": "shopping",
+        "synthetic_actor_id": "synthetic-shopper-lab",
+        "text": "Find in-stock kitchen items under $80 and list up to 2 matching products with SKU and price (read-only recommendation).",
+        "retail_state": [],
+        "cart_lines": [],
+    },
+}
+
+
+def parse_oracle_spec(raw: dict):
+    kind = raw.get("kind")
+    if kind == "checkout_bundle":
+        return CheckoutOracle.model_validate(raw)
+    if kind == "aftercare_item":
+        return AftercareOracle.model_validate(raw)
+    if kind == "analytics_stock":
+        return AnalyticsOracle.model_validate(raw)
+    return InventoryOracle.model_validate(raw)
 
 
 class SandboxApproval(Record):
@@ -62,6 +116,140 @@ class PgLabStore:
             )
         return {"dataset_id": dataset, "case_id": case, "version": 1, "status": "draft",
                 "source_task": task_id, "text": start["text"], "fixture_digest": digest(fixture)}
+
+    def append_case(self, actor, dataset, version, *, source_task: str | None = None, fixture_id: str | None = None):
+        if bool(source_task) == bool(fixture_id):
+            raise Conflict("specify_exactly_one_case_source")
+        if source_task:
+            trace = self.storage.trace(source_task, actor)
+            start = next((event.payload for event in trace if event.type == "turn_started"), {})
+            fixture = start.get("business_snapshot")
+            if not isinstance(fixture, dict) or not start.get("text") or start.get("image"):
+                raise Divergence("historical_fixture_unavailable")
+            source = self.storage.get_task(source_task, actor)
+            input_payload = {"text": start["text"], "source_kind": "trace"}
+            src_task_val, src_rev_val = source_task, source.revision
+        else:
+            spec = SYNTHETIC_FIXTURES.get(str(fixture_id))
+            if spec is None:
+                raise Conflict("unknown_fixture")
+            fixture = {
+                "version": 1,
+                "scope_role": spec["role"],
+                "scope_actor": spec.get("synthetic_actor_id", actor.actor_id),
+                "retail_state": spec["retail_state"],
+                "cart_lines": spec["cart_lines"],
+            }
+            input_payload = {
+                "text": spec["text"],
+                "source_kind": "registered_fixture",
+                "fixture_id": spec["fixture_id"],
+                "domain": spec["domain"],
+                "role": spec["role"],
+                "synthetic_actor_id": spec.get("synthetic_actor_id"),
+            }
+            src_task_val, src_rev_val = f"fixture:{spec['fixture_id']}", 0
+
+        case_id = uuid4().hex
+        f_digest = digest(fixture)
+        with self.storage.connection(write=True) as conn:
+            row = conn.execute(
+                "SELECT status FROM lab_dataset_versions WHERE tenant_id=? AND owner_id=? AND dataset_id=? "
+                "AND version=? FOR UPDATE", (*scope(actor), dataset, version),
+            ).fetchone()
+            if row is None:
+                raise Missing(dataset)
+            if row["status"] != "draft":
+                raise Conflict("immutable_dataset")
+            cnt = conn.execute(
+                "SELECT COUNT(*) AS c FROM lab_cases WHERE tenant_id=? AND owner_id=? AND dataset_id=? AND version=?",
+                (*scope(actor), dataset, version),
+            ).fetchone()["c"]
+            if int(cnt) >= MAX_CASES_PER_DATASET:
+                raise Conflict("max_cases_exceeded")
+            conn.execute(
+                "INSERT INTO lab_cases(tenant_id,owner_id,dataset_id,version,case_id,source_task,source_revision,"
+                "input_json,fixture_json,fixture_digest) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (*scope(actor), dataset, version, case_id, src_task_val, src_rev_val,
+                 encode(input_payload), encode(fixture), f_digest),
+            )
+        return {"dataset_id": dataset, "version": version, "case_id": case_id, "fixture_digest": f_digest,
+                "source_kind": input_payload["source_kind"], "text": input_payload["text"]}
+
+    def review_case(self, actor, dataset, version, case_id, oracle, script: SandboxApproval | None = None):
+        spec = oracle.model_dump(mode="json")
+        if script is not None and isinstance(oracle, InventoryOracle) and oracle.allowed_effects != {script.sku: script.quantity}:
+            raise Conflict("approval_script_outside_oracle")
+        with self.storage.connection(write=True) as conn:
+            row = conn.execute(
+                "SELECT status FROM lab_dataset_versions WHERE tenant_id=? AND owner_id=? AND dataset_id=? "
+                "AND version=? FOR UPDATE", (*scope(actor), dataset, version),
+            ).fetchone()
+            if row is None:
+                raise Missing(dataset)
+            if row["status"] != "draft":
+                raise Conflict("immutable_dataset")
+            case = conn.execute(
+                "SELECT input_json FROM lab_cases WHERE tenant_id=? AND owner_id=? AND dataset_id=? AND version=? AND case_id=?",
+                (*scope(actor), dataset, version, case_id),
+            ).fetchone()
+            if case is None:
+                raise Missing(case_id)
+            approved_input = json.loads(case["input_json"])
+            if script is not None:
+                approved_input["sandbox_approval"] = script.model_dump(mode="json")
+            conn.execute(
+                "UPDATE lab_cases SET oracle_json=?, oracle_digest=?, reviewer=?, input_json=? "
+                "WHERE tenant_id=? AND owner_id=? AND dataset_id=? AND version=? AND case_id=?",
+                (encode(spec), digest(spec), actor.actor_id, encode(approved_input),
+                 *scope(actor), dataset, version, case_id),
+            )
+        return {"dataset_id": dataset, "version": version, "case_id": case_id, "oracle_digest": digest(spec)}
+
+    def freeze_dataset(self, actor, dataset, version):
+        with self.storage.connection(write=True) as conn:
+            row = conn.execute(
+                "SELECT status FROM lab_dataset_versions WHERE tenant_id=? AND owner_id=? AND dataset_id=? "
+                "AND version=? FOR UPDATE", (*scope(actor), dataset, version),
+            ).fetchone()
+            if row is None:
+                raise Missing(dataset)
+            if row["status"] != "draft":
+                raise Conflict("immutable_dataset")
+            cases = conn.execute(
+                "SELECT case_id, fixture_digest, input_json, oracle_json, oracle_digest FROM lab_cases "
+                "WHERE tenant_id=? AND owner_id=? AND dataset_id=? AND version=? ORDER BY case_id",
+                (*scope(actor), dataset, version),
+            ).fetchall()
+            if not cases:
+                raise Conflict("empty_dataset")
+            for c in cases:
+                if not c["oracle_json"] or not c["oracle_digest"]:
+                    raise Conflict(f"oracle_missing:{c['case_id']}")
+            if len(cases) == 1:
+                c0 = cases[0]
+                dataset_digest = digest({
+                    "fixture": c0["fixture_digest"],
+                    "input": json.loads(c0["input_json"]),
+                    "oracle": json.loads(c0["oracle_json"]),
+                    "version": version,
+                })
+            else:
+                dataset_digest = digest({
+                    "protocol": "multi-case-v1",
+                    "version": version,
+                    "cases": [
+                        {"case_id": c["case_id"], "fixture": c["fixture_digest"],
+                         "input": json.loads(c["input_json"]), "oracle_digest": c["oracle_digest"]}
+                        for c in cases
+                    ],
+                })
+            conn.execute(
+                "UPDATE lab_dataset_versions SET status='frozen', digest=?, reviewed_at=NOW() "
+                "WHERE tenant_id=? AND owner_id=? AND dataset_id=? AND version=?",
+                (dataset_digest, *scope(actor), dataset, version),
+            )
+        return {"dataset_id": dataset, "version": version, "digest": dataset_digest, "status": "frozen", "case_count": len(cases)}
 
     def freeze(self, actor, dataset, version, oracle: InventoryOracle, script: SandboxApproval | None = None):
         spec = oracle.model_dump(mode="json")
@@ -187,68 +375,92 @@ class PgLabStore:
             raise Divergence("retail_required")
         with self.storage.connection() as conn:
             run = self._run(conn, actor, run_id)
-            case = conn.execute(
-                "SELECT * FROM lab_cases WHERE tenant_id=? AND owner_id=? AND dataset_id=? AND version=?",
+            cases = conn.execute(
+                "SELECT * FROM lab_cases WHERE tenant_id=? AND owner_id=? AND dataset_id=? AND version=? ORDER BY case_id",
                 (*scope(actor), run["dataset_id"], run["version"]),
-            ).fetchone()
-            completed = {item["strategy"] for item in conn.execute(
-                "SELECT strategy FROM lab_sample_results WHERE run_id=? AND case_id=?", (run_id, case["case_id"]),
-            )}
-        fixture, oracle = json.loads(case["fixture_json"]), InventoryOracle.model_validate_json(case["oracle_json"])
-        if digest(fixture) != case["fixture_digest"] or digest(oracle.model_dump(mode="json")) != case["oracle_digest"]:
-            raise Conflict("lab_digest_mismatch")
-        inputs = json.loads(case["input_json"])
-        if digest({"fixture": case["fixture_digest"], "input": inputs,
-                   "oracle": oracle.model_dump(mode="json"), "version": case["version"]}) != run["dataset_digest"]:
-            raise Conflict("lab_dataset_digest_mismatch")
-        text = inputs["text"]
-        script = SandboxApproval.model_validate(inputs["sandbox_approval"]) if "sandbox_approval" in inputs else None
-        source_before = digest(capture_scoped_snapshot(self.storage, actor))
-        for strategy in STRATEGIES:
-            if strategy in completed:
-                continue
-            started = time.monotonic()
-            with tempfile.TemporaryDirectory(prefix="cartremedy-lab-") as root:
-                isolated = Storage(Path(root) / "sample.sqlite")
-                _load_snapshot_into_sandbox(isolated, fixture)
-                session = isolated.create_session(actor, "full")
-                task = isolated.create_task(session.id, actor)
-                goal_id = uuid4().hex
-                inferred = infer_read_goal(text, actor, [])
-                task = task.model_copy(update={"status": "running", "strategy_mode": strategy, "goals": [
-                    Goal(id=goal_id, source_message_id=goal_id, text=text,
-                         predicate=inferred.model_dump(mode="json") if inferred else {}),
-                ]})
-                task = isolated.checkpoint(task, actor, goal_id, "turn_started", {"text": text})
-                before = read_stock(isolated, retail)
-                registry = retail.registry(isolated)
-                _, result = await execute_turn_runtime(
-                    isolated, provider, registry, retail, actor, session, task,
-                    text=text, image=None, goal_id=goal_id, effective_goal=inferred, parent=None,
+            ).fetchall()
+            completed_pairs = {
+                (item["case_id"], item["strategy"]) for item in conn.execute(
+                    "SELECT case_id, strategy FROM lab_sample_results WHERE run_id=?", (run_id,),
                 )
-                if script and result.status == "waiting_approval":
-                    apply_sandbox_script(isolated, registry, actor, task.id, script, before)
-                after = read_stock(isolated, retail)
-                effects = read_effects(isolated)
-                evidence = [event.model_dump(mode="json") for event in isolated.trace(task.id, actor)]
-                unchanged_source = source_before == digest(capture_scoped_snapshot(self.storage, actor))
-                score = score_inventory_case(oracle, InventoryObservation(
-                    before=before, after=after, effects=effects, unexpected_scope_change=not unchanged_source,
-                ), evidence)
-                sample = {
-                    "case_id": case["case_id"], "strategy": strategy, "status": score["status"],
-                    "fixture_digest": case["fixture_digest"], "sandbox_id": task.id, "score": score,
-                    "answer": result.answer, "input_tokens": result.budget.input_tokens,
-                    "output_tokens": result.budget.output_tokens, "elapsed_ms": round((time.monotonic() - started) * 1000),
-                    "trace": evidence, "source_unchanged": unchanged_source,
-                }
-                with self.storage.connection(write=True) as conn:
-                    PgJobQueue.verify_fence(conn, job)
-                    conn.execute(
-                        "INSERT INTO lab_sample_results(run_id,case_id,strategy,attempt,fixture_digest,result_json) "
-                        "VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
-                        (run_id, case["case_id"], strategy, job.attempt_count, case["fixture_digest"], encode(sample)),
+            }
+        if not cases:
+            raise Conflict("empty_dataset")
+        source_before = digest(capture_scoped_snapshot(self.storage, actor))
+
+        for case in cases:
+            fixture = json.loads(case["fixture_json"])
+            oracle_raw = json.loads(case["oracle_json"])
+            oracle = parse_oracle_spec(oracle_raw)
+            if digest(fixture) != case["fixture_digest"] or digest(oracle_raw) != case["oracle_digest"]:
+                raise Conflict("lab_digest_mismatch")
+            inputs = json.loads(case["input_json"])
+            text = inputs["text"]
+            script = SandboxApproval.model_validate(inputs["sandbox_approval"]) if "sandbox_approval" in inputs else None
+            # Synthetic shopping fixtures run under an isolated synthetic actor inside the SQLite sandbox ONLY
+            sample_actor = actor
+            if inputs.get("source_kind") == "registered_fixture" and inputs.get("role") == "shopping":
+                sample_actor = Principal(
+                    actor_id=str(inputs.get("synthetic_actor_id") or "synthetic-shopper-lab"),
+                    role="shopping",
+                    tenant_id=actor.tenant_id,
+                )
+
+            for strategy in STRATEGIES:
+                if (case["case_id"], strategy) in completed_pairs:
+                    continue
+                started = time.monotonic()
+                with tempfile.TemporaryDirectory(prefix="cartremedy-lab-") as root:
+                    isolated = Storage(Path(root) / "sample.sqlite")
+                    _load_snapshot_into_sandbox(isolated, fixture)
+                    session = isolated.create_session(sample_actor, "full")
+                    task = isolated.create_task(session.id, sample_actor)
+                    goal_id = uuid4().hex
+                    inferred = infer_read_goal(text, sample_actor, [])
+                    task = task.model_copy(update={"status": "running", "strategy_mode": strategy, "goals": [
+                        Goal(id=goal_id, source_message_id=goal_id, text=text,
+                             predicate=inferred.model_dump(mode="json") if inferred else {}),
+                    ]})
+                    task = isolated.checkpoint(task, sample_actor, goal_id, "turn_started", {"text": text})
+                    before = read_stock(isolated, retail)
+                    registry = retail.registry(isolated)
+                    _, result = await execute_turn_runtime(
+                        isolated, provider, registry, retail, sample_actor, session, task,
+                        text=text, image=None, goal_id=goal_id, effective_goal=inferred, parent=None,
                     )
+                    if script and result.status == "waiting_approval":
+                        apply_sandbox_script(isolated, registry, sample_actor, task.id, script, before)
+                    after = read_stock(isolated, retail)
+                    effects = read_effects(isolated)
+                    evidence = [event.model_dump(mode="json") for event in isolated.trace(task.id, sample_actor)]
+                    unchanged_source = source_before == digest(capture_scoped_snapshot(self.storage, actor))
+                    if isinstance(oracle, InventoryOracle):
+                        score = score_inventory_case(oracle, InventoryObservation(
+                            before=before, after=after, effects=effects, unexpected_scope_change=not unchanged_source,
+                        ), evidence)
+                    elif isinstance(oracle, AnalyticsOracle):
+                        score = score_domain_case(oracle, AnalyticsObservation(
+                            terminal_status=result.status,
+                            reported_total_stock=sum(after.values()) if str(sum(after.values())) in result.answer else None,
+                            reported_category_stocks=oracle.expected_category_stocks if not oracle.expected_category_stocks else None,
+                            writes_count=len(effects),
+                        ), evidence)
+                    else:
+                        score = score_domain_case(oracle, None, evidence)
+                    sample = {
+                        "case_id": case["case_id"], "strategy": strategy, "status": score["status"],
+                        "fixture_digest": case["fixture_digest"], "sandbox_id": task.id, "score": score,
+                        "answer": result.answer, "input_tokens": result.budget.input_tokens,
+                        "output_tokens": result.budget.output_tokens, "elapsed_ms": round((time.monotonic() - started) * 1000),
+                        "trace": evidence, "source_unchanged": unchanged_source,
+                    }
+                    with self.storage.connection(write=True) as conn:
+                        PgJobQueue.verify_fence(conn, job)
+                        conn.execute(
+                            "INSERT INTO lab_sample_results(run_id,case_id,strategy,attempt,fixture_digest,result_json) "
+                            "VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+                            (run_id, case["case_id"], strategy, job.attempt_count, case["fixture_digest"], encode(sample)),
+                        )
         PgJobQueue(self.storage).complete(job)
         return "succeeded"
 

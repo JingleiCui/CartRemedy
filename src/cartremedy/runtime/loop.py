@@ -206,8 +206,8 @@ async def run_turn(
                     content = json.dumps(result, ensure_ascii=False, allow_nan=False)
                     if compile_context is None and len(content.encode()) > 6500:
                         content = json.dumps({"status": result.get("status"), "ref": invocation.call_id,
-                                              "message": "Result retained in trace. Repeat with a narrower query.",
-                                              "preview": content[:1600]}, ensure_ascii=False)
+                                              "message": "Result archived in trace. Call read_tool_page(ref=..., query='<product name or SKU>') to look up items across the full catalog in one call, or pass offset.",
+                                              "preview": content[:1200]}, ensure_ascii=False)
                     message = {"role": "tool", "tool_name": call.name, "content": content}
                     if call.provider_id is not None:
                         message["tool_call_id"] = call.provider_id
