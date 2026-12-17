@@ -6,8 +6,8 @@ from uuid import uuid4
 from .context import merge_constraints, text_budget
 from .runtime.state import ClarificationQuestion, Constraint, Goal, IntentDelta, PlanStep
 
-_SKU_RE = re.compile(r"\b(AR-\d{4}|CR-[A-Z0-9]{6,}|ORD-[A-Z0-9-]+|INC-[A-Z0-9-]+)\b", re.IGNORECASE)
-_DROP_RE = re.compile(r"(?:drop|remove|cancel|skip|去掉|取消|不要|删掉)\s+(?:goal\s+|item\s+|sku\s+)?(AR-\d{4}|CR-[A-Z0-9]{6,})", re.IGNORECASE)
+_SKU_RE = re.compile(r"\b(AR-\d{4}(?:-[A-Z0-9]+)*|CR-[A-Z0-9]{6,}|ORD-[A-Z0-9-]+|INC-[A-Z0-9-]+)\b", re.IGNORECASE)
+_DROP_RE = re.compile(r"(?:drop|remove|cancel|skip|去掉|取消|不要|删掉)\s+(?:goal\s+|item\s+|sku\s+)?(AR-\d{4}(?:-[A-Z0-9]+)*|CR-[A-Z0-9]{6,})", re.IGNORECASE)
 _AMBIGUOUS_REF_RE = re.compile(
     r"(?:\b(?:restock|update|exchange|refund|buy|change)\s+(?:that|this)\s+(?:one|item|product|order)\b)"
     r"|(?:(?:补货|换|退|买|改)\s*(?:那个|这个)(?:商品|订单|款)?(?![A-Z0-9]))"
@@ -39,6 +39,51 @@ def needs_inventory_contract(text: str, role: str, supported_actions: set[str]) 
     return (role == "merchant" and "get_listings" in supported_actions
             and len(extract_target_refs(text)) > 1
             and bool(re.search(r"库存|可售|补货|\b(?:stock|inventory|restock|available)\b", text, re.I)))
+
+
+_CHECKOUT_INTENT_RE = re.compile(r"\b(?:buy|purchase|checkout|place(?: an)? order)\b|(?<!可)购买|下单|结账|结算|帮我买|我要买|买\s*\d+", re.I)
+_CHECKOUT_COMPLEX_RE = re.compile(r"\$|budget|cap|max|under|shipping|approval|confirm|预算|运费|上限|不超过|确认|审批", re.I)
+_CHECKOUT_CHANGE_RE = re.compile(r"\$|budget|cap|max|under|drop|remove|cancel|change|lower|raise|改为|改预算|降低|提高|上限|取消|不要", re.I)
+_AFTERCARE_INTENT_RE = re.compile(r"\b(?:exchange|return|refund|aftercare|cancel(?: order)?)\b|换货|退货|退款|售后|取消订单", re.I)
+_AFTERCARE_COMPLEX_RE = re.compile(r"\b(?:CR|ORD|ORDER)-[A-Z0-9]+\b|AR-\d{4}|out of stock|unavailable|original condition|fallback|policy|缺货|原状|退原款|政策|无货", re.I)
+_ANALYTICS_CATEGORY_RE = re.compile(r"\b(?:category|categories|by category)\b|类目|分类|按类别|各类", re.I)
+_ANALYTICS_TOTAL_RE = re.compile(r"\b(?:total\s+stock|overall\s+stock|total\s+inventory)\b|总库存|库存总数|总计库存", re.I)
+
+
+def needs_structured_contract(text: str, principal, supported_actions: set[str], *, parent=None) -> list[str]:
+    """Decide whether a request requires a native model-structured contract across registered domains (fast-path returns [])."""
+    from .domain_contracts import DOMAIN_REGISTRY
+    from .task_contract import inventory_revision_scope
+
+    available = {adapter.kind for adapter in DOMAIN_REGISTRY.available_for(principal, supported_actions)}
+    matched: list[str] = []
+    refs = extract_target_refs(text)
+
+    if "inventory_stock" in available:
+        if needs_inventory_contract(text, principal.role, supported_actions) or inventory_revision_scope(parent, text):
+            matched.append("inventory_stock")
+
+    if "analytics_stock" in available:
+        if _ANALYTICS_CATEGORY_RE.search(text) and _ANALYTICS_TOTAL_RE.search(text):
+            matched.append("analytics_stock")
+
+    if "checkout_bundle" in available:
+        parent_is_checkout = bool(
+            parent and any(isinstance(g.predicate, dict) and g.predicate.get("kind") == "checkout_bundle" for g in parent.goals)
+        )
+        if (_CHECKOUT_INTENT_RE.search(text) and (_CHECKOUT_COMPLEX_RE.search(text) or len(refs) >= 2)) or (
+            parent_is_checkout and _CHECKOUT_CHANGE_RE.search(text)
+        ):
+            matched.append("checkout_bundle")
+
+    if "aftercare_item" in available:
+        parent_is_aftercare = bool(
+            parent and any(isinstance(g.predicate, dict) and g.predicate.get("kind") == "aftercare_item" for g in parent.goals)
+        )
+        if (_AFTERCARE_INTENT_RE.search(text) and (_AFTERCARE_COMPLEX_RE.search(text) or len(refs) >= 1)) or parent_is_aftercare:
+            matched.append("aftercare_item")
+
+    return matched
 
 
 def apply_intent_update(
@@ -104,6 +149,14 @@ def apply_intent_update(
                 and len(target_refs) == 1 and clarification.intent_revision > 0
                 and clarification.intent_revision <= previous_intent_revision):
             questions = [q.model_copy(update={"status": "answered", "answer": valid[0],
+                                              "answer_source_message_id": user_msg_id})
+                         if q.id == clarification.id else q for q in questions]
+            answered = True
+            clarification = None
+        elif (binding and clarification.missing_field == "original_condition"
+              and re.search(r"original\s+condition|\b(?:unopened|unused)\b|like\s+new|原状|未拆封|全新|完好", text, re.I)
+              and not re.search(r"not\s+in\s+original|\b(?:damaged|opened|used)\b|非原状|已拆封|损坏", text, re.I)):
+            questions = [q.model_copy(update={"status": "answered", "answer": "original_condition=true",
                                               "answer_source_message_id": user_msg_id})
                          if q.id == clarification.id else q for q in questions]
             answered = True

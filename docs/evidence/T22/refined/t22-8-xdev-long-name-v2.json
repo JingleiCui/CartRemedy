@@ -1,0 +1,26 @@
+{
+  "session_id": "9d78a87c320d4ab1a483f66bfe7b4ca4",
+  "task_id": "435d27a7602c42fba2f01411b7a42f2a",
+  "elapsed_s": 17.55,
+  "status": "succeeded",
+  "answer": "I found both products in the catalog. Here are the exact stock counts:\n\nAR-1002: 3\nAR-1003: 17",
+  "c2_compactions": 4,
+  "read_tool_page_calls": 3,
+  "lookup_queries": [
+    "signature espresso machine chef's knife",
+    "signature espresso machine",
+    "chef's knife"
+  ],
+  "replay_http_status": 200,
+  "replay_ok": "succeeded",
+  "budget": {
+    "max_rounds": 12,
+    "max_tools": 20,
+    "max_output_tokens": 12288,
+    "max_seconds": 599.9574094580021,
+    "rounds": 5,
+    "tools": 4,
+    "input_tokens": 10971,
+    "output_tokens": 428
+  }
+}

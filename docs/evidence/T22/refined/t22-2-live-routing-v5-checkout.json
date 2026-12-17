@@ -1,0 +1,230 @@
+{
+  "session_id": "556fa8ae0c8343b190c6ead541842d1b",
+  "task_id": "947fd99d243a4e7aa044e33a3f69dec3",
+  "elapsed_s": 44.31,
+  "status": "waiting_approval",
+  "intent_revision": 2,
+  "plan_revision": 1,
+  "goal_kinds": [
+    "checkout_bundle",
+    "checkout_bundle"
+  ],
+  "plan_actions": [
+    "get_product",
+    "get_product",
+    "set_cart_quantity",
+    "set_cart_quantity",
+    "get_cart",
+    "checkout"
+  ],
+  "decision_candidates": [
+    {
+      "request_id": "947fd99d243a4e7aa044e33a3f69dec3:1:contract:1",
+      "base_intent_revision": 1,
+      "source": "model_structured",
+      "domain_kinds": [
+        "checkout_bundle"
+      ],
+      "validation": "steps:list_type",
+      "candidate": null,
+      "input_tokens": 1562,
+      "output_tokens": 436
+    },
+    {
+      "request_id": "947fd99d243a4e7aa044e33a3f69dec3:1:contract:2",
+      "base_intent_revision": 1,
+      "source": "model_structured",
+      "domain_kinds": [
+        "checkout_bundle"
+      ],
+      "validation": "accepted",
+      "candidate": {
+        "base_intent_revision": 1,
+        "operation": "new",
+        "goals": [
+          {
+            "id": "g1",
+            "kind": "checkout_bundle",
+            "objective": "Buy 1 of AR-1001 and 1 of AR-1003, max budget $150 including shipping, ask approval before placing order.",
+            "source": "Buy 1 of AR-1001 and 1 of AR-1003, max budget $150 including shipping, ask approval before placing order.",
+            "resource": null,
+            "quantity": null,
+            "max_total_cents": null,
+            "order_id": null,
+            "replacement_id": null,
+            "requested_action": null,
+            "allow_fallback_refund": null,
+            "original_condition_confirmed": null,
+            "metric": null,
+            "sort_order": null,
+            "lookup_query": null
+          },
+          {
+            "id": "g2",
+            "kind": "checkout_bundle",
+            "objective": "Ask approval before placing order.",
+            "source": "ask approval before placing order",
+            "resource": null,
+            "quantity": null,
+            "max_total_cents": null,
+            "order_id": null,
+            "replacement_id": null,
+            "requested_action": null,
+            "allow_fallback_refund": null,
+            "original_condition_confirmed": null,
+            "metric": null,
+            "sort_order": null,
+            "lookup_query": null
+          }
+        ],
+        "steps": [
+          {
+            "id": "s1",
+            "goal_id": "g1",
+            "action": "get_product",
+            "resource": "AR-1001",
+            "depends_on": [],
+            "stock_below": null,
+            "target_stock": null,
+            "quantity": null,
+            "max_total_cents": null,
+            "order_id": null,
+            "product_id": null,
+            "replacement_id": null,
+            "requested_action": null,
+            "allow_fallback_refund": null,
+            "original_condition_confirmed": null
+          },
+          {
+            "id": "s2",
+            "goal_id": "g1",
+            "action": "get_product",
+            "resource": "AR-1003",
+            "depends_on": [],
+            "stock_below": null,
+            "target_stock": null,
+            "quantity": null,
+            "max_total_cents": null,
+            "order_id": null,
+            "product_id": null,
+            "replacement_id": null,
+            "requested_action": null,
+            "allow_fallback_refund": null,
+            "original_condition_confirmed": null
+          },
+          {
+            "id": "s3",
+            "goal_id": "g1",
+            "action": "set_cart_quantity",
+            "resource": "AR-1001",
+            "depends_on": [
+              "s1"
+            ],
+            "stock_below": null,
+            "target_stock": null,
+            "quantity": 1,
+            "max_total_cents": null,
+            "order_id": null,
+            "product_id": null,
+            "replacement_id": null,
+            "requested_action": null,
+            "allow_fallback_refund": null,
+            "original_condition_confirmed": null
+          },
+          {
+            "id": "s4",
+            "goal_id": "g1",
+            "action": "set_cart_quantity",
+            "resource": "AR-1003",
+            "depends_on": [
+              "s2"
+            ],
+            "stock_below": null,
+            "target_stock": null,
+            "quantity": 1,
+            "max_total_cents": null,
+            "order_id": null,
+            "product_id": null,
+            "replacement_id": null,
+            "requested_action": null,
+            "allow_fallback_refund": null,
+            "original_condition_confirmed": null
+          },
+          {
+            "id": "s5",
+            "goal_id": "g1",
+            "action": "get_cart",
+            "resource": null,
+            "depends_on": [
+              "s3",
+              "s4"
+            ],
+            "stock_below": null,
+            "target_stock": null,
+            "quantity": null,
+            "max_total_cents": null,
+            "order_id": null,
+            "product_id": null,
+            "replacement_id": null,
+            "requested_action": null,
+            "allow_fallback_refund": null,
+            "original_condition_confirmed": null
+          },
+          {
+            "id": "s6",
+            "goal_id": "g2",
+            "action": "checkout",
+            "resource": null,
+            "depends_on": [
+              "s5"
+            ],
+            "stock_below": null,
+            "target_stock": null,
+            "quantity": null,
+            "max_total_cents": 15000,
+            "order_id": null,
+            "product_id": null,
+            "replacement_id": null,
+            "requested_action": null,
+            "allow_fallback_refund": null,
+            "original_condition_confirmed": null
+          }
+        ]
+      },
+      "input_tokens": 1569,
+      "output_tokens": 436
+    }
+  ],
+  "plan_validated": [
+    {
+      "source": "model_structured",
+      "intent_revision": 2,
+      "plan_revision": 1,
+      "domain_kinds": [
+        "checkout_bundle"
+      ],
+      "goal_ids": [
+        "a3e375143618439b9d3ac53484695814",
+        "6785724980aa45d0a2f888390d369a65"
+      ],
+      "plan_step_ids": [
+        "0078cf29636248509801bdfb99b5129b",
+        "39b8312eedaa425d94a22729f93db023",
+        "3b7a861c7f2b4a3ab08cc32c3cee8846",
+        "8b09ee8b6bff4137b26146454076d25a",
+        "4c604fa5744a43f7ab424bd224a50aa9",
+        "19384cdeec6c493eada18ea5be775a3e"
+      ]
+    }
+  ],
+  "budget": {
+    "max_rounds": 12,
+    "max_tools": 20,
+    "max_output_tokens": 12288,
+    "max_seconds": 571.9897183328867,
+    "rounds": 4,
+    "tools": 3,
+    "input_tokens": 8315,
+    "output_tokens": 1198
+  }
+}

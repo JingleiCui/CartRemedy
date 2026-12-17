@@ -53,6 +53,7 @@ class PlanStep(Record):
     dependency_ids: list[str] = Field(default_factory=list)
     action_type: str
     target_ref: str | None = None
+    resource_refs: list[str] = Field(default_factory=list)
     condition: dict[str, JsonValue] = Field(default_factory=dict)
     status: Literal["pending", "running", "completed", "failed", "skipped"] = "pending"
     receipt_id: str | None = None
@@ -148,6 +149,7 @@ class TaskState(Record):
     intent_deltas: list[IntentDelta] = Field(default_factory=list)
     progress: ProgressLedger = Field(default_factory=ProgressLedger)
     strategy_mode: Literal["legacy_full", "harness_v2"] = "harness_v2"
+    contract_schema_version: str | None = None
     budget: Budget = Field(default_factory=Budget)
 
 

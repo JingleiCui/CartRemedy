@@ -1,0 +1,128 @@
+{
+  "XDEV-ANALYTICS": {
+    "task_id": "1d877425a3",
+    "status": "succeeded",
+    "zero_writes": true,
+    "verified_total": 3677
+  },
+  "XDEV-AFTER-ASK": {
+    "task_id": "b15eb12860",
+    "status": "waiting_user",
+    "missing_field": "original_condition",
+    "zero_writes": true
+  },
+  "XDEV-AFTER": {
+    "session_id": "c2d889dcefa0408d85c4c81c04925c0d",
+    "task_id": "9c3ea901144843f482e102e9cd7d9e79",
+    "elapsed_s": 48.54,
+    "turn_status": "waiting_approval",
+    "final_status": "succeeded",
+    "zero_writes_before_approval": true,
+    "approval_receipt": {
+      "args_digest": "72fc8c7edf5b90f0fae79ecfb4adb89942367b8c8cf65f8baf3b1fa4361052ba",
+      "data": {
+        "aftercare": {
+          "action": "refund",
+          "amount_cents": 4900,
+          "currency": "USD",
+          "object_revision": 1,
+          "order_id": "CR-AFTER001",
+          "policy_version": "da04924bb2821e64e95d3ca9cf13ca6b916ab8781484d60c91581050a656a225",
+          "product_id": "AR-1008-12LB",
+          "quantity": 1,
+          "replacement_id": null,
+          "replacement_price_cents": null,
+          "replacement_revision": null
+        },
+        "order": {
+          "currency": "USD",
+          "estimated_delivery": null,
+          "items": [
+            {
+              "aftercare": {
+                "action": "refund",
+                "amount_cents": 4900,
+                "currency": "USD",
+                "object_revision": 1,
+                "order_id": "CR-AFTER001",
+                "policy_version": "da04924bb2821e64e95d3ca9cf13ca6b916ab8781484d60c91581050a656a225",
+                "product_id": "AR-1008-12LB",
+                "quantity": 1,
+                "replacement_id": null,
+                "replacement_price_cents": null,
+                "replacement_revision": null
+              },
+              "option_values": {},
+              "price": 49.0,
+              "product_id": "AR-1008-12LB",
+              "quantity": 1,
+              "title": "ACME Rest Weighted Blanket, Queen",
+              "variant_of": null
+            }
+          ],
+          "order_id": "CR-AFTER001",
+          "placed_at": "2026-12-17T12:02:13.409803Z",
+          "status": "refunded",
+          "total": 49.0,
+          "tracking_url": null
+        }
+      },
+      "idempotency_key": "9c3ea901144843f482e102e9cd7d9e79:5:5:0",
+      "observed_version": {
+        "aftercare_state": "already_processed",
+        "order_revision": 2
+      },
+      "proposal_id": "be21d89d84ea4eb5ad4063735df8e932",
+      "receipt_id": "fd2281d5622342b891c99bdd36bf7769",
+      "status": "applied"
+    },
+    "aftercare_record": {
+      "action": "refund",
+      "amount_cents": 4900,
+      "currency": "USD",
+      "object_revision": 1,
+      "order_id": "CR-AFTER001",
+      "policy_version": "da04924bb2821e64e95d3ca9cf13ca6b916ab8781484d60c91581050a656a225",
+      "product_id": "AR-1008-12LB",
+      "quantity": 1,
+      "replacement_id": null,
+      "replacement_price_cents": null,
+      "replacement_revision": null
+    },
+    "replacement_stock_before": 0,
+    "replacement_stock_after": 0
+  },
+  "XDEV-CART": {
+    "session_id": "905c852f4d92471d8cf0f12f33b8617e",
+    "elapsed_s": 40.89,
+    "zero_writes_before_first_approval": true,
+    "hops": [
+      {
+        "hop": 0,
+        "task_id": "60b938af98df46a78408911a4911fe5f",
+        "status": "waiting_approval",
+        "pending_approval": "aabaf0c668d24fdb97664b16b1f824da",
+        "approved_receipt": "9e0d776b13dd42f6aac5ecc0899e98cd",
+        "post_approval_status": "partial"
+      },
+      {
+        "hop": 1,
+        "task_id": "43f71ecfc0534ab9a495481215403edb",
+        "status": "waiting_user",
+        "pending_approval": null
+      }
+    ],
+    "new_orders_count": 0,
+    "new_orders": [],
+    "cart_after": [
+      {
+        "product_id": "AR-1301",
+        "quantity": 1
+      }
+    ],
+    "stock_deltas": {
+      "AR-1301": 0,
+      "AR-1304": 0
+    }
+  }
+}

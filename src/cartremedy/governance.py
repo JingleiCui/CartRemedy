@@ -243,8 +243,10 @@ class Controller:
                 },
             }
         end = min(len(value), offset + 1000)
-        return {"status": "ok", "data": {"ref": reference, "content": value[offset:end],
-                                         "next_offset": end if end < len(value) else None}}
+        page_data = {"ref": reference, "content": value[offset:end], "next_offset": end if end < len(value) else None}
+        if end < len(value):
+            page_data["note"] = "Tip: pass query='<product name or SKU>' with this ref to search the full archived catalog in one call instead of paging."
+        return {"status": "ok", "data": page_data}
 
     async def _read(self, conn, tool, call):
         try:
@@ -314,7 +316,20 @@ class Controller:
 
             avail = {t.name for t in self.registry.permitted(self.principal.role)}
             if DOMAIN_REGISTRY.match_ready_effect(task, self.principal, avail, call.name, call.arguments) is None:
-                return {"status": "prerequisite_unmet", "reason": "write_without_ready_guard"}
+                completed = {s.id for s in task.plan if s.status == "completed"}
+                by_id = {s.id: s for s in task.plan}
+                pending_reqs = sorted({
+                    by_id[d].action_type
+                    for s in task.plan
+                    if s.status == "pending" and s.action_type == call.name
+                    for d in s.dependency_ids
+                    if d not in completed and d in by_id
+                })
+                return {
+                    "status": "prerequisite_unmet",
+                    "reason": "write_without_ready_guard",
+                    "pending_prerequisites": pending_reqs,
+                }
             return None
         if tool.version is not None and task.plan:
             from .planner import check_dependencies
@@ -561,11 +576,11 @@ class Controller:
                                          allow_duplicate=False)
                     verified_goals = None
                     if body.get("plan_step_id"):
-                        from .verification import verify_inventory_approval
+                        from .verification import verify_domain_approval
 
-                        verified_goals = verify_inventory_approval(conn, self.principal, tool, state, body)
+                        verified_goals = verify_domain_approval(conn, self.principal, tool, state, body, data)
                         self.storage._append(conn, task, uuid4().hex, "verification",
-                                             {"kind": "inventory_effect", "goal_ids": sorted(verified_goals),
+                                             {"kind": f"{tool.name}_effect", "goal_ids": sorted(verified_goals),
                                               "receipt_id": receipt["receipt_id"]}, allow_duplicate=False)
                     pending_goals = any(
                         goal.status == "open" and
@@ -573,7 +588,13 @@ class Controller:
                          else goal.predicate.get("operation") != body["tool"])
                         for goal in state.goals
                     )
-                    status = "partial" if pending_goals or data.get("status") == "partial" else "succeeded"
+                    pending_write_steps = any(
+                        step.status == "pending"
+                        and step.id != body.get("plan_step_id")
+                        and step.action_type in ("set_cart_quantity", "checkout", "aftercare")
+                        for step in state.plan
+                    )
+                    status = "partial" if pending_goals or pending_write_steps or data.get("status") == "partial" else "succeeded"
                     self._finish_task(conn, task, proposal_id, status, receipt["receipt_id"], verified_goals)
                     if job is not None and is_pg:
                         conn.execute(

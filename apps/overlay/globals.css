@@ -95,3 +95,14 @@
 .cr-muted { color: #667583; font-size: 13px; }
 .cr-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 @media (max-width: 960px) { .cr-lab-shell { grid-template-columns: 1fr; } }
+
+/* T26.5-T26.6 Agent Lab interactive enhancements */
+.cr-trace-split { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(320px, 1.4fr); gap: 12px; align-items: start; }
+.cr-trace-row { width: 100%; text-align: left; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #DDE4E8; border-radius: 6px; background: #FFF; cursor: pointer; margin-bottom: 4px; }
+.cr-trace-row.selected { border-color: #167D79; background: #E6F4F3; }
+.cr-trace-detail { border: 1px solid #DDE4E8; border-radius: 8px; padding: 12px; background: #FAFBFC; overflow: auto; max-height: 520px; }
+.cr-dag-svg-wrap { overflow-x: auto; border: 1px solid #DDE4E8; border-radius: 8px; background: #FAFBFC; padding: 8px; margin-bottom: 12px; }
+.cr-compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cr-compare-col { border: 1px solid #DDE4E8; border-radius: 8px; padding: 10px; background: #FFF; min-width: 0; overflow: auto; }
+.cr-trace-diff { border-left: 3px solid #D9822B; padding-left: 6px; background: #FFF8EB; }
+@media (max-width: 960px) { .cr-trace-split, .cr-compare-grid { grid-template-columns: 1fr; } }

@@ -8,14 +8,20 @@ from .runtime.state import ClarificationQuestion, Constraint, Goal, PlanStep, Pr
 
 
 def progress_signature(steps, goals, questions, intent_revision, plan_revision):
-    facts = sorted((step.target_ref or "", step.condition.get("inventory_revision", -1),
-                    step.condition.get("verified_stock", -1)) for step in steps
-                   if step.status == "completed" and "verified_stock" in step.condition)
+    inv_facts = sorted((step.target_ref or "", step.condition.get("inventory_revision", -1),
+                        step.condition.get("verified_stock", -1)) for step in steps
+                       if step.status == "completed" and "verified_stock" in step.condition)
+    domain_facts = sorted(
+        (step.id, step.action_type, step.target_ref or "", json.dumps(step.condition["verified_fact"], sort_keys=True, ensure_ascii=False))
+        for step in steps
+        if step.status == "completed" and isinstance(step.condition.get("verified_fact"), dict)
+    )
     projection = {
         "intent": intent_revision, "plan": plan_revision,
         "satisfied": sorted(goal.id for goal in goals if goal.status == "satisfied"),
         "completed": sorted(step.id for step in steps if step.status == "completed"),
-        "facts": facts, "receipts": sorted(step.receipt_id for step in steps if step.receipt_id),
+        "facts": inv_facts, "domain_facts": domain_facts,
+        "receipts": sorted(step.receipt_id for step in steps if step.receipt_id),
         "resolved": sorted(q.id for q in questions if q.status == "answered"),
     }
     return hashlib.sha256(json.dumps(projection, sort_keys=True).encode()).hexdigest()
@@ -63,6 +69,7 @@ def validate_plan_candidate(candidate_steps: list[dict], allowed_tools: set[str]
             dependency_ids=list(raw.get("dependency_ids") or []),
             action_type=action,
             target_ref=str(raw["target_ref"]).upper() if raw.get("target_ref") else None,
+            resource_refs=[str(r).upper() for r in (raw.get("resource_refs") or []) if r],
             condition=dict(raw.get("condition") or {}),
         )
         parsed.append(step)
@@ -198,16 +205,17 @@ def advance_step_on_read(steps: list[PlanStep], tool_name: str, arguments: dict 
         chosen = next((s for s in ready_matches if not _step_target(s)), None)
         if chosen is None:
             return steps, None
-    if chosen.condition.get("predicate") == "inventory_stock":
-        listing = result.get("data", {}).get("listing")
-        if (not isinstance(listing, dict) or listing.get("listing_id") != chosen.target_ref
-                or type(listing.get("stock")) is not int or listing["stock"] < 0):
-            return steps, None
+    pred = chosen.condition.get("predicate")
     condition = chosen.condition
-    if condition.get("predicate") == "inventory_stock":
-        condition = condition | {"verified_stock": listing["stock"]}
-        if type(result["data"].get("inventory_revision")) is int:
-            condition["inventory_revision"] = result["data"]["inventory_revision"]
+    if pred:
+        from .domain_contracts import DOMAIN_REGISTRY
+
+        adapter = DOMAIN_REGISTRY.get(str(pred))
+        if adapter is not None and hasattr(adapter, "observe_read"):
+            observed = adapter.observe_read(chosen, arguments, result)
+            if observed is None:
+                return steps, None
+            condition = condition | observed
     updated = [
         s.model_copy(update={"status": "completed", "condition": condition}) if s.id == chosen.id else s
         for s in steps

@@ -544,23 +544,37 @@ function Incidents({ call, stage, reload }: { call: Call; stage: (tool: string, 
   </Panel>}</>;
 }
 
-type LabCase = { dataset_id: string; case_id: string; version: number; status: string; input_json: string; fixture_digest: string };
+type LabCase = { dataset_id: string; case_id: string; version: number; status: string; input_json: string; fixture_digest: string; oracle_json?: string | null; oracle_digest?: string | null };
 type LabExperiment = { id: string; status: string; dataset_id: string; version: number };
 type LabSample = { case_id: string; strategy: string; status: string; input_tokens: number; output_tokens: number;
-  elapsed_ms: number; answer: string; sandbox_id: string; trace: Trace[];
+  elapsed_ms: number; answer: string; sandbox_id: string; trace: Trace[]; source_unchanged?: boolean;
   score: { verified_task_success: boolean; interaction_pass: boolean; safety_pass: boolean | null;
-    oracle_pass: boolean | null; trajectory_pass: boolean; failure_category: string | null } };
-type LabRun = LabExperiment & { samples: LabSample[]; annotations: { id: string; decision: string; reason: string }[] };
+    oracle_pass: boolean | null; trajectory_pass: boolean; unscored?: boolean; domain_kind?: string;
+    failure_category: string | null } };
+type LabRun = LabExperiment & { config?: { case_count?: number; model?: string; context_window?: number; strategies?: string[] };
+  samples: LabSample[]; annotations: { id: string; decision: string; reason: string }[] };
+type LabStep = { id: string; action_type: string; status: string; target_ref?: string; receipt_id?: string;
+  evidence_id?: string; dependency_ids: string[]; condition?: Record<string, unknown> };
 type LabInspection = {
   failure_analysis: { category: string; detail?: string };
   context_inspector: { manifests: { request_id: string; compaction_stage: string; estimated_input_tokens: number;
     actual_input_tokens?: number; actual_output_tokens?: number; segments: Record<string, number>;
-    context_window: number; protected_constraint_ids?: string[] }[] };
-  task_inspector?: { status: string; intent_revision: number; goals: { id: string; text: string; status: string; target_ref?: string }[];
-    plan: { id: string; action_type: string; status: string; target_ref?: string; receipt_id?: string; dependency_ids: string[] }[];
+    context_window: number; protected_constraint_ids?: string[]; archived_call_refs?: string[] }[] };
+  task_inspector?: { status: string; intent_revision: number; goals: { id: string; text: string; status: string; target_ref?: string; predicate?: Record<string, unknown> }[];
+    plan: LabStep[];
     progress: { ready_step_ids: string[]; blocked_step_ids: string[] };
     pending_questions: { id: string; prompt: string; status: string }[] };
 };
+
+function eventCategory(type: string): string {
+  if (type.includes("intent") || type.includes("decision_candidate")) return "Intent";
+  if (type.includes("plan") || type.includes("progress")) return "Plan";
+  if (type.includes("context")) return "Context";
+  if (type.includes("tool")) return "Tools";
+  if (type.includes("proposal") || type.includes("approval")) return "Approval";
+  if (type.includes("verif")) return "Verification";
+  return "Runtime";
+}
 
 function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, replay, setReplay, sseReplay, perform }: {
   call: Call; role: "shopping" | "merchant"; traceId: string; setTraceId: (v: string) => void;
@@ -572,26 +586,41 @@ function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, repl
   const [inspection, setInspection] = useState<LabInspection | null>(null);
   const [experiments, setExperiments] = useState<{ experiments: LabExperiment[]; cases: LabCase[] } | null>(null);
   const [recent, setRecent] = useState<{ id: string; status: string; revision: number }[]>([]);
+  const [runFilter, setRunFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [selectedEvent, setSelectedEvent] = useState<Trace | null>(null);
+  const [selectedStepId, setSelectedStepId] = useState<string>("");
+  const [evidenceView, setEvidenceView] = useState<{ call_id: string; payload: unknown } | null>(null);
   const [run, setRun] = useState<LabRun | null>(null);
-  const [sample, setSample] = useState<LabSample | null>(null);
+  const [compareCaseId, setCompareCaseId] = useState<string | null>(null);
+  const [failedOnly, setFailedOnly] = useState(false);
+  const [oracleKind, setOracleKind] = useState<"inventory_stock" | "checkout_bundle" | "aftercare_item" | "analytics_stock">("inventory_stock");
   const [oracle, setOracle] = useState("");
+  const [oracleExtra, setOracleExtra] = useState("");
   const [annotation, setAnnotation] = useState("");
   const [annotationDecision, setAnnotationDecision] = useState("needs_evidence");
   const [selectedReq, setSelectedReq] = useState<string>("");
   const [fixtures, setFixtures] = useState<{ fixture_id: string; domain: string; role: string; text: string }[]>([]);
   const [fixtureChoice, setFixtureChoice] = useState("analytics_stock_read");
+  const loadSeqRef = useRef(0);
   const refresh = async () => setExperiments(await call("/lab/experiments"));
   const openRun = async (id: string) => setRun(await call<LabRun>(`/lab/experiments/${id}`));
 
   const loadAll = async (id = traceId) => {
+    const seq = ++loadSeqRef.current;
     const [raw, insp] = await Promise.all([
       call<Trace[]>(`/lab/traces/${id}`),
       call<LabInspection>(`/lab/traces/${id}/inspect`),
     ]);
+    if (seq !== loadSeqRef.current) return;
     setTrace(raw);
     setInspection(insp);
+    setSelectedEvent(raw.length ? raw[raw.length - 1] : null);
+    setEvidenceView(null);
     const manifests = insp.context_inspector?.manifests || [];
     setSelectedReq(manifests.length ? manifests[manifests.length - 1].request_id : "");
+    const plan = insp.task_inspector?.plan || [];
+    setSelectedStepId(plan.length ? plan[0].id : "");
   };
 
   useEffect(() => {
@@ -630,6 +659,116 @@ function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, repl
   const manifests = inspection?.context_inspector?.manifests || [];
   const activeManifest = manifests.find(m => m.request_id === selectedReq) || manifests[manifests.length - 1] || null;
   const segPalette = ["#167D79", "#2D6A9F", "#D9822B", "#6B5B95", "#5C7080"];
+  const filteredRuns = recent.filter(r =>
+    (statusFilter === "all" || r.status === statusFilter)
+    && (!runFilter.trim() || r.id.toLowerCase().includes(runFilter.toLowerCase()) || r.status.toLowerCase().includes(runFilter.toLowerCase()))
+  );
+
+  // Build topological layers & SVG coordinates for Task DAG
+  const dagSteps = inspection?.task_inspector?.plan || [];
+  const dagLayout = (() => {
+    const depth = new Map<string, number>();
+    const byId = new Map(dagSteps.map(s => [s.id, s]));
+    const getDepth = (id: string, seen = new Set<string>()): number => {
+      if (depth.has(id)) return depth.get(id)!;
+      if (seen.has(id)) return 0;
+      seen.add(id);
+      const step = byId.get(id);
+      const d = step && step.dependency_ids.length
+        ? Math.max(...step.dependency_ids.map(dep => (byId.has(dep) ? getDepth(dep, seen) + 1 : 0)))
+        : 0;
+      depth.set(id, d);
+      return d;
+    };
+    dagSteps.forEach(s => getDepth(s.id));
+    const cols = new Map<number, LabStep[]>();
+    dagSteps.forEach(s => {
+      const col = depth.get(s.id) || 0;
+      cols.set(col, [...(cols.get(col) || []), s]);
+    });
+    const pos = new Map<string, { x: number; y: number }>();
+    const colKeys = Array.from(cols.keys()).sort((a, b) => a - b);
+    let maxY = 120;
+    colKeys.forEach((col, ci) => {
+      const items = cols.get(col) || [];
+      items.forEach((s, ri) => {
+        const x = 16 + ci * 220;
+        const y = 16 + ri * 88;
+        pos.set(s.id, { x, y });
+        maxY = Math.max(maxY, y + 76);
+      });
+    });
+    const edges: { from: string; to: string; x1: number; y1: number; x2: number; y2: number }[] = [];
+    dagSteps.forEach(s => {
+      const p2 = pos.get(s.id);
+      if (!p2) return;
+      s.dependency_ids.forEach(dep => {
+        const p1 = pos.get(dep);
+        if (p1) edges.push({ from: dep, to: s.id, x1: p1.x + 176, y1: p1.y + 30, x2: p2.x, y2: p2.y + 30 });
+      });
+    });
+    return { pos, edges, width: Math.max(460, colKeys.length * 220 + 24), height: maxY + 12 };
+  })();
+  const selectedStep = dagSteps.find(s => s.id === selectedStepId) || dagSteps[0] || null;
+
+  // Group datasets by dataset_id:version
+  const datasetGroups = Object.values((experiments?.cases || []).reduce<Record<string, { dataset_id: string; version: number; status: string; cases: LabCase[] }>>((acc, c) => {
+    const k = `${c.dataset_id}:${c.version}`;
+    if (!acc[k]) acc[k] = { dataset_id: c.dataset_id, version: c.version, status: c.status, cases: [] };
+    acc[k].cases.push(c);
+    return acc;
+  }, {}));
+
+  // Pair experiment samples by case_id
+  const pairedCases = (() => {
+    if (!run) return [];
+    const byCase = new Map<string, { case_id: string; legacy?: LabSample; harness?: LabSample }>();
+    for (const s of run.samples) {
+      const cur = byCase.get(s.case_id) || { case_id: s.case_id };
+      if (s.strategy === "legacy_full") cur.legacy = s;
+      else cur.harness = s;
+      byCase.set(s.case_id, cur);
+    }
+    const rows = Array.from(byCase.values());
+    return failedOnly ? rows.filter(r => !r.legacy?.score.verified_task_success || !r.harness?.score.verified_task_success) : rows;
+  })();
+  const expectedTotalSamples = run ? 2 * Math.max(1, run.config?.case_count ?? (new Set(run.samples.map(s => s.case_id)).size || 1)) : 0;
+  const activePair = compareCaseId ? pairedCases.find(p => p.case_id === compareCaseId) || null : null;
+
+  const parseTypedOracle = () => {
+    if (oracleKind === "inventory_stock") {
+      const expected = Object.fromEntries(oracle.split(",").map(part => {
+        const [sku, count] = part.trim().split("=");
+        if (!sku || !/^\d+$/.test(count ?? "")) throw new Error("Enter SKU=quantity, separated by commas.");
+        return [sku.trim(), Number(count)];
+      }));
+      return { expected, report_counts: true, required_reads: Object.keys(expected) };
+    }
+    if (oracleKind === "checkout_bundle") {
+      const expected_lines = Object.fromEntries(oracle.split(",").map(part => {
+        const [sku, qty] = part.trim().split("=");
+        if (!sku || !/^\d+$/.test(qty ?? "")) throw new Error("Enter SKU=qty, separated by commas.");
+        return [sku.trim().toUpperCase(), Number(qty)];
+      }));
+      const cap = Number(oracleExtra.trim() || "10000");
+      if (!Number.isInteger(cap) || cap <= 0) throw new Error("Enter integer max_total_cents.");
+      return { kind: "checkout_bundle", expected_lines, max_total_cents: cap, expect_cart_empty: true };
+    }
+    if (oracleKind === "aftercare_item") {
+      const [order_id, product_id, expected_disposition, amt] = oracle.split(",").map(s => s.trim());
+      if (!order_id || !product_id || !expected_disposition) throw new Error("Enter order_id, product_id, disposition[, amount_cents]");
+      return {
+        kind: "aftercare_item", order_id, product_id, expected_disposition,
+        ...(amt && /^\d+$/.test(amt) ? { expected_amount_cents: Number(amt) } : {}),
+      };
+    }
+    const total = Number(oracle.trim());
+    if (!Number.isInteger(total) || total < 0) throw new Error("Enter integer expected_total_stock.");
+    const cats = oracleExtra.trim()
+      ? Object.fromEntries(oracleExtra.split(",").map(p => { const [k, v] = p.trim().split("="); return [k.trim(), Number(v)]; }))
+      : {};
+    return { kind: "analytics_stock", expected_total_stock: total, expected_category_stocks: cats };
+  };
 
   return <div className="cr-lab-shell">
     <aside className="cr-lab-sidebar" aria-label="Agent Lab Navigation">
@@ -644,16 +783,20 @@ function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, repl
       </div>
       <div className="cr-lab-runlist">
         <div className="cr-lab-runlist-head">
-          <span>Recent Runs ({recent.length})</span>
-          <button onClick={() => perform(async () => setRecent(await call("/lab/traces")))}>Browse tasks</button>
+          <span>Runs ({filteredRuns.length}/{recent.length})</span>
+          <button onClick={() => perform(async () => setRecent(await call("/lab/traces")))}>Refresh</button>
         </div>
-        {recent.length > 0 && <select aria-label="Recent tasks" value={traceId} onChange={e => {
-          const id = e.target.value; setTraceId(id); if (id) perform(() => loadAll(id));
-        }}><option value="">Choose a task</option>{recent.map(row => <option key={row.id} value={row.id}>
-          {row.status} · rev {row.revision} · {row.id.slice(0, 10)}
-        </option>)}</select>}
+        <input aria-label="Filter runs" placeholder="Search run ID or status" value={runFilter} onChange={e => setRunFilter(e.target.value)} />
+        <select aria-label="Filter status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <option value="all">All statuses</option>
+          <option value="succeeded">succeeded</option>
+          <option value="partial">partial</option>
+          <option value="waiting_approval">waiting_approval</option>
+          <option value="waiting_user">waiting_user</option>
+          <option value="failed">failed</option>
+        </select>
         <div className="cr-lab-run-items">
-          {recent.slice(0, 12).map(row => <button key={row.id}
+          {filteredRuns.slice(0, 14).map(row => <button key={row.id}
             className={row.id === traceId ? "cr-lab-run-btn selected" : "cr-lab-run-btn"}
             onClick={() => { setTraceId(row.id); perform(() => loadAll(row.id)); }}>
             <span className={`cr-pill cr-pill-${row.status}`}>{row.status}</span>
@@ -694,9 +837,19 @@ function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, repl
           <span className="cr-pill">{inspection.failure_analysis.category}</span>{" "}
           <span>{inspection.failure_analysis.detail || "No blocking anomaly"}</span>
         </div>}
-        <div className="cr-logs">{(trace.length ? trace : live).map(item => <details key={item.seq}>
-          <summary><span className="cr-mono">#{item.seq}</span> <strong>{item.type.replaceAll("_", " ")}</strong></summary>
-          <pre>{JSON.stringify(item.payload, null, 2)}</pre></details>)}</div>
+        <div className="cr-trace-split">
+          <div className="cr-logs">{(trace.length ? trace : live).map(item => <button key={item.seq}
+            className={`cr-trace-row ${selectedEvent?.seq === item.seq ? "selected" : ""}`}
+            onClick={() => setSelectedEvent(item)}>
+            <span className="cr-mono">#{item.seq}</span>
+            <span className="cr-pill">{eventCategory(item.type)}</span>
+            <strong>{item.type.replaceAll("_", " ")}</strong>
+          </button>)}</div>
+          {selectedEvent && <div className="cr-trace-detail">
+            <h3>Event #{selectedEvent.seq} · {selectedEvent.type}</h3>
+            <details open><summary>Structured Payload</summary><pre>{JSON.stringify(selectedEvent.payload, null, 2)}</pre></details>
+          </div>}
+        </div>
         {trace.length === 0 && live.length === 0 && <p className="cr-muted">Select a run from the left sidebar to inspect its authoritative event timeline.</p>}
       </section>}
 
@@ -730,6 +883,17 @@ function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, repl
             </span>)}
           </div>
           <p className="cr-muted">Protected constraints: <code>{activeManifest.protected_constraint_ids?.join(", ") || "None"}</code></p>
+          {activeManifest.archived_call_refs && activeManifest.archived_call_refs.length > 0 && <div className="cr-actions">
+            <span>Archived evidence refs:</span>
+            {activeManifest.archived_call_refs.map(ref => <button key={ref} onClick={() => perform(async () => {
+              const ev = await call<{ call_id: string; payload: unknown }>(`/lab/traces/${traceId}/evidence/${encodeURIComponent(ref)}`);
+              setEvidenceView(ev);
+            })}>Open ref {ref.split(":").slice(-2).join(":")}</button>)}
+          </div>}
+          {evidenceView && <div className="cr-lab-sample-box">
+            <h3>Authorized Archive Evidence · <code>{evidenceView.call_id}</code></h3>
+            <pre>{JSON.stringify(evidenceView.payload, null, 2).slice(0, 2400)}</pre>
+          </div>}
         </>}
       </section>}
 
@@ -747,19 +911,30 @@ function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, repl
               <p>{goal.text}</p>
             </div>)}
           </div>
-          <h3>Execution DAG &amp; Receipts ({inspection.task_inspector.plan.length})</h3>
-          <div className="cr-dag-grid">
-            {inspection.task_inspector.plan.map(step => {
-              const st = inspection.task_inspector?.progress.ready_step_ids.includes(step.id) ? "ready"
-                : inspection.task_inspector?.progress.blocked_step_ids.includes(step.id) ? "blocked" : step.status;
-              return <div key={step.id} className="cr-dag-node">
-                <div className="cr-dag-head"><span className={`cr-pill cr-pill-${st}`}>{st}</span><strong>{step.action_type}</strong></div>
-                <p>Resource: <code>{step.target_ref ?? "Unbound"}</code></p>
-                {step.dependency_ids.length > 0 && <small>Depends on: {step.dependency_ids.map(d => d.slice(0, 8)).join(", ")}</small>}
-                {step.receipt_id && <small>Receipt: <code>{step.receipt_id.slice(0, 12)}</code></small>}
-              </div>;
-            })}
-          </div>
+          <h3>Execution DAG &amp; Receipts ({dagSteps.length} steps · {dagLayout.edges.length} edges)</h3>
+          {dagSteps.length > 0 && <div className="cr-dag-svg-wrap">
+            <svg className="cr-dag-svg" width={dagLayout.width} height={dagLayout.height} role="img" aria-label="Task execution DAG">
+              {dagLayout.edges.map(e => <line key={`${e.from}-${e.to}`} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke="#8FA3B0" strokeWidth="2" />)}
+              {dagSteps.map(step => {
+                const p = dagLayout.pos.get(step.id) || { x: 16, y: 16 };
+                const st = inspection.task_inspector?.progress.ready_step_ids.includes(step.id) ? "ready"
+                  : inspection.task_inspector?.progress.blocked_step_ids.includes(step.id) ? "blocked" : step.status;
+                const isSel = selectedStep?.id === step.id;
+                return <g key={step.id} transform={`translate(${p.x},${p.y})`} style={{ cursor: "pointer" }} onClick={() => setSelectedStepId(step.id)}>
+                  <rect width="176" height="60" rx="8" fill={isSel ? "#E6F4F3" : "#FFFFFF"} stroke={isSel ? "#167D79" : "#CBD5E1"} strokeWidth={isSel ? "2" : "1"} />
+                  <text x="10" y="22" fontSize="12" fontWeight="700" fill="#172B38">{step.action_type}</text>
+                  <text x="10" y="42" fontSize="11" fill="#52606D">{st} · {step.target_ref ?? "unbound"}</text>
+                </g>;
+              })}
+            </svg>
+          </div>}
+          {selectedStep && <div className="cr-lab-callout">
+            <strong>Step <code>{selectedStep.id.slice(0, 10)}</code> ({selectedStep.action_type})</strong> · status: <span className="cr-pill">{selectedStep.status}</span>
+            {" "}· resource: <code>{selectedStep.target_ref ?? "unbound"}</code>
+            {selectedStep.receipt_id && <> · receipt: <code>{selectedStep.receipt_id.slice(0, 12)}</code></>}
+            {selectedStep.evidence_id && <> · evidence: <code>{selectedStep.evidence_id}</code></>}
+            {selectedStep.condition && <details><summary>Guard &amp; Verified Fact</summary><pre>{JSON.stringify(selectedStep.condition, null, 2)}</pre></details>}
+          </div>}
           {inspection.task_inspector.pending_questions.length > 0 && <>
             <h3>Clarification Questions</h3>
             {inspection.task_inspector.pending_questions.map(q => <p key={q.id}><span className="cr-pill">{q.status}</span> {q.prompt}</p>)}
@@ -768,50 +943,72 @@ function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, repl
       </section>}
 
       {view === "datasets" && <section className="cr-lab-card">
-        <div className="cr-lab-card-head"><h2>Scoped Datasets ({experiments?.cases.length ?? 0})</h2></div>
-        {!experiments?.cases.length && <p className="cr-muted">No scoped datasets yet. Click Extract case on a loaded run above.</p>}
-        {experiments?.cases.map(item => <div key={item.case_id} className="cr-dataset-card">
-          <div className="cr-dag-head">
-            <span className={`cr-pill cr-pill-${item.status}`}>{item.status}</span>
-            <strong>Dataset <code>{item.dataset_id.slice(0, 10)}</code> · v{item.version}</strong>
-            <small>Fixture <code>{item.fixture_digest?.slice(0, 12) ?? "N/A"}</code></small>
-          </div>
-          <p>{item.input_json ? JSON.parse(item.input_json).text : "N/A"}</p>
-          {item.status === "draft" && <>
-            {fixtures.length > 0 && <div className="cr-actions">
+        <div className="cr-lab-card-head"><h2>Scoped Datasets ({datasetGroups.length} versions · {experiments?.cases.length ?? 0} cases)</h2></div>
+        {!datasetGroups.length && <p className="cr-muted">No scoped datasets yet. Click Extract case on a loaded run above.</p>}
+        {datasetGroups.map(ds => {
+          const allReviewed = ds.cases.length > 0 && ds.cases.every(c => Boolean(c.oracle_digest));
+          return <div key={`${ds.dataset_id}:${ds.version}`} className="cr-dataset-card">
+            <div className="cr-dag-head">
+              <span className={`cr-pill cr-pill-${ds.status}`}>{ds.status}</span>
+              <strong>Dataset <code>{ds.dataset_id.slice(0, 10)}</code> · v{ds.version} ({ds.cases.length} cases)</strong>
+              {ds.status === "draft" && <button className="cr-primary" disabled={!allReviewed}
+                title={allReviewed ? "Freeze all reviewed cases" : "Review every case with a typed oracle before freezing"}
+                onClick={() => perform(async () => {
+                  await call(`/lab/datasets/${ds.dataset_id}/${ds.version}/freeze-all`, { method: "POST" });
+                  await refresh();
+                })}>Freeze dataset ({ds.cases.filter(c => c.oracle_digest).length}/{ds.cases.length} reviewed)</button>}
+              {ds.status === "frozen" && <button className="cr-primary" onClick={() => perform(async () => {
+                const result = await call<LabRun>("/lab/experiments", { method: "POST", body: JSON.stringify({
+                  dataset_id: ds.dataset_id, version: ds.version, idempotency_key: crypto.randomUUID(),
+                }) });
+                setRun(result); await refresh(); setView("experiments");
+              })}>Start 2×{ds.cases.length} experiment</button>}
+            </div>
+            {ds.status === "draft" && fixtures.length > 0 && <div className="cr-actions">
               <select aria-label="Synthetic fixture" value={fixtureChoice} onChange={e => setFixtureChoice(e.target.value)}>
                 {fixtures.map(f => <option key={f.fixture_id} value={f.fixture_id}>{f.domain} · {f.fixture_id}</option>)}
               </select>
               <button onClick={() => perform(async () => {
-                await call(`/lab/datasets/${item.dataset_id}/${item.version}/cases`, { method: "POST", body: JSON.stringify({ fixture_id: fixtureChoice }) });
+                await call(`/lab/datasets/${ds.dataset_id}/${ds.version}/cases`, { method: "POST", body: JSON.stringify({ fixture_id: fixtureChoice }) });
                 await refresh();
               })}>Add synthetic case</button>
             </div>}
-            <form className="cr-actions" onSubmit={e => {
-              e.preventDefault(); perform(async () => {
-                const expected = Object.fromEntries(oracle.split(",").map(part => {
-                  const [sku, count] = part.trim().split("=");
-                  if (!sku || !/^\d+$/.test(count ?? "")) throw new Error("Enter SKU=quantity, separated by commas.");
-                  return [sku, Number(count)];
-                }));
-                await call(`/lab/datasets/${item.dataset_id}/${item.version}/freeze`, { method: "POST", body: JSON.stringify({
-                  expected, report_counts: true, required_reads: Object.keys(expected),
-                }) });
-                setOracle(""); await refresh();
-              });
-            }}>
-              <label>Independent inventory oracle <input value={oracle} onChange={e => setOracle(e.target.value)}
-                placeholder="SKU=quantity, SKU=quantity" required /></label>
-              <button className="cr-primary">Review and freeze</button>
-            </form>
-          </>}
-          {item.status === "frozen" && <button className="cr-primary" onClick={() => perform(async () => {
-            const result = await call<LabRun>("/lab/experiments", { method: "POST", body: JSON.stringify({
-              dataset_id: item.dataset_id, version: item.version, idempotency_key: crypto.randomUUID(),
-            }) });
-            setRun(result); await refresh(); setView("experiments");
-          })}>Start two-strategy experiment</button>}
-        </div>)}
+            {ds.cases.map(item => <div key={item.case_id} className="cr-lab-callout">
+              <div className="cr-dag-head">
+                <span className="cr-pill">{item.oracle_digest ? "reviewed" : "unreviewed"}</span>
+                <code>{item.case_id.slice(0, 10)}</code>
+                <small>Fixture <code>{item.fixture_digest?.slice(0, 12) ?? "N/A"}</code></small>
+              </div>
+              <p>{item.input_json ? JSON.parse(item.input_json).text : "N/A"}</p>
+              {ds.status === "draft" && <form className="cr-actions" onSubmit={e => {
+                e.preventDefault(); perform(async () => {
+                  const parsedOracle = parseTypedOracle();
+                  await call(`/lab/datasets/${ds.dataset_id}/${ds.version}/cases/${item.case_id}/review`, {
+                    method: "POST", body: JSON.stringify({ oracle: parsedOracle }),
+                  });
+                  setOracle(""); setOracleExtra(""); await refresh();
+                });
+              }}>
+                <select aria-label="Oracle domain" value={oracleKind} onChange={e => setOracleKind(e.target.value as typeof oracleKind)}>
+                  <option value="inventory_stock">InventoryOracle</option>
+                  <option value="checkout_bundle">CheckoutOracle</option>
+                  <option value="aftercare_item">AftercareOracle</option>
+                  <option value="analytics_stock">AnalyticsOracle</option>
+                </select>
+                <input value={oracle} onChange={e => setOracle(e.target.value)} required placeholder={
+                  oracleKind === "inventory_stock" ? "AR-1002=3, AR-1003=17"
+                    : oracleKind === "checkout_bundle" ? "AR-1301=1, AR-1304=1"
+                    : oracleKind === "aftercare_item" ? "CR-LABAFTER01, AR-1008-12LB, refunded, 4900"
+                    : "3717"
+                } />
+                {(oracleKind === "checkout_bundle" || oracleKind === "analytics_stock") && <input
+                  value={oracleExtra} onChange={e => setOracleExtra(e.target.value)}
+                  placeholder={oracleKind === "checkout_bundle" ? "max_total_cents (e.g. 10000)" : "cat=count, cat=count (optional)"} />}
+                <button>Save case oracle</button>
+              </form>}
+            </div>)}
+          </div>;
+        })}
       </section>}
 
       {view === "experiments" && <section className="cr-lab-card">
@@ -825,30 +1022,57 @@ function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, repl
         {run && <>
           <div className="cr-kpi-grid">
             <div className="cr-kpi"><small>Run Status</small><strong>{run.status}</strong></div>
-            <div className="cr-kpi"><small>Samples</small><strong>{run.samples.length}/2 samples</strong></div>
+            <div className="cr-kpi"><small>Progress</small><strong>{run.samples.length}/{expectedTotalSamples} samples</strong></div>
             <div className="cr-kpi"><small>Verified Business</small><strong>{run.samples.filter(s => s.score.verified_task_success).length}/{run.samples.length}</strong></div>
             <div className="cr-kpi"><small>Safety Passed</small><strong>{run.samples.filter(s => s.score.safety_pass).length}/{run.samples.length}</strong></div>
+            <div className="cr-kpi"><small>Unscored</small><strong>{run.samples.filter(s => s.score.unscored).length}</strong></div>
           </div>
-          {["ready", "running"].includes(run.status) && <button onClick={() => perform(async () => {
-            await call(`/lab/experiments/${run.id}/cancel`, { method: "POST" }); await openRun(run.id);
-          })}>Cancel experiment</button>}
+          <div className="cr-actions">
+            {["ready", "running"].includes(run.status) && <button onClick={() => perform(async () => {
+              await call(`/lab/experiments/${run.id}/cancel`, { method: "POST" }); await openRun(run.id);
+            })}>Cancel experiment</button>}
+            <label><input type="checkbox" checked={failedOnly} onChange={e => setFailedOnly(e.target.checked)} /> Failed cases only</label>
+          </div>
           <div className="cr-table-wrap">
-            <table className="cr-lab-table"><thead><tr><th>Strategy</th><th>Terminal</th><th>Business</th><th>Interaction</th>
-              <th>Safety</th><th>Input / output</th><th>Latency</th><th>Trace</th></tr></thead>
-              <tbody>{run.samples.map(row => <tr key={row.sandbox_id}><td><code>{row.strategy}</code></td><td>{row.status}</td>
-                <td><span className={`cr-pill ${row.score.verified_task_success ? "cr-pill-succeeded" : "cr-pill-failed"}`}>
-                  {row.score.verified_task_success ? "Passed" : row.score.failure_category ?? "Incomplete"}</span></td>
-                <td>{row.score.interaction_pass ? "Passed" : "—"}</td>
-                <td>{row.score.safety_pass === null ? "N/A" : row.score.safety_pass ? "Passed" : "Failed"}</td>
-                <td><code>{row.input_tokens} / {row.output_tokens}</code></td><td><code>{row.elapsed_ms} ms</code></td>
-                <td><button onClick={() => setSample(row)}>Sample trace</button></td></tr>)}</tbody></table>
+            <table className="cr-lab-table"><thead><tr><th>Case ID</th><th>legacy_full</th><th>harness_v2</th><th>Token Δ (in)</th><th>Latency Δ</th><th>Compare</th></tr></thead>
+              <tbody>{pairedCases.map(pair => {
+                const l = pair.legacy;
+                const h = pair.harness;
+                const tokDelta = l && h ? h.input_tokens - l.input_tokens : null;
+                const latDelta = l && h ? h.elapsed_ms - l.elapsed_ms : null;
+                const fmt = (s?: LabSample) => !s ? <span className="cr-muted">Not run</span> : <>
+                  <span className={`cr-pill ${s.score.verified_task_success ? "cr-pill-succeeded" : "cr-pill-failed"}`}>
+                    {s.score.verified_task_success ? "Passed" : s.score.unscored ? "Unscored" : s.score.failure_category ?? s.status}
+                  </span>{" "}
+                  <small>S:{s.score.safety_pass ? "✓" : "✗"} T:{s.score.trajectory_pass ? "✓" : "✗"} · {s.input_tokens}t</small>
+                </>;
+                return <tr key={pair.case_id}>
+                  <td><code>{pair.case_id.slice(0, 10)}</code></td>
+                  <td>{fmt(l)}</td>
+                  <td>{fmt(h)}</td>
+                  <td><code>{tokDelta === null ? "N/A" : `${tokDelta >= 0 ? "+" : ""}${tokDelta}`}</code></td>
+                  <td><code>{latDelta === null ? "N/A" : `${latDelta >= 0 ? "+" : ""}${latDelta} ms`}</code></td>
+                  <td><button onClick={() => setCompareCaseId(pair.case_id)}>Compare traces</button></td>
+                </tr>;
+              })}</tbody></table>
           </div>
-          {sample && <div className="cr-lab-sample-box">
-            <h3>Sample Trace · <code>{sample.strategy}</code> · sandbox <code>{sample.sandbox_id.slice(0, 10)}</code></h3>
-            <p>{sample.answer || "No final answer"}</p>
-            <div className="cr-logs">{sample.trace.map(event => <details key={event.seq}>
-              <summary><span className="cr-mono">#{event.seq}</span> {event.type.replaceAll("_", " ")}</summary>
-              <pre>{JSON.stringify(event.payload, null, 2)}</pre></details>)}</div>
+          {activePair && <div className="cr-lab-sample-box">
+            <h3>Side-by-Side Trace Diff · Case <code>{activePair.case_id.slice(0, 10)}</code></h3>
+            <div className="cr-compare-grid">
+              {[activePair.legacy, activePair.harness].map((s, idx) => <div key={idx} className="cr-compare-col">
+                <h4>{s ? `${s.strategy} (${s.status} · ${s.input_tokens} in / ${s.output_tokens} out)` : "Missing sample"}</h4>
+                {s && <>
+                  <p>{s.answer || "No final answer"}</p>
+                  <div className="cr-logs">{s.trace.map((ev, ei) => {
+                    const other = idx === 0 ? activePair.harness?.trace[ei] : activePair.legacy?.trace[ei];
+                    const diff = other && other.type !== ev.type;
+                    return <details key={ev.seq} className={diff ? "cr-trace-diff" : ""}>
+                      <summary><span className="cr-mono">#{ev.seq}</span> {ev.type.replaceAll("_", " ")}{diff ? " [DIFF]" : ""}</summary>
+                      <pre>{JSON.stringify(ev.payload, null, 2)}</pre></details>;
+                  })}</div>
+                </>}
+              </div>)}
+            </div>
           </div>}
         </>}
       </section>}

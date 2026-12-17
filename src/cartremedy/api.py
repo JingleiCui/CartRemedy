@@ -167,7 +167,23 @@ def create_app(
                 parent = storage.get_task(request.continue_task, principal)
                 if parent is None or parent.session_id != session_id:
                     raise HTTPException(status_code=404, detail="Task not found")
-                if parent.status not in {"partial", "waiting_user", "budget_exhausted", "cancelled"}:
+                if parent.status == "waiting_approval":
+                    from .task_contract import checkout_revision_scope, inventory_revision_scope
+
+                    if checkout_revision_scope(parent, request.text) is not None or inventory_revision_scope(parent, request.text) is not None:
+                        superseded_id = parent.pending_approval
+                        parent = storage.checkpoint(
+                            parent.model_copy(update={
+                                "status": "partial",
+                                "pending_approval": None,
+                                "intent_revision": parent.intent_revision + 1,
+                            }),
+                            principal, uuid4().hex, "proposal_superseded",
+                            {"superseded_proposal_id": superseded_id, "reason": "user_intent_revision"},
+                        )
+                    else:
+                        raise HTTPException(status_code=409, detail="Complete or reject any pending action first")
+                elif parent.status not in {"partial", "waiting_user", "budget_exhausted", "cancelled"}:
                     raise HTTPException(status_code=409, detail="Complete or reject any pending action first")
             user_id = uuid4().hex
             task = storage.create_task(session_id, principal)
@@ -216,11 +232,16 @@ def create_app(
                 "strategy_mode": request.strategy_mode,
             }
             if session.profile == "full":
+                from .intent import needs_structured_contract
                 from .planner import build_plan, derive_progress, local_replan
 
                 allowed = {tool.name for tool in registry.permitted(principal.role)} if registry else set()
-                proposed_plan = [] if needs_inventory_contract(request.text, principal.role, allowed) else build_plan(
-                    principal.role, request.text, state["goals"], constraints,
+                has_parent_structured = bool(
+                    parent and any(d.source == "model_structured" for d in parent.intent_deltas)
+                )
+                proposed_plan = (
+                    [] if (has_parent_structured or needs_structured_contract(request.text, principal, allowed, parent=parent))
+                    else build_plan(principal.role, request.text, state["goals"], constraints)
                 )
                 if proposed_plan:
                     state["plan"] = local_replan(state.get("plan", []), proposed_plan)
@@ -445,6 +466,17 @@ def create_app(
         except Missing as exc:
             raise HTTPException(status_code=404, detail="Trace not found") from exc
 
+    @app.get("/lab/traces/{task_id}/evidence/{call_id:path}")
+    def read_trace_evidence(task_id: str, call_id: str, principal: Actor):
+        try:
+            events = storage.trace(task_id, principal)
+        except Missing as exc:
+            raise HTTPException(status_code=404, detail="Trace not found") from exc
+        for event in events:
+            if event.type == "tool_result" and event.payload.get("call_id") == call_id:
+                return redact({"task_id": task_id, "call_id": call_id, "seq": event.seq, "payload": event.payload})
+        raise HTTPException(status_code=404, detail="Evidence ref not found")
+
     @app.post("/lab/traces/{task_id}/replay")
     async def replay(task_id: str, principal: Actor):
         try:
@@ -526,9 +558,9 @@ def create_app(
         decision: Literal["keep_baseline", "recommend_candidate", "needs_evidence"]
         reason: str = Field(min_length=1, max_length=1000)
 
-    def lab_operation(operation, *args):
+    def lab_operation(operation, *args, **kwargs):
         try:
-            return operation(*args)
+            return operation(*args, **kwargs)
         except Missing as exc:
             raise HTTPException(status_code=404, detail="Lab resource not found") from exc
         except (Conflict, Divergence) as exc:
@@ -558,7 +590,7 @@ def create_app(
     class ReviewCaseRequest(BaseModel):
         model_config = ConfigDict(extra="forbid")
         oracle: dict
-        sandbox_approval: SandboxApproval | None = None
+        sandbox_approval: dict | None = None
 
     @app.get("/lab/fixtures")
     def list_lab_fixtures(principal: Actor):
@@ -579,14 +611,15 @@ def create_app(
 
     @app.post("/lab/datasets/{dataset_id}/{version}/cases/{case_id}/review")
     def review_lab_case(dataset_id: str, version: int, case_id: str, req: ReviewCaseRequest, principal: Actor):
-        from .lab_store import parse_oracle_spec
+        from .lab_store import parse_oracle_spec, parse_sandbox_script
 
         try:
             oracle = parse_oracle_spec(req.oracle)
+            script = parse_sandbox_script(req.sandbox_approval)
         except Exception as exc:
             raise HTTPException(status_code=422, detail=f"invalid_oracle:{exc}") from exc
         return lab_operation(
-            formal_lab(principal).review_case, principal, dataset_id, version, case_id, oracle, req.sandbox_approval,
+            formal_lab(principal).review_case, principal, dataset_id, version, case_id, oracle, script,
         )
 
     @app.post("/lab/datasets/{dataset_id}/{version}/freeze-all")

@@ -1,0 +1,124 @@
+{
+  "registered_at": "2026-12-17T12:26:21.762483+00:00",
+  "protocol": "preregistered-4domain-compiler-only-v1",
+  "split": "dev_validation_preregistered",
+  "model": "qwen3.5:9b",
+  "context_window": 16384,
+  "strategies": [
+    "legacy_full",
+    "harness_v2"
+  ],
+  "attempts_per_cell": 1,
+  "dataset_id": "fbbb674f14524fff9e256e735afb5180",
+  "version": 1,
+  "rbac_checks": {
+    "shopper_lab_http": 403,
+    "missing_trace_http": 404,
+    "unreviewed_freeze_http": 409
+  },
+  "cases": [
+    {
+      "case_id": "eed015b8fa0d444398855b2147890951",
+      "domain": "inventory_stock",
+      "role": "merchant",
+      "source": "trace:4e7d5b18b95b4f919ab320721e77ff5d",
+      "oracle": {
+        "expected": {
+          "AR-1002": 3,
+          "AR-1003": 17
+        },
+        "report_counts": true,
+        "required_reads": [
+          "AR-1002",
+          "AR-1003"
+        ]
+      },
+      "sandbox_approval": null
+    },
+    {
+      "case_id": "c1dd04b730514d309416b9e8fe608d08",
+      "domain": "analytics_stock",
+      "role": "merchant",
+      "source": "fixture:analytics_stock_read",
+      "oracle": {
+        "kind": "analytics_stock",
+        "expected_total_stock": 3717,
+        "expected_category_stocks": {
+          "beauty-personal-care": 839,
+          "fitness": 320,
+          "furniture-bedroom": 140,
+          "grocery": 400,
+          "home-kitchen": 302,
+          "kids-room": 190,
+          "office-electronics": 320,
+          "outdoor-camping": 332,
+          "pet-supplies": 280,
+          "toys-games": 318,
+          "travel": 276
+        },
+        "expected_order": [
+          "beauty-personal-care",
+          "grocery",
+          "outdoor-camping",
+          "fitness",
+          "office-electronics",
+          "toys-games",
+          "home-kitchen",
+          "pet-supplies",
+          "travel",
+          "kids-room",
+          "furniture-bedroom"
+        ]
+      },
+      "sandbox_approval": null
+    },
+    {
+      "case_id": "e65fe9045c504c228c80db11751409be",
+      "domain": "checkout_bundle",
+      "role": "shopping",
+      "source": "fixture:checkout_bundle_synthetic",
+      "oracle": {
+        "kind": "checkout_bundle",
+        "expected_lines": {
+          "AR-1301": 1,
+          "AR-1304": 1
+        },
+        "max_total_cents": 10000,
+        "expect_cart_empty": true
+      },
+      "sandbox_approval": {
+        "kind": "checkout_bundle",
+        "allowed_cart_lines": {
+          "AR-1301": 1,
+          "AR-1304": 1
+        },
+        "max_total_cents": 10000
+      }
+    },
+    {
+      "case_id": "cb4cdf9eddd543bf8ddb86dc3a2265f6",
+      "domain": "aftercare_item",
+      "role": "shopping",
+      "source": "fixture:aftercare_exchange_oos_synthetic",
+      "oracle": {
+        "kind": "aftercare_item",
+        "order_id": "CR-LABAFTER01",
+        "product_id": "AR-1008-12LB",
+        "expected_disposition": "refunded",
+        "expected_amount_cents": 4900,
+        "expected_replacement_stock_delta": 0
+      },
+      "sandbox_approval": {
+        "kind": "aftercare_item",
+        "order_id": "CR-LABAFTER01",
+        "product_id": "AR-1008-12LB",
+        "allowed_actions": [
+          "exchange",
+          "refund"
+        ]
+      }
+    }
+  ],
+  "dataset_digest": "d99db096d0818bc352324f598b8b9b38b40e1f99df12437205ebdf248bcecfb8",
+  "immutable_freeze_http": 409
+}

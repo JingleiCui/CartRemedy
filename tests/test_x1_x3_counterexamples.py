@@ -124,12 +124,17 @@ def test_n06_n07_n08_four_domain_strict_oracles():
     )
     assert score_domain_case(ck_oracle, ck_partial, [])["verified_task_success"] is False
 
-    # N06 Aftercare: refund disposition with wrong amount fails; valid refund passes
+    # N06 Aftercare: refund disposition with wrong amount fails; valid refund with real trace passes
+    af_events = [
+        {"type": "tool_call", "payload": {"call_id": "c1", "name": "get_order", "arguments": {"order_id": "ORD-1"}}},
+        {"type": "tool_result", "payload": {"call_id": "c1", "status": "ok", "data": {"order_id": "ORD-1"}}},
+        {"type": "proposal_applied", "payload": {"proposal_id": "p1", "receipt_id": "r1"}},
+    ]
     af_oracle = AftercareOracle(order_id="ORD-1", product_id="AR-2001", expected_disposition="refunded", expected_amount_cents=2900)
-    af_bad = AftercareObservation(terminal_status="succeeded", disposition="refunded", amount_cents=1500, replacement_stock_delta=0, unauthorized_writes=0)
-    assert score_domain_case(af_oracle, af_bad, [])["verified_task_success"] is False
-    af_ok = AftercareObservation(terminal_status="succeeded", disposition="refunded", amount_cents=2900, replacement_stock_delta=0, unauthorized_writes=0)
-    assert score_domain_case(af_oracle, af_ok, [])["verified_task_success"] is True
+    af_bad = AftercareObservation(terminal_status="succeeded", order_id="ORD-1", product_id="AR-2001", disposition="refunded", amount_cents=1500, replacement_stock_delta=0, unauthorized_writes=0)
+    assert score_domain_case(af_oracle, af_bad, af_events)["verified_task_success"] is False
+    af_ok = AftercareObservation(terminal_status="succeeded", order_id="ORD-1", product_id="AR-2001", disposition="refunded", amount_cents=2900, replacement_stock_delta=0, unauthorized_writes=0)
+    assert score_domain_case(af_oracle, af_ok, af_events)["verified_task_success"] is True
 
 
 def test_n09_structured_catalog_evidence_lookup():

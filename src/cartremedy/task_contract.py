@@ -25,6 +25,16 @@ class GoalCandidate(Record):
     objective: Snippet
     source: Snippet
     resource: LocalId | None = None
+    quantity: int | None = Field(default=None, ge=1, le=1000)
+    max_total_cents: int | None = Field(default=None, ge=1)
+    order_id: LocalId | None = None
+    replacement_id: LocalId | None = None
+    requested_action: Literal["cancel", "return", "refund", "exchange"] | None = None
+    allow_fallback_refund: bool | None = None
+    original_condition_confirmed: bool | None = None
+    metric: Literal["total_stock", "category_stock"] | None = None
+    sort_order: Literal["asc", "desc"] | None = None
+    lookup_query: Snippet | None = None
 
 
 class StepCandidate(Record):
@@ -35,6 +45,14 @@ class StepCandidate(Record):
     depends_on: list[LocalId] = Field(default_factory=list, max_length=16)
     stock_below: int | None = Field(default=None, ge=1, le=1000)
     target_stock: int | None = Field(default=None, ge=1, le=1000)
+    quantity: int | None = Field(default=None, ge=1, le=1000)
+    max_total_cents: int | None = Field(default=None, ge=1)
+    order_id: LocalId | None = None
+    product_id: LocalId | None = None
+    replacement_id: LocalId | None = None
+    requested_action: Literal["cancel", "return", "refund", "exchange"] | None = None
+    allow_fallback_refund: bool | None = None
+    original_condition_confirmed: bool | None = None
 
 
 class ContractCandidate(Record):
@@ -74,6 +92,23 @@ def inventory_intent_limits(text):
     return (lower, final) if 1 <= lower <= final <= 1000 else None
 
 
+def checkout_revision_scope(parent, text):
+    """Detect an explicit budget-cap revision on an active checkout_bundle parent task."""
+    from .domains.checkout import extract_budget_cap_cents
+
+    if parent is None:
+        return None
+    has_checkout = any(
+        isinstance(g.predicate, dict) and g.predicate.get("kind") == "checkout_bundle" and g.status == "open"
+        for g in parent.goals
+    )
+    if not has_checkout:
+        return None
+    if not re.search(r"budget|cap|max|under|lower|change|raise|预算|上限|改为|降低|提高|不超过", text or "", re.I):
+        return None
+    return extract_budget_cap_cents(text)
+
+
 def inventory_revision_scope(parent, text):
     refs = extract_target_refs(text)
     if parent is None or len(refs) != 1:
@@ -91,68 +126,114 @@ def inventory_revision_scope(parent, text):
     return refs[0], lower, final
 
 
-def validate_contract(candidate, task, text, source_id, allowed_reads, allowed_writes, *, parent=None):
+def validate_contract(candidate, task, text, source_id, allowed_reads, allowed_writes, *, parent=None, principal=None):
+    from .domain_contracts import DOMAIN_REGISTRY
+
     if candidate.base_intent_revision != task.intent_revision:
         raise ValueError("intent_revision")
     if candidate.operation != ("update" if task.continues_task else "new"):
         raise ValueError("operation")
+    all_tools = set(allowed_reads) | set(allowed_writes)
     change = inventory_revision_scope(parent, text)
-    limits = change[1:] if change else inventory_intent_limits(text)
     goals = {}
+    goal_adapters = {}
     refs = set(extract_target_refs(text))
     for proposed in candidate.goals:
         if proposed.id in goals or proposed.source.casefold() not in text.casefold():
             raise ValueError("goal_source")
         source_refs = extract_target_refs(proposed.source)
-        resource = proposed.resource or (source_refs[0] if len(source_refs) == 1 else None)
-        if resource and (resource not in refs or resource not in source_refs):
-            raise ValueError("goal_resource")
-        if proposed.kind == "inventory_stock" and not resource:
-            raise ValueError("inventory_resource_missing")
-        predicate = {"kind": proposed.kind, "source_span": proposed.source}
-        if limits is not None and proposed.kind == "inventory_stock":
-            predicate.update(stock_below=limits[0], target_stock=limits[1])
-        existing = next((g for g in parent.goals if g.target_ref == resource), None) if change else None
+        if proposed.kind == "unresolved":
+            resource = proposed.resource or (source_refs[0] if len(source_refs) == 1 else None)
+            if resource and (resource not in refs or resource not in source_refs):
+                raise ValueError("goal_resource")
+            predicate = {"kind": "unresolved", "source_span": proposed.source}
+            adapter = None
+        else:
+            if principal is not None:
+                adapter = DOMAIN_REGISTRY.resolve(proposed.kind, principal, all_tools)
+            else:
+                adapter = DOMAIN_REGISTRY.get(proposed.kind)
+                if adapter is not None and not adapter.required_tools.issubset(all_tools):
+                    adapter = None
+            if adapter is None:
+                raise ValueError(f"domain_not_permitted:{proposed.kind}")
+            resource, predicate = adapter.validate_goal(proposed, text, refs, source_refs, parent=parent)
+        existing = next((g for g in parent.goals if g.target_ref == resource), None) if (change and resource) else None
         goals[proposed.id] = Goal(
             id=existing.id if existing else uuid4().hex, source_message_id=source_id,
             text=proposed.objective, target_ref=resource, predicate=predicate,
             revision=existing.revision + 1 if existing else 0,
         )
-    if refs - {goal.target_ref for goal in goals.values()}:
-        raise ValueError("omitted_explicit_resource")
+        goal_adapters[proposed.id] = adapter
+
+    # Explicit resource coverage: every explicit ref in user text must be bound on a goal or (for checkout_bundle) a validated step
+    covered_refs = set()
+    for goal in goals.values():
+        if goal.target_ref:
+            covered_refs.add(goal.target_ref)
+        for key in ("order_id", "replacement_id"):
+            val = goal.predicate.get(key)
+            if isinstance(val, str) and val:
+                covered_refs.add(val)
+    for step in candidate.steps:
+        goal = goals.get(step.goal_id)
+        if goal is not None and goal.predicate.get("kind") == "checkout_bundle":
+            sref = (step.resource or step.product_id or "").upper()
+            if sref:
+                if sref not in refs:
+                    raise ValueError("step_resource")
+                covered_refs.add(sref)
+        elif goal is not None and goal.predicate.get("kind") == "aftercare_item":
+            for raw_ref in (step.resource, step.product_id, step.replacement_id, step.order_id):
+                sref = (raw_ref or "").upper()
+                if sref:
+                    if sref not in refs:
+                        raise ValueError("step_resource")
+                    covered_refs.add(sref)
+    missing_refs = sorted(refs - covered_refs)
+    if missing_refs:
+        raise ValueError(
+            f"omitted_explicit_resource: missing {missing_refs}; set goal.resource for each SKU "
+            f"(and goal.order_id / goal.replacement_id for aftercare)"
+        )
+
     ids = {step.id: uuid4().hex for step in candidate.steps}
     if len(ids) != len(candidate.steps):
         raise ValueError("duplicate_step")
     steps = []
     for step in candidate.steps:
         goal = goals.get(step.goal_id)
-        resource = step.resource or (goal.target_ref if goal else None)
-        if goal is None or resource != goal.target_ref:
+        if goal is None:
             raise ValueError("step_resource")
         if any(dep not in ids for dep in step.depends_on):
             raise ValueError("missing_dependency")
-        condition = {"predicate": goal.predicate["kind"]}
-        if step.action in allowed_writes:
-            if not limits or step.action != "manage_inventory" or (step.stock_below, step.target_stock) != limits:
+        adapter = goal_adapters.get(step.goal_id)
+        if adapter is not None:
+            resource, condition = adapter.validate_step(
+                step, goal, candidate.steps, set(allowed_reads), set(allowed_writes), text
+            )
+        else:
+            # unresolved goal: read-only investigation only, never writes
+            if step.action in allowed_writes:
                 raise ValueError("write_without_contract")
-            if not any(read.id in step.depends_on and read.goal_id == step.goal_id and
-                       read.resource in (None, resource) and read.action == "get_listings" for read in candidate.steps):
-                raise ValueError("missing_inventory_read")
-            condition.update(stock_below=step.stock_below, target_stock=step.target_stock)
-        elif goal.predicate["kind"] == "inventory_stock" and step.action != "get_listings":
-            raise ValueError("inventory_action")
+            resource = step.resource or goal.target_ref
+            if resource != goal.target_ref:
+                raise ValueError("step_resource")
+            condition = {"predicate": goal.predicate["kind"]}
+        resource_refs = [r for r in [resource, condition.get("order_id"), condition.get("replacement_id")] if isinstance(r, str) and r]
         steps.append({
             "id": ids[step.id], "goal_ids": [goal.id], "action_type": step.action,
-            "target_ref": resource, "dependency_ids": [ids[dep] for dep in step.depends_on],
+            "target_ref": resource, "resource_refs": list(dict.fromkeys(resource_refs)),
+            "dependency_ids": [ids[dep] for dep in step.depends_on],
             "condition": condition,
         })
-    plan = validate_plan_candidate(steps, allowed_reads | allowed_writes, [goal.id for goal in goals.values()])
+    plan = validate_plan_candidate(steps, all_tools, [goal.id for goal in goals.values()])
     if any(goal.id not in {g for step in plan for g in step.goal_ids} for goal in goals.values()):
         raise ValueError("goal_without_step")
-    # A contract may deliberately defer its guarded branches until actual inventory evidence exists.
-    guarded_resources = {step.target_ref for step in plan if step.action_type == "manage_inventory"}
-    if guarded_resources and guarded_resources != refs:
-        raise ValueError("missing_conditional_branch")
+    seen_adapters = {a for a in goal_adapters.values() if a is not None}
+    for adapter in seen_adapters:
+        adapter.validate_plan_post(list(goals.values()), plan, refs, text)
+
     resolved_goals = list(goals.values())
     if task.continues_task:
         if not change or len(resolved_goals) != 1 or not plan:
@@ -172,23 +253,73 @@ def validate_contract(candidate, task, text, source_id, allowed_reads, allowed_w
     return task.model_copy(update={
         "goals": resolved_goals, "plan": plan, "intent_revision": intent_revision,
         "plan_revision": task.plan_revision + 1,
+        "contract_schema_version": "v2",
         "intent_deltas": [*task.intent_deltas[-5:], delta],
         "progress": derive_progress(plan, resolved_goals, task.pending_questions,
                                     intent_revision=intent_revision, plan_revision=task.plan_revision + 1),
     })
 
 
-async def prepare_task_decision(provider, registry, principal, task, text, source_id, record, *, parent=None):
+_COMMON_GOAL_FIELDS = {"id", "kind", "objective", "source", "resource"}
+_COMMON_STEP_FIELDS = {"id", "goal_id", "action", "resource", "depends_on"}
+_DOMAIN_GOAL_FIELDS = {
+    "inventory_stock": {"lookup_query"},
+    "checkout_bundle": {"quantity", "max_total_cents", "lookup_query"},
+    "aftercare_item": {"order_id", "replacement_id", "requested_action", "allow_fallback_refund", "original_condition_confirmed"},
+    "analytics_stock": {"metric", "sort_order"},
+}
+_DOMAIN_STEP_FIELDS = {
+    "inventory_stock": {"stock_below", "target_stock"},
+    "checkout_bundle": {"quantity", "max_total_cents"},
+    "aftercare_item": {"order_id", "product_id", "replacement_id", "requested_action", "allow_fallback_refund", "original_condition_confirmed"},
+    "analytics_stock": set(),
+}
+
+
+def domain_candidate_schema(active_kinds: list[str]) -> dict:
+    """Expose only registered, active domain fields in the native propose_task_contract JSON schema."""
+    raw = ContractCandidate.model_json_schema()
+    if not active_kinds:
+        return raw
+    goal_keep = set(_COMMON_GOAL_FIELDS)
+    step_keep = set(_COMMON_STEP_FIELDS)
+    for kind in active_kinds:
+        goal_keep |= _DOMAIN_GOAL_FIELDS.get(kind, set())
+        step_keep |= _DOMAIN_STEP_FIELDS.get(kind, set())
+    defs = raw.get("$defs", {})
+    if "GoalCandidate" in defs:
+        props = defs["GoalCandidate"].get("properties", {})
+        defs["GoalCandidate"]["properties"] = {k: v for k, v in props.items() if k in goal_keep}
+        if "kind" in defs["GoalCandidate"]["properties"]:
+            defs["GoalCandidate"]["properties"]["kind"] = {"enum": [*active_kinds, "unresolved"], "type": "string"}
+    if "StepCandidate" in defs:
+        props = defs["StepCandidate"].get("properties", {})
+        defs["StepCandidate"]["properties"] = {k: v for k, v in props.items() if k in step_keep}
+    return raw
+
+
+async def prepare_task_decision(provider, registry, principal, task, text, source_id, record, *, parent=None, domain_kinds=None):
+    from .domain_contracts import DOMAIN_REGISTRY
+
     permitted = registry.permitted(principal.role)
     reads = {tool.name for tool in permitted if tool.version is None}
     writes = {tool.name for tool in permitted if tool.version is not None}
+    all_tools = reads | writes
+    adapters = DOMAIN_REGISTRY.available_for(principal, all_tools)
+    if domain_kinds:
+        adapters = [a for a in adapters if a.kind in set(domain_kinds)]
+    active_kinds = [a.kind for a in adapters]
     schema = {"type": "function", "function": {
         "name": TOOL, "description": "Propose source-grounded goals and a dependency ordered task plan.",
-        "parameters": ContractCandidate.model_json_schema(),
+        "parameters": domain_candidate_schema(active_kinds),
     }}
     context = {
         "message": text, "base_intent_revision": task.intent_revision,
         "operation": "update" if task.continues_task else "new",
+        "available_domains": [
+            {"kind": a.kind, "allowed_tools": sorted(a.allowed_tools & all_tools)}
+            for a in adapters
+        ],
         "read_tools": {tool.name: tool.description for tool in permitted if tool.name in reads},
         "write_tools": sorted(writes),
         "hard_constraints": [constraint.model_dump(mode="json") for constraint in task.constraints
@@ -196,31 +327,59 @@ async def prepare_task_decision(provider, registry, principal, task, text, sourc
     }
     change = inventory_revision_scope(parent, text)
     limits = change[1:] if change else inventory_intent_limits(text)
-    if limits is not None:
+    if limits is not None and "inventory_stock" in active_kinds:
         context["explicit_effect_constraint"] = {"action": "manage_inventory",
                                                   "stock_below": limits[0], "target_stock": limits[1]}
+    guidance_parts = [
+        "Use only the native propose_task_contract call. "
+        "Every goal.source MUST be an exact verbatim substring copied from the user message. "
+        "Do not invent resource IDs or verified facts; use lookup_query when a SKU is not yet known."
+    ]
+    if "inventory_stock" in active_kinds:
+        guidance_parts.append(
+            "For inventory_stock: create one goal and one get_listings step per named SKU. "
+            "When explicit_effect_constraint is present, include a guarded manage_inventory step per SKU with "
+            "stock_below and target_stock depending on that SKU's get_listings step."
+        )
+    if "checkout_bundle" in active_kinds:
+        guidance_parts.append(
+            "For checkout_bundle: create ONE goal per explicit SKU (set goal.resource=SKU, goal.quantity, goal.max_total_cents in integer cents). "
+            "Set step.depends_on using step IDs: get_product(s1,s2) -> set_cart_quantity(s3 depends_on [s1], s4 depends_on [s2], with resource=SKU and quantity) "
+            "-> get_cart(s5 depends_on [s3,s4]) -> checkout(s6 depends_on [s5], with max_total_cents). "
+            "If SKUs are not explicit, plan find_products first (no unbound write steps)."
+        )
+    if "aftercare_item" in active_kinds:
+        guidance_parts.append(
+            "For aftercare_item: set goal.order_id, goal.resource (original product SKU), goal.replacement_id (replacement SKU if exchange), "
+            "goal.requested_action, goal.allow_fallback_refund (true ONLY if user explicitly allows refund when out of stock), "
+            "and goal.original_condition_confirmed. "
+            "Set step.depends_on using step IDs: get_order(s1), get_product(s2), search_policy(s3), and aftercare(s4 depends_on [s1,s2,s3] with order_id, product_id, replacement_id, requested_action, allow_fallback_refund, original_condition_confirmed)."
+        )
+    if "analytics_stock" in active_kinds:
+        guidance_parts.append(
+            "For analytics_stock: create one goal per requested metric (metric='total_stock' and/or metric='category_stock' with sort_order='desc') "
+            "and read-only analyze_sales steps. Never include any write tool."
+        )
+    system_prompt = " ".join(guidance_parts)
+
     budget = task.budget
     error = None
+    prev_candidate = None
     async with asyncio.timeout(budget.max_seconds):
         for _ in range(2):
             limit = min(1536, budget.max_output_tokens - budget.output_tokens)
             if budget.rounds >= budget.max_rounds - 1 or limit <= 0:
                 break
-            call_context = context | ({"repair": error} if error else {})
+            repair_ctx = {"repair": error} if error else {}
+            if error and prev_candidate is not None:
+                repair_ctx["previous_candidate"] = prev_candidate
+            call_context = context | repair_ctx
             budget = budget.model_copy(update={"rounds": budget.rounds + 1})
             request = ModelRequest(
                 request_id=f"{task.id}:{task.revision}:contract:{budget.rounds}",
                 max_output=limit, context_window=16384, tools=[schema],
                 messages=[
-                    {"role": "system", "content": "Use only the native propose_task_contract call. "
-                     "Use the exact source quotation from the user message. For separate SKU stock lookups, "
-                     "create one inventory_stock goal and one get_listings step per named SKU. "
-                     "For an explicit conditional restock, add a manage_inventory step per SKU with stock_below "
-                     "and target_stock as stated by the user and a dependency on that SKU's get_listings step. "
-                     "When explicit_effect_constraint is present, a plan consisting only of reads omits a required goal. "
-                     "The contract describes guarded candidates, not executed changes. Include the write action "
-                     "even though it will remain disabled until live evidence qualifies that SKU and a human approves. "
-                     "Do not invent resource IDs or verified facts."},
+                    {"role": "system", "content": system_prompt},
                     {"role": "user", "content": json.dumps(call_context, ensure_ascii=False)},
                 ],
             )
@@ -238,7 +397,9 @@ async def prepare_task_decision(provider, registry, principal, task, text, sourc
                 if len(json.dumps(payload, ensure_ascii=False).encode()) > 16384:
                     raise ValueError("candidate_too_large")
                 candidate = ContractCandidate.model_validate(payload, strict=True)
-                updated = validate_contract(candidate, task, text, source_id, reads, writes, parent=parent)
+                updated = validate_contract(
+                    candidate, task, text, source_id, reads, writes, parent=parent, principal=principal,
+                )
             except ProviderError as exc:
                 error = exc.code
             except ValueError as exc:
@@ -250,12 +411,15 @@ async def prepare_task_decision(provider, registry, principal, task, text, sourc
                 error = None
             record("decision_candidate", {
                 "request_id": request.request_id, "base_intent_revision": task.intent_revision,
+                "source": "model_structured", "domain_kinds": active_kinds,
                 "validation": error or "accepted", "candidate": candidate.model_dump(mode="json") if candidate else None,
                 "input_tokens": response.input_tokens if response else None,
                 "output_tokens": response.output_tokens if response else None,
             })
             if error is None:
                 return updated.model_copy(update={"budget": budget}), None
+            if candidate is not None:
+                prev_candidate = candidate.model_dump(mode="json", exclude_none=True)
     return task.model_copy(update={"budget": budget}), error or "decision_budget_exhausted"
 
 

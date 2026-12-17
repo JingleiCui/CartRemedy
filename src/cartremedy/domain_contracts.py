@@ -12,6 +12,31 @@ class DomainAdapter(Protocol):
     required_tools: frozenset[str]
     allowed_tools: frozenset[str]
 
+    def validate_goal(
+        self,
+        proposed,
+        text: str,
+        refs: set[str],
+        source_refs: list[str],
+        *,
+        parent: TaskState | None = None,
+    ) -> tuple[str | None, dict]:
+        ...
+
+    def validate_step(
+        self,
+        step,
+        goal,
+        candidate_steps: list,
+        allowed_reads: set[str],
+        allowed_writes: set[str],
+        text: str,
+    ) -> tuple[str | None, dict]:
+        ...
+
+    def validate_plan_post(self, goals: list, plan: list[PlanStep], refs: set[str], text: str) -> None:
+        ...
+
     def match_ready_effect(self, task: TaskState, tool_name: str, arguments: dict) -> PlanStep | None:
         ...
 

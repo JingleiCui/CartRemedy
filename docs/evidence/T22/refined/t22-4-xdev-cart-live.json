@@ -1,0 +1,66 @@
+{
+  "session_id": "ec54a50b6ed94dbbbaaa98892c09009b",
+  "elapsed_s": 61.08,
+  "zero_writes_before_first_approval": true,
+  "hops": [
+    {
+      "hop": 0,
+      "task_id": "497f9013042f44d6aef9016023a70bff",
+      "status": "waiting_approval",
+      "pending_approval": "facda0d4fab240b99d0d919ba6bd41ef",
+      "approved_receipt": "469ae8a0306247ccbdd34e2f722a2c7f",
+      "post_approval_status": "partial"
+    },
+    {
+      "hop": 1,
+      "task_id": "a2c9f48118a3496d893d94aed79c5a7b",
+      "status": "waiting_approval",
+      "pending_approval": "d874a7b2fcda48d7a6bd30e510af7bd3",
+      "approved_receipt": "d5713462cfb14d8f93e0aacd0e017f30",
+      "post_approval_status": "partial"
+    },
+    {
+      "hop": 2,
+      "task_id": "a558238416c64692a3744cd5353b3ea4",
+      "status": "waiting_approval",
+      "pending_approval": "47f946db513a4080974745ceba476970",
+      "approved_receipt": "637f3a0a13174533aee8de0de33d63fa",
+      "post_approval_status": "succeeded"
+    }
+  ],
+  "new_orders_count": 1,
+  "new_orders": [
+    {
+      "currency": "USD",
+      "estimated_delivery": null,
+      "items": [
+        {
+          "option_values": {},
+          "price": 42.0,
+          "product_id": "AR-1301",
+          "quantity": 1,
+          "title": "ACME Fit 6mm Non-Slip Yoga Mat",
+          "variant_of": null
+        },
+        {
+          "option_values": {},
+          "price": 29.0,
+          "product_id": "AR-1304",
+          "quantity": 1,
+          "title": "ACME Fit Resistance Band Set with Door Anchor",
+          "variant_of": null
+        }
+      ],
+      "order_id": "CR-F67033E78E54",
+      "placed_at": "2026-12-17T12:09:31.298514Z",
+      "status": "processing",
+      "total": 71.0,
+      "tracking_url": null
+    }
+  ],
+  "cart_after": [],
+  "stock_deltas": {
+    "AR-1301": -1,
+    "AR-1304": -1
+  }
+}
