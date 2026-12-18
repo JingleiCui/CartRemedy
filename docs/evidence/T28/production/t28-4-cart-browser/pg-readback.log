@@ -1,0 +1,7 @@
+                id                |             task_id              |  status   |            receipt_id            
+----------------------------------+----------------------------------+-----------+----------------------------------
+ 1c65cb49d7c74aa49dcc08513810b216 | a9cd3cb9d37a412b96d1691d1770bc5b | succeeded | ec9b1899a2dc42eea2febf586e5dc505
+ 453b0bd845af4cf08a9965c6ace8a615 | 57242d6ff11f4e3db8139826363f5350 | succeeded | 946a8cf05fa24013857af7a4531392dd
+ d333b1ffb09c47dea926dc4860913b2a | 26c7773d8baf44ba8cc491103d96cd54 | succeeded | e7d2ab4db351462d8d3844554c84faa0
+(3 rows)
+

@@ -66,7 +66,7 @@ Trace 记录每轮请求、工具 schema、结果、状态、usage、版本和�
 
 当前源码中的关键概念与实际差距：
 - **原子性不是有事务就足够。** api.py 的 admission lock 事务结束后才创建 task/key/job，跨进程竞态仍需真实反例；正确做法是单一短事务内完成选择和所有持久写。既有回执effect事务仍有效。
-- **模型profile摘要不是权重证明。** MLX adapter短探针支持 native calls，但 CLI 默认仍构造OllamaProvider、MLX实际长窗/原生多轮未验证；实际 server profile、model identity、template 和上下文必须锁。MLX无slot heartbeat、不同端口分槽的风险应在同物理device治理。实际实现后学习用完整真实trace说明每个步骤。
+- **固定本地 MLX 权重和实际窗口。** 在已有的 MLX-LM 0.32.2 与 MLX 0.32.5 环境运行 `python scripts/serve-mlx-local.py <snapshot 路径> --context-window 16384`。API、Worker 使用同一个 `--model-profile qwen3.8-27b-mlx-16k`，先通过资源门。服务端校验权重与模板摘要，按实际 token 加输出预留判断超窗。PG 共享设备槽覆盖生成与 embedding。恢复入口使用 operator Bearer 身份和本机 daemon 证据，默认请求体 `{}`。长窗失败与短业务回执见 [T05.3 记录](evidence/T29/production/t05-3-mlx-pinned-16k/)。
 - **异步不等于已完成。** queue存在但HTTP最长等待240秒；UI须用稳定提交ID、SSE/GET权威状态和幂等，取消/继续/状态恢复；收到receipt仍独立核验。解释为何unknown不该显示为rejected。
 - **严格评测要读最终 independent observation。** 原9B 56次实际执行并不均通过：4/16 vs5/16；A1被个体score标false_completion但汇总漏计，waiting_user并非必然交互通过，七个主格slot_quarantined需设施失败分类。原记录保留，修订见 evaluation §10.1。
 - 本轮增量设计见 plan §16，实际学习应以新代码和新 evidence 为准；未在Mac运行的反例不能写作本人已解决故事。SQLite只用于显式lite/隔离Lab，正式PG。

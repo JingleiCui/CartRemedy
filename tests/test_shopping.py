@@ -308,3 +308,15 @@ def test_readonly_completion_gate_and_profile_context_window(tmp_path):
     }).json()
     assert r4["result"]["status"] == "partial"
     assert r4["result"]["error"] == "unverified"
+
+
+def test_find_products_matches_exact_sku_and_respects_budget(tmp_path):
+    storage = Storage(tmp_path / "catalog.db")
+    retail = Retail(ROOT)
+    with storage.connection() as conn:
+        result = asyncio.run(retail._search(conn, SHOPPER, {"query": "AR-1301"}))
+        assert [item["product_id"] for item in result["products"]] == ["AR-1301"]
+        under_budget = asyncio.run(
+            retail._search(conn, SHOPPER, {"query": "AR-1301", "max_price_cents": 100})
+        )
+        assert under_budget["products"] == []

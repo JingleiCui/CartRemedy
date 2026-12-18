@@ -1,0 +1,15 @@
+ state | slot_epoch |                      boot_id                       |  last_reason   
+-------+------------+----------------------------------------------------+----------------
+ free  |          2 | local:11436:23888:bd16c3a920121222d93e1c2f5f624d05 | operator_reset
+(1 row)
+
+ status | count 
+--------+-------
+ failed |     1
+(1 row)
+
+ receipts 
+----------
+        0
+(1 row)
+

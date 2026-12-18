@@ -1,0 +1,16 @@
+             task_id              |      status      |      kind      
+----------------------------------+------------------+----------------
+ 94a3d4246ecf480ca41cb63029fa82e3 | waiting_approval | turn
+ 94a3d4246ecf480ca41cb63029fa82e3 | succeeded        | apply_proposal
+(2 rows)
+
+           proposal_id            |            receipt_id            
+----------------------------------+----------------------------------
+ 7f1695c953594abc914b09ed3a003e16 | edc0a006604d488ca60231173c0804a3
+(1 row)
+
+ revision |                                         body                                          
+----------+---------------------------------------------------------------------------------------
+        1 | {"product_id":"AR-1301","sales_last_30d":8,"stock":41,"threshold":8,"unit_cost":23.1}
+(1 row)
+

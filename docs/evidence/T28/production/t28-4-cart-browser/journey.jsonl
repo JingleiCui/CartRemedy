@@ -1,0 +1,9 @@
+{"stage": "approval_http", "url": "/sessions/6dc3df5f2c3442deb2de9dba3dc914f9/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/d333b1ffb09c47dea926dc4860913b2a/approve", "status": 202}
+{"stage": "approval_http", "url": "/sessions/6dc3df5f2c3442deb2de9dba3dc914f9/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/1c65cb49d7c74aa49dcc08513810b216/approve", "status": 202}
+{"stage": "consumer_checkout_and_refund", "order": "CR-92E63C776B50", "status": "refunded"}
+{"stage": "approval_http", "url": "/sessions/75999be2de684cc9b885b054a05d102d/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/453b0bd845af4cf08a9965c6ace8a615/approve", "status": 202}
+{"stage": "merchant_price_consumer_readback", "price": 43.0}
+{"stage": "merchant_lab", "errors": []}

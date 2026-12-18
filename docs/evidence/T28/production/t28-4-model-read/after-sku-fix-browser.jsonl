@@ -1,0 +1,12 @@
+{"stage": "approval_http", "url": "/sessions/5b4636c9757a4ec489334f38614820e9/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/26c3d16e73054e73901389c385c15f5d/approve", "status": 202}
+{"stage": "approval_http", "url": "/sessions/5b4636c9757a4ec489334f38614820e9/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/c2ed48661b2845ea9d895f4251384ede/approve", "status": 202}
+{"stage": "consumer_checkout_and_refund", "order": "CR-7BC89B66F320", "status": "refunded"}
+{"stage": "approval_http", "url": "/sessions/c20d17c9a0374be9a76dc0fa0c194ca4/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/22a00b134acd4115aa688bd9f5dce260/approve", "status": 202}
+{"stage": "merchant_price_consumer_readback", "price": 43.0}
+{"stage": "merchant_lab", "errors": []}
+{"stage": "model_queued", "task_id": "11634e8c158d422aa7209cfde73f76c3", "status": 202}
+{"stage": "model_result", "task_id": "11634e8c158d422aa7209cfde73f76c3", "status": "partial", "answer": "The current price of AR-1301 (ACME Fit 6mm Non-Slip Yoga Mat) is $43.00 USD.", "model_events": [{"request_id": "11634e8c158d422aa7209cfde73f76c3:1:1", "elapsed_ms": 2784, "content": "", "calls": [{"name": "find_products", "arguments": {"query": "AR-1301"}, "provider_id": "call_vbwzr6re"}], "stop_reason": "stop", "input_tokens": 1532, "output_tokens": 30}, {"request_id": "11634e8c158d422aa7209cfde73f76c3:1:2", "elapsed_ms": 1906, "content": "The current price of AR-1301 (ACME Fit 6mm Non-Slip Yoga Mat) is $43.00 USD.", "calls": [], "stop_reason": "stop", "input_tokens": 2026, "output_tokens": 33}]}
+{"stage": "model_session_recovered", "task_id": "11634e8c158d422aa7209cfde73f76c3"}

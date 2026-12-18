@@ -1,0 +1,15 @@
+  status   | count 
+-----------+-------
+ succeeded |     8
+(1 row)
+
+ product_id | active | max_cents 
+------------+--------+-----------
+ AR-1301    |      0 |      4250
+(1 row)
+
+ product_id | count 
+------------+-------
+ AR-1301    |     1
+(1 row)
+

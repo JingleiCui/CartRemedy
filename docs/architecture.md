@@ -122,9 +122,17 @@ T18 复用购物车事务和审批执行器，为 Agent 增加版本绑定的购
 
 **真实商业上线之缺口：** 独立真实商用账号/租户与店铺数据、凭证生命周期、权限分离、实际支付退款对账/真实履约、TLS/隐私/保留策略、监控告警/on-call/SLO/canary/rollback、容量与灾备实测、商业安全审查。本机局部测试不能证明任意商用吞吐、多租户隔离、认证合规或高可用。本轮只修已有本地范围问题，后续商业扩展需真实业务和授权。
 
-### 5.1 Product Journey & Runtime Closure 闭环实装（2026-12-18）
-上述 §5 静态复核列出的 9 项本机运行与体验缺口已全部完成修复与隔离 PG/浏览器/模型实测闭环（历史证据零覆盖）：
+### 5.1 Product Journey & Runtime Closure 实装与验证范围（2026-12-18）
+当前实现和实测范围如下。剩余验收以 tasks 的当前执行门为准。
 - `durable.py:PgJobQueue.admit_turn_atomic` 与 `commerce.py`/`business_api.py`（`expected_revision` CAS + `Idempotency-Key`）闭合了 PG 原子接入与购物车并发更新（`test_t23_5_atomic_admission.py`）。
-- `runtime_control.py`（统一物理槽 `local-apple-silicon-gpu`、先提交 quarantine 再抛错、DB `boot_id` + 服务端真实探针 reset）与 `runtime/provider.py`（`_execute_with_device_gate`、`build_provider`、`_serialize_openai_messages`、窗控与 `vision=False` 拒绝）闭合了物理槽与 MLX 27B 产品接入（`test_t25b3_t053_t236_runtime_closure.py`）。
+- `runtime_control.py`（统一物理槽 `local-apple-silicon-gpu`、先提交 quarantine 再抛错、DB `boot_id` + 服务端真实探针 reset）与 `runtime/provider.py`（`_execute_with_device_gate`、`build_provider`、`_serialize_openai_messages`、窗控与 `vision=False` 拒绝）接入共享生成槽与 MLX provider（`test_t25b3_t053_t236_runtime_closure.py`）。
 - `api.py` 新增 `Prefer: respond-async`（`202` + `Location`/`Retry-After`）、CORS 头与 `/sessions`、`/sessions/{id}/tasks`、`/proposals/pending` 投影；`apps/overlay/workspace.tsx` 完成会话恢复、异步队列、多提案状态区分、商品下拉/美元输入、隐藏消费者 Lab 与折叠演示缺货夹具（真浏览器 `1440×900` 实测通过）。
-- `docs/evidence/T29/production/t29-4-audit-errata.json` 与 `probes/eval_runner.py` 完成 T29.3 离线勘误与防覆盖可恢复评估器；T29.5 实机证明 27B MLX 可跑通 16K 多轮原生工具调用（`I1` 144.6s 通过），但复杂多跳 `C1` 触发 120s 超时门并安全进入 `slot_quarantined`，故默认保持 `qwen3.5-9b-16k`、27B 56 格矩阵标 Blocked；全新隔离 PG 17 全量回归 **143 passed, 1 skipped, 1 deselected**（[t30-3-full-pytest.log](evidence/T30/production/t30-3-full-pytest.log)）。
+- `docs/evidence/T29/production/t29-4-audit-errata.json` 与 `probes/eval_runner.py` 提供 T29.3 离线勘误与可续跑的开发诊断器；T29.5 实机在 16K profile 下通过隔离 SQLite 开发样本执行 27B MLX 多轮原生工具调用（`I1` 144.6s 通过），但复杂多跳 `C1` 触发 120s 超时门并安全进入 `slot_quarantined`，故默认保持 `qwen3.5-9b-16k`、27B 56 格矩阵标 Blocked；全新隔离 PG 17 全量回归 **143 passed, 1 skipped, 1 deselected**（[t30-3-full-pytest.log](evidence/T30/production/t30-3-full-pytest.log)）。
+
+本次接手将手工购物车变更纳入 PG owner 串行化，浏览器发送购物车 revision 和幂等键。生成 provider 对 DB 已到期的租约拒绝续租和迟到结果。批准操作可异步提交，`GET /proposals/{id}/application` 读回作用域内的排队、执行和回执状态，旧同步入口仍可用。
+
+产品知识库、推荐、政策检索的 Ollama embedding 与 MLX/Ollama 生成用同一 PG 物理槽。实际监听 PID 与进程起始身份随租约入库。受限恢复入口从主机验证同端口 daemon 更换且旧进程退出，先预留隔离 epoch 再做 native tool 或 embedding 健康请求，成功才能释放。旧未知身份的隔离记录保持隔离。实机 27B 停机后已验证该恢复路径。
+
+MLX 本机 launcher 对权重分片、索引、模板和 tokenizer 文件计算摘要，限制本地固定 snapshot。provider 每次推理验证 launcher 身份，服务端按实际聊天模板 token 数加输出预留拒绝超窗。固定权重的 8K、16K profile 短业务均走通独立 Worker 与 PG 回执。真实 11,400 输入 tokens 的 16K 长业务触发资源门，失败保留，未写回执。
+
+双端已验证结账退款、商家改价跨端读回、比较和偏好删除、商品编辑、营销草稿及真实通知触发和取消。完整 15 场景、真实故障矩阵、模型长窗和独立冻结对照仍按任务卡验收。

@@ -1,0 +1,20 @@
+                id                |             task_id              |  status   |            receipt_id            
+----------------------------------+----------------------------------+-----------+----------------------------------
+ 25afe65b4ce64bf3922c74965a723f05 | f25e9829e4d44eb59454c9d0aa44c7c2 | succeeded | cf53e3932e1c4731948892b386e93848
+ 49213dfa26b14e7e9c62bd2f34364004 | 7b1513e44b514c24afafe6c30b9e166c | succeeded | a2b25d10bb6e412187dfca12cb179864
+ 63eb8fb13bd14e249d2482c3b6b1a4ed | 6afb2108a5f34e78aac3bb3fbe0590b0 | succeeded | 6c86e167214a4807a4379ccec1c24e68
+ 6a0758da92294b4780038025e180aecf | 6eaec70d869e4cbcbbd42d028bfbf409 | succeeded | c58cfeb39a604217a2b0a2082ccb4408
+ d4959bac5db7421da98caaef73e4e09f | d640bc5f57ce419bba0aeda259e603bf | succeeded | 278d1d82197e4a2b8c6850d783fccb73
+ f34b236d49f54459917f424c34995f93 | e7bc2d0942dc45df987e87a931fa3aed | succeeded | 38d2909849a0460cbda1f7e5704a367e
+(6 rows)
+
+                id                | product_id | active | max_cents 
+----------------------------------+------------+--------+-----------
+ aab976cc63d14a4c9c307ee0cf8b49fd | AR-1301    |      0 |      4250
+(1 row)
+
+                id                | product_id 
+----------------------------------+------------
+ cc4097a89a99412d8f534ec5f3932f8c | AR-1301
+(1 row)
+

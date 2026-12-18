@@ -193,12 +193,12 @@ class InferenceGate:
                     return None
             else:
                 new_epoch = int(row["slot_epoch"]) + 1
-                active_boot = str(row["boot_id"] or self.boot_id)
+                active_boot = self.boot_id
                 conn.execute(
-                    "UPDATE model_runtime_slots SET state='busy', owner_request_id=?, slot_epoch=?, "
+                    "UPDATE model_runtime_slots SET state='busy', owner_request_id=?, slot_epoch=?, boot_id=?, "
                     "lease_until=NOW() + (? * INTERVAL '1 second'), last_reason=NULL, updated_at=NOW() "
                     "WHERE server_key=?",
-                    (owner_request_id, new_epoch, self.lease_s, self.server_key),
+                    (owner_request_id, new_epoch, active_boot, self.lease_s, self.server_key),
                 )
                 acquired = SlotLease(self.server_key, owner_request_id, new_epoch, active_boot)
         if quarantined_reason is not None:
@@ -226,7 +226,7 @@ class InferenceGate:
         with self.storage.connection(write=True) as conn:
             cur = conn.execute(
                 "UPDATE model_runtime_slots SET lease_until=NOW() + (? * INTERVAL '1 second'), updated_at=NOW() "
-                "WHERE server_key=? AND state='busy' AND owner_request_id=? AND slot_epoch=? AND boot_id=?",
+                "WHERE server_key=? AND state='busy' AND owner_request_id=? AND slot_epoch=? AND boot_id=? AND lease_until > NOW()",
                 (self.lease_s, lease.server_key, lease.owner_request_id, lease.slot_epoch, lease.boot_id),
             )
             return (cur.rowcount or 0) == 1
@@ -239,7 +239,7 @@ class InferenceGate:
         with self.storage.connection(write=True) as conn:
             cur = conn.execute(
                 "UPDATE model_runtime_slots SET state='free', owner_request_id=NULL, lease_until=NULL, updated_at=NOW() "
-                "WHERE server_key=? AND state='busy' AND owner_request_id=? AND slot_epoch=? AND boot_id=?",
+                "WHERE server_key=? AND state='busy' AND owner_request_id=? AND slot_epoch=? AND boot_id=? AND lease_until > NOW()",
                 (lease.server_key, lease.owner_request_id, lease.slot_epoch, lease.boot_id),
             )
             return (cur.rowcount or 0) == 1
@@ -256,6 +256,31 @@ class InferenceGate:
                 (reason, lease.server_key, lease.owner_request_id, lease.slot_epoch, lease.boot_id),
             )
             return (cur.rowcount or 0) == 1
+
+    def reserve_recovery(self, previous_boot: str, previous_epoch: int, replacement_boot: str) -> int:
+        with self.storage.connection(write=True) as conn:
+            row = conn.execute(
+                "UPDATE model_runtime_slots SET boot_id=?, slot_epoch=slot_epoch+1, "
+                "last_reason='recovery_probe_in_flight', updated_at=NOW() "
+                "WHERE server_key=? AND state='quarantined' AND boot_id=? AND slot_epoch=? RETURNING slot_epoch",
+                (replacement_boot, self.server_key, previous_boot, previous_epoch),
+            ).fetchone()
+        if row is None:
+            raise Conflict("operator_reset_slot_changed")
+        return int(row["slot_epoch"])
+
+    def finish_recovery(self, boot: str, epoch: int) -> dict:
+        with self.storage.connection(write=True) as conn:
+            row = conn.execute(
+                "UPDATE model_runtime_slots SET state='free', owner_request_id=NULL, lease_until=NULL, "
+                "last_reason='operator_reset', updated_at=NOW() "
+                "WHERE server_key=? AND state='quarantined' AND boot_id=? AND slot_epoch=? "
+                "AND last_reason='recovery_probe_in_flight' RETURNING server_key, state, boot_id, slot_epoch",
+                (self.server_key, boot, epoch),
+            ).fetchone()
+        if row is None:
+            raise Conflict("operator_reset_slot_changed")
+        return dict(row)
 
     def operator_reset(self, *, new_boot_id: str, server_probe_fn=None, probe_passed: bool | None = None) -> dict:
         """T25-B.3: Verify DB stored state=='quarantined', new_boot_id != DB boot_id, and real server-side probe (never trust raw caller boolean if server_probe_fn provided)."""

@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from typing import Protocol
+from typing import Awaitable, Callable, Protocol, TypeVar
 
 import httpx
 from pydantic import Field, JsonValue, ValidationError
@@ -92,10 +92,12 @@ class OllamaProvider:
         try:
             async with httpx.AsyncClient(trust_env=False, follow_redirects=False, timeout=self.timeout) as client:
                 response = await client.post(f"{self.url}/api/chat", json=payload)
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            raise ProviderError("unavailable") from exc
         except httpx.TimeoutException as exc:
             raise ProviderError("timeout") from exc
         except httpx.RequestError as exc:
-            raise ProviderError("unavailable") from exc
+            raise ProviderError("inference_outcome_unknown") from exc
         if response.status_code != 200:
             if request.tools and _is_tool_call_parse_error(response):
                 raise ProviderError("tool_call_parse_error")
@@ -151,6 +153,9 @@ class OllamaProvider:
         )
 
 
+_InferenceResult = TypeVar("_InferenceResult")
+
+
 async def _execute_with_device_gate(
     *,
     storage,
@@ -160,12 +165,13 @@ async def _execute_with_device_gate(
     request_id: str,
     timeout: float,
     max_retries: int,
-    call_fn,
-) -> ModelResponse:
+    call_fn: Callable[[], Awaitable[_InferenceResult]],
+) -> _InferenceResult:
     """T25-B.3: Shared physical device slot + heartbeat + cancellation/timeout quarantine + circuit breaker for BOTH Ollama and MLX."""
     import asyncio
     import os
 
+    track_daemon = boot_id == "default"
     gate = None
     breaker = None
     lease = None
@@ -174,10 +180,15 @@ async def _execute_with_device_gate(
             DEFAULT_DEVICE_SLOT_KEY,
             CircuitOpenError,
             InferenceGate,
+            OverloadedError,
             ProviderCircuitBreaker,
             SlotQuarantinedError,
         )
         device_key = os.environ.get("CARTREMEDY_DEVICE_SLOT_KEY", DEFAULT_DEVICE_SLOT_KEY)
+        if boot_id == "default":
+            from .daemon_identity import daemon_boot_id
+
+            boot_id = await asyncio.to_thread(daemon_boot_id, server_url)
         breaker = ProviderCircuitBreaker(storage, server_key=server_url)
         gate = InferenceGate(storage, server_key=device_key, boot_id=boot_id)
         try:
@@ -188,6 +199,8 @@ async def _execute_with_device_gate(
             lease = await gate.acquire(f"{worker_id}:{request_id}", wait_timeout_s=min(30.0, timeout))
         except SlotQuarantinedError as exc:
             raise ProviderError("slot_quarantined") from exc
+        except OverloadedError as exc:
+            raise ProviderError("inference_slot_timeout") from exc
 
     stop_hb = asyncio.Event()
     lease_lost = False
@@ -198,7 +211,10 @@ async def _execute_with_device_gate(
             while not stop_hb.is_set():
                 await asyncio.sleep(5.0)
                 if not stop_hb.is_set():
-                    ok = await asyncio.to_thread(gate.heartbeat, lease)
+                    try:
+                        ok = await asyncio.to_thread(gate.heartbeat, lease)
+                    except Exception:
+                        ok = False
                     if not ok:
                         lease_lost = True
                         return
@@ -213,11 +229,18 @@ async def _execute_with_device_gate(
             try:
                 res = await call_fn()
                 in_flight = False
-                if lease_lost:
-                    if gate is not None and lease is not None:
-                        await asyncio.to_thread(gate.quarantine, lease, "heartbeat_lost_uncertain")
+                if gate is not None and lease is not None:
+                    stop_hb.set()
+                    try:
+                        daemon_unchanged = not track_daemon or await asyncio.to_thread(daemon_boot_id, server_url) == boot_id
+                        accepted = daemon_unchanged and not lease_lost and await asyncio.to_thread(gate.release, lease)
+                    except Exception:
+                        accepted = False
+                    if not accepted:
                         quarantined = True
-                    raise ProviderError("slot_lease_lost")
+                        await asyncio.to_thread(gate.quarantine, lease, "heartbeat_lost_uncertain")
+                        raise ProviderError("slot_lease_lost")
+                    lease = None
                 if breaker is not None:
                     await asyncio.to_thread(breaker.record_success, worker_id)
                 return res
@@ -225,8 +248,9 @@ async def _execute_with_device_gate(
                 in_flight = False
                 if breaker is not None:
                     await asyncio.to_thread(breaker.record_failure, worker_id, exc.code)
-                if exc.code == "timeout" and gate is not None and lease is not None:
-                    await asyncio.to_thread(gate.quarantine, lease, "timeout_uncertain")
+                if exc.code in ("timeout", "inference_outcome_unknown") and gate is not None and lease is not None:
+                    reason = "timeout_uncertain" if exc.code == "timeout" else "transport_outcome_unknown"
+                    await asyncio.to_thread(gate.quarantine, lease, reason)
                     quarantined = True
                     raise
                 if exc.code in ("unavailable", "http_503", "http_429") and attempts < max_retries:
@@ -290,7 +314,7 @@ def _serialize_openai_messages(messages: list[dict]) -> list[dict]:
 class MlxOpenAIProvider:
     """Local loopback OpenAI-compatible provider for Apple Silicon MLX (mlx_lm.server), sharing PG physical device InferenceGate and CircuitBreaker."""
 
-    def __init__(self, *, profile, storage=None, worker_id="api", boot_id="mlx-default", max_retries=1):
+    def __init__(self, *, profile, storage=None, worker_id="api", boot_id="default", max_retries=1):
         self.profile = profile
         self.storage = storage
         self.worker_id = worker_id
@@ -301,28 +325,45 @@ class MlxOpenAIProvider:
         self.timeout = profile.request_timeout_s
 
     def verify_live_identity(self) -> dict:
-        """Verify local mlx_lm.server is serving the pinned model_tag."""
+        """Read the pinned launcher's weight and tokenizer identity."""
         try:
-            r = httpx.get(f"{self.url}/v1/models", timeout=3.0, trust_env=False, follow_redirects=False)
-        except Exception as exc:
-            raise ProviderError("unavailable") from exc
-        if r.status_code != 200:
-            raise ProviderError(f"http_{r.status_code}")
-        data = r.json()
-        ids = [m.get("id") for m in data.get("data", []) if isinstance(m, dict)]
-        if self.profile.model_tag not in ids:
+            response = httpx.get(
+                f"{self.url}/cartremedy/model", timeout=3.0, trust_env=False, follow_redirects=False,
+            )
+            response.raise_for_status()
+            metadata = response.json()
+            valid = (
+                self.profile.expected_digest is not None
+                and metadata["digest"] == self.profile.expected_digest
+                and metadata["context_window"] >= self.context_window
+                and metadata["mlx_lm_version"] == "0.32.2"
+                and metadata["mlx_version"] == "0.32.5"
+                and metadata["model_id"].startswith("/")
+            )
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise ProviderError("model_identity_unavailable") from exc
+        if not valid:
             raise ProviderError("model_version_mismatch")
-        return {"provider": "mlx_openai", "model": self.profile.model_tag, "server": self.url, "available_models": ids}
+        return metadata | {"provider": "mlx_openai", "model": self.profile.model_tag, "server": self.url}
 
     async def _post_once(self, payload: dict) -> ModelResponse:
         try:
             async with httpx.AsyncClient(trust_env=False, follow_redirects=False, timeout=self.timeout) as client:
                 response = await client.post(f"{self.url}/v1/chat/completions", json=payload)
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            raise ProviderError("unavailable") from exc
         except httpx.TimeoutException as exc:
             raise ProviderError("timeout") from exc
         except httpx.RequestError as exc:
-            raise ProviderError("unavailable") from exc
+            raise ProviderError("inference_outcome_unknown") from exc
         if response.status_code != 200:
+            if response.status_code == 400:
+                try:
+                    error_code = response.json().get("error")
+                except (ValueError, AttributeError):
+                    error_code = None
+                if error_code in ("context_window_exceeded", "model_version_mismatch"):
+                    raise ProviderError(error_code)
             raise ProviderError(f"http_{response.status_code}")
         try:
             data = response.json()
@@ -353,13 +394,15 @@ class MlxOpenAIProvider:
             raise ProviderError("model_version_mismatch")
         max_output = min(request.max_output, self.profile.max_output_per_request)
         wire_messages = _serialize_openai_messages(request.messages)
-        # Enforce real context window reserve before sending to mlx_lm.server
-        ctx_win = request.context_window or self.context_window
-        est_prompt_tokens = len(json.dumps({"m": wire_messages, "t": request.tools}, ensure_ascii=False)) // 3
-        if est_prompt_tokens + max_output > int(ctx_win * 1.15):
+        import asyncio
+
+        ctx_win = min(request.context_window or self.context_window, self.context_window)
+        if ctx_win not in (8192, 16384):
             raise ProviderError("context_window_exceeded")
+        identity = await asyncio.to_thread(self.verify_live_identity)
         payload = {
-            "model": self.profile.model_tag,
+            "model": identity["model_id"],
+            "cartremedy_context_window": ctx_win,
             "messages": wire_messages,
             "max_tokens": max_output,
             "temperature": self.profile.temperature,

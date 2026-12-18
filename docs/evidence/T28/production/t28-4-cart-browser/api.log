@@ -1,0 +1,89 @@
+INFO:     Started server process [78151]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:20938 (Press CTRL+C to quit)
+INFO:     127.0.0.1:63436 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63436 - "OPTIONS /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63436 - "GET /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63436 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:63436 - "OPTIONS /sessions/6dc3df5f2c3442deb2de9dba3dc914f9/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63439 - "OPTIONS /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63439 - "OPTIONS /retail/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63442 - "OPTIONS /sessions/6dc3df5f2c3442deb2de9dba3dc914f9/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63436 - "GET /sessions/6dc3df5f2c3442deb2de9dba3dc914f9/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63440 - "GET /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63443 - "GET /sessions/6dc3df5f2c3442deb2de9dba3dc914f9/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63439 - "GET /retail/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63439 - "OPTIONS /retail/cart HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63440 - "GET /retail/cart HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63440 - "OPTIONS /retail/cart/AR-1301 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63439 - "PUT /retail/cart/AR-1301 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63440 - "GET /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63439 - "GET /sessions/6dc3df5f2c3442deb2de9dba3dc914f9/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63436 - "GET /retail/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63436 - "GET /retail/cart HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63436 - "OPTIONS /sessions/6dc3df5f2c3442deb2de9dba3dc914f9/proposals HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63439 - "POST /sessions/6dc3df5f2c3442deb2de9dba3dc914f9/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:63436 - "GET /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63439 - "GET /sessions/6dc3df5f2c3442deb2de9dba3dc914f9/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63439 - "OPTIONS /proposals/d333b1ffb09c47dea926dc4860913b2a/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63436 - "POST /proposals/d333b1ffb09c47dea926dc4860913b2a/approve HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:63436 - "OPTIONS /proposals/d333b1ffb09c47dea926dc4860913b2a/application HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63439 - "GET /proposals/d333b1ffb09c47dea926dc4860913b2a/application HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63436 - "GET /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63440 - "GET /retail/cart HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63439 - "GET /sessions/6dc3df5f2c3442deb2de9dba3dc914f9/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63460 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63462 - "POST /merchant/fixtures/orders/CR-92E63C776B50/delivery HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63439 - "OPTIONS /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63440 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63440 - "POST /sessions/6dc3df5f2c3442deb2de9dba3dc914f9/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:63439 - "GET /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63440 - "GET /sessions/6dc3df5f2c3442deb2de9dba3dc914f9/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63440 - "OPTIONS /proposals/1c65cb49d7c74aa49dcc08513810b216/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63439 - "POST /proposals/1c65cb49d7c74aa49dcc08513810b216/approve HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:63439 - "OPTIONS /proposals/1c65cb49d7c74aa49dcc08513810b216/application HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63440 - "GET /proposals/1c65cb49d7c74aa49dcc08513810b216/application HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63439 - "GET /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63436 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63440 - "GET /sessions/6dc3df5f2c3442deb2de9dba3dc914f9/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63482 - "GET /retail/orders/CR-92E63C776B50 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63484 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63495 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63495 - "OPTIONS /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63495 - "GET /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63495 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:63495 - "OPTIONS /sessions/75999be2de684cc9b885b054a05d102d/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63498 - "OPTIONS /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63498 - "OPTIONS /merchant/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63500 - "OPTIONS /sessions/75999be2de684cc9b885b054a05d102d/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63499 - "GET /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63498 - "GET /merchant/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63495 - "GET /sessions/75999be2de684cc9b885b054a05d102d/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63500 - "GET /sessions/75999be2de684cc9b885b054a05d102d/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63495 - "OPTIONS /merchant/listings HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63498 - "GET /merchant/listings HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63498 - "OPTIONS /sessions/75999be2de684cc9b885b054a05d102d/proposals HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63495 - "POST /sessions/75999be2de684cc9b885b054a05d102d/proposals HTTP/1.1" 201 Created
+INFO:     127.0.0.1:63498 - "GET /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63495 - "GET /sessions/75999be2de684cc9b885b054a05d102d/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63495 - "OPTIONS /proposals/453b0bd845af4cf08a9965c6ace8a615/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63498 - "POST /proposals/453b0bd845af4cf08a9965c6ace8a615/approve HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:63498 - "OPTIONS /proposals/453b0bd845af4cf08a9965c6ace8a615/application HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63495 - "GET /proposals/453b0bd845af4cf08a9965c6ace8a615/application HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63499 - "GET /merchant/listings HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63498 - "GET /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63495 - "GET /sessions/75999be2de684cc9b885b054a05d102d/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63507 - "GET /retail/catalog/AR-1301 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63440 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63440 - "GET /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63436 - "GET /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63512 - "GET /sessions/6dc3df5f2c3442deb2de9dba3dc914f9/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63440 - "GET /sessions/6dc3df5f2c3442deb2de9dba3dc914f9/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63439 - "GET /retail/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63495 - "OPTIONS /lab/traces HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63498 - "GET /lab/traces HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [78151]

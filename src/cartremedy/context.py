@@ -223,7 +223,19 @@ def load_policies(path: Path):
                      roles={"merchant", "shopping"}) for row in json.loads(raw)["policies"]]
 
 
-async def embed(texts: list[str], url=DEFAULT_URL):
+async def embed(texts: list[str], url=DEFAULT_URL, *, storage=None):
+    from uuid import uuid4
+
+    from .runtime.provider import _execute_with_device_gate
+
+    return await _execute_with_device_gate(
+        storage=storage, server_url=url.rstrip("/"), worker_id="embedding",
+        boot_id="default", request_id=uuid4().hex, timeout=120, max_retries=0,
+        call_fn=lambda: _embed_once(texts, url),
+    )
+
+
+async def _embed_once(texts: list[str], url: str):
     connection = Ollama(url)
     with connection._request("/api/tags") as response:
         tags = connection._decode(response.read()).get("models", [])
@@ -236,10 +248,10 @@ async def embed(texts: list[str], url=DEFAULT_URL):
                 f"{url.rstrip('/')}/api/embed",
                 json={"model": EMBEDDING_MODEL, "input": texts, "truncate": False},
             )
-    except httpx.TimeoutException as exc:
-        raise ProviderError("timeout") from exc
-    except httpx.RequestError as exc:
+    except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
         raise ProviderError("unavailable") from exc
+    except httpx.RequestError as exc:
+        raise ProviderError("inference_outcome_unknown") from exc
     if response.status_code != 200:
         raise ProviderError(f"http_{response.status_code}")
     payload = connection._decode(response.content)

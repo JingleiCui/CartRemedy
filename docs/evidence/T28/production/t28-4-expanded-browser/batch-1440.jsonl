@@ -1,0 +1,25 @@
+{"stage": "comparison_and_preference_removal"}
+{"stage": "approval_http", "url": "/sessions/7572066a87dc44c1bbbaa3130aa1841d/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/8f3ca64e5b7b4bad9b86eb6fa74364ae/approve", "status": 202}
+{"stage": "approval_http", "url": "/sessions/7572066a87dc44c1bbbaa3130aa1841d/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/3be7fa9eb674495cb8787122007f9f4c/approve", "status": 202}
+{"stage": "consumer_checkout_and_refund", "order": "CR-6A24A27B8A6D", "status": "refunded"}
+{"stage": "approval_http", "url": "/sessions/2b2ec606363245edb3b4bf50f99dcc7e/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/5c347ef79a7b46138972b7fc5838495a/approve", "status": 202}
+{"stage": "merchant_price_consumer_readback", "price": 43.0}
+{"stage": "approval_http", "url": "/sessions/2b2ec606363245edb3b4bf50f99dcc7e/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/16b2caff51ee4bf28473e418c24c19bd/approve", "status": 202}
+{"stage": "listing_edit_readback", "product_id": "AR-1301"}
+{"stage": "approval_http", "url": "/sessions/2b2ec606363245edb3b4bf50f99dcc7e/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/0c1250cd7fda4d5996034eec32476afa/approve", "status": 202}
+{"stage": "campaign_draft_readback", "status": "draft"}
+{"stage": "approval_http", "url": "/sessions/2b2ec606363245edb3b4bf50f99dcc7e/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/15dca73cb189404683eea5e26376d324/approve", "status": 202}
+{"stage": "price_alert_created_triggered_and_cancelled", "notification_id": "cfa5fd9746ce4ab9ad1877a5319a0b50"}
+{"stage": "approval_http", "url": "/sessions/2b2ec606363245edb3b4bf50f99dcc7e/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/378d8add70e841b9a6c9837f9711e546/approve", "status": 202}
+{"stage": "batch_restock_and_approval_replay", "before": {"AR-1301": 39, "AR-1304": 40}, "after": {"AR-1301": 40, "AR-1304": 41}, "receipt_id": "2ad26810d6d1439784c65dbf36a0815f"}
+{"stage": "approval_http", "url": "/sessions/2b2ec606363245edb3b4bf50f99dcc7e/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/2db3262e6a2340acb76cba394d0b09b5/approve", "status": 202}
+{"stage": "fixture_incident_and_restock"}
+{"stage": "merchant_lab", "errors": []}

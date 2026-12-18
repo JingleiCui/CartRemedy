@@ -10,6 +10,8 @@ from typing import Awaitable, Callable
 
 from rank_bm25 import BM25Okapi
 
+from functools import partial
+
 from .context import embed as default_embed
 from .governance import Rejected
 from .runtime.state import Principal
@@ -114,7 +116,7 @@ def parse_document(content: str | bytes, fmt: str) -> tuple[list[dict], str | No
 class KnowledgeBase:
     def __init__(self, storage, embed_fn: EmbedFn | None = None):
         self.storage = storage
-        self.embed_fn = embed_fn or default_embed
+        self.embed_fn = embed_fn or partial(default_embed, storage=storage)
 
     async def ingest(
         self,

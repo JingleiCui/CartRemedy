@@ -5,6 +5,7 @@ from uuid import uuid4
 import base64
 import binascii
 import json
+import os
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal, Mapping
 
@@ -190,6 +191,8 @@ def create_app(
                 meta = provider.verify_live_identity()
                 checks["model"] = meta.get("model")
                 checks["provider_kind"] = "mlx_openai"
+                checks["model_digest"] = meta["digest"]
+                checks["actual_context_ceiling"] = meta["context_window"]
             except Exception:
                 checks["provider"] = "unavailable"
                 ok = False
@@ -219,33 +222,63 @@ def create_app(
     class SlotResetRequest(BaseModel):
         model_config = ConfigDict(extra="forbid")
         server_key: str = Field(default="local-apple-silicon-gpu", min_length=1, max_length=128)
-        new_boot_id: str = Field(min_length=1, max_length=64)
 
     @app.post("/ops/slots/reset")
-    def ops_reset_slot(req: SlotResetRequest, operator: Operator):
-        from .runtime.provider import MlxOpenAIProvider, OllamaProvider
-        from .runtime_control import InferenceGate
+    async def ops_reset_slot(req: SlotResetRequest, operator: Operator):
+        from urllib.parse import urlsplit
 
-        def _server_probe() -> bool:
-            if isinstance(provider, MlxOpenAIProvider):
-                try:
-                    provider.verify_live_identity()
-                    return True
-                except Exception:
-                    return False
-            if isinstance(provider, OllamaProvider):
-                try:
-                    provider.endpoint.metadata()
-                    return True
-                except Exception:
-                    return False
-            return provider is not None
+        from .context import _embed_once
+        from .ollama import DEFAULT_URL
+        from .runtime.daemon_identity import daemon_boot_id, verified_replacement
+        from .runtime.provider import MlxOpenAIProvider, ModelRequest, OllamaProvider, ProviderError
+        from .runtime_control import DEFAULT_DEVICE_SLOT_KEY, InferenceGate
 
+        device_key = os.environ.get("CARTREMEDY_DEVICE_SLOT_KEY", DEFAULT_DEVICE_SLOT_KEY)
+        if not is_pg or req.server_key != device_key:
+            raise HTTPException(status_code=409, detail="operator_reset_scope_mismatch")
+        with storage.connection() as conn:
+            slot = conn.execute(
+                "SELECT state, slot_epoch, boot_id FROM model_runtime_slots WHERE server_key=?",
+                (device_key,),
+            ).fetchone()
+        if slot is None or slot["state"] != "quarantined":
+            raise HTTPException(status_code=409, detail="operator_reset_requires_quarantined_state")
+
+        previous = slot["boot_id"]
+        selected_url = provider.url if isinstance(provider, (OllamaProvider, MlxOpenAIProvider)) else None
+        url = next((
+            endpoint for endpoint in (selected_url, DEFAULT_URL)
+            if endpoint and previous.startswith(f"local:{urlsplit(endpoint).port}:")
+        ), None)
+        if url is None:
+            raise HTTPException(status_code=409, detail="daemon_identity_unavailable")
+        gate = InferenceGate(storage, server_key=device_key)
         try:
-            return InferenceGate(storage, server_key=req.server_key).operator_reset(
-                new_boot_id=req.new_boot_id, server_probe_fn=_server_probe,
-            )
-        except Conflict as exc:
+            replacement = await asyncio.to_thread(verified_replacement, url, previous)
+            epoch = await asyncio.to_thread(gate.reserve_recovery, previous, int(slot["slot_epoch"]), replacement)
+            if url == selected_url:
+                from .runtime.provider import build_provider
+
+                # The quarantined slot reserves this one probe. No business tools are available.
+                probe = build_provider(provider.profile)
+                probe.timeout = min(probe.timeout, 30)
+                tools = [{"type": "function", "function": {
+                    "name": "health_check", "description": "Confirm the local daemon works.",
+                    "parameters": {"type": "object", "properties": {}},
+                }}]
+                messages = [{"role": "user", "content": "Call health_check once with no arguments."}]
+                request = ModelRequest(messages=messages, tools=tools, max_output=128, request_id=uuid4().hex)
+                result = await probe.complete(request)
+                if len(result.calls) != 1 or result.calls[0].name != "health_check" or result.calls[0].arguments:
+                    raise ProviderError("daemon_recovery_probe_failed")
+            else:
+                _, vectors = await _embed_once(["Local embedding health check."], url)
+                if len(vectors[0]) != 1024:
+                    raise ProviderError("daemon_recovery_probe_failed")
+            if await asyncio.to_thread(daemon_boot_id, url) != replacement:
+                raise ProviderError("daemon_restart_unverified")
+            return await asyncio.to_thread(gate.finish_recovery, replacement, epoch)
+        except (Conflict, ProviderError) as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.get("/sessions")
@@ -293,15 +326,18 @@ def create_app(
     @app.get("/proposals/pending")
     def list_pending_proposals(principal: Actor, limit: int = 50):
         """T23.6/T12.4: Scoped server-authoritative queue of proposals (pending/applied/rejected/unknown) for the caller."""
+        application_status = "j.status" if is_pg else "NULL"
+        application_join = "LEFT JOIN task_jobs j ON j.dedup_key = 'approve:' || p.id " if is_pg else ""
         with storage.connection() as conn:
             rows = conn.execute(
                 "SELECT p.id, p.task_id, p.digest, p.body, t.status AS task_status, "
-                "a.decision AS approval_decision, r.result AS receipt_json "
+                f"a.decision AS approval_decision, r.result AS receipt_json, {application_status} AS application_status "
                 "FROM proposals p "
                 "JOIN tasks t ON t.id = p.task_id "
                 "JOIN sessions s ON s.id = t.session_id "
                 "LEFT JOIN approvals a ON a.proposal_id = p.id "
                 "LEFT JOIN receipts r ON r.proposal_id = p.id "
+                f"{application_join}"
                 "WHERE s.actor_id=? AND s.role=? AND s.tenant_id=? "
                 "ORDER BY p.id DESC LIMIT ?",
                 (principal.actor_id, principal.role, principal.tenant_id, min(max(1, limit), 100)),
@@ -314,10 +350,18 @@ def create_app(
                 p_status = rcpt.get("status", "applied")
             elif r["approval_decision"] == "rejected":
                 p_status = "rejected"
-            elif r["approval_decision"] == "approved":
+            elif r["application_status"] == "ready":
+                p_status = "queued"
+            elif r["application_status"] == "running":
                 p_status = "applying"
+            elif r["application_status"] in ("succeeded", "effect_unknown"):
+                p_status = "effect_unknown"
+            elif r["application_status"] is not None:
+                p_status = r["application_status"]
+            elif r["approval_decision"] == "approved":
+                p_status = "effect_unknown"
             else:
-                p_status = "pending"
+                p_status = "pending" if r["task_status"] == "waiting_approval" else r["task_status"]
             out.append({
                 "proposal_id": r["id"],
                 "task_id": r["task_id"],
@@ -812,7 +856,39 @@ def create_app(
         job.cancel()
         return {"status": "cancelling"}
 
-    async def decide(proposal_id: str, decision: ProposalDecision, principal: Principal, approved: bool):
+    @app.get("/proposals/{proposal_id}/application")
+    def proposal_application(proposal_id: str, principal: Actor):
+        if not is_pg:
+            raise HTTPException(status_code=404, detail="Proposal application not found")
+        with storage.connection() as conn:
+            row = conn.execute(
+                "SELECT p.task_id, j.status, r.result FROM proposals p "
+                "JOIN task_jobs j ON j.task_id = p.task_id AND j.dedup_key = ? "
+                "LEFT JOIN receipts r ON r.proposal_id = p.id WHERE p.id = ?",
+                (f"approve:{proposal_id}", proposal_id),
+            ).fetchone()
+        if row is None or storage.get_task(row["task_id"], principal) is None:
+            raise HTTPException(status_code=404, detail="Proposal application not found")
+        if row["result"] is not None:
+            return json.loads(row["result"])
+        if row["status"] in ("ready", "running"):
+            return {
+                "status": "queued" if row["status"] == "ready" else "applying",
+                "task_id": row["task_id"],
+            }
+        for event in reversed(storage.trace(row["task_id"], principal)):
+            if event.payload.get("proposal_id") != proposal_id:
+                continue
+            if event.type == "effect_unknown":
+                return event.payload
+            if event.type == "proposal_apply_error":
+                return {"status": "failed", "error": event.payload.get("error", "apply_failed")}
+        status = row["status"]
+        if status == "succeeded":
+            return {"status": "effect_unknown", "task_id": row["task_id"]}
+        return {"status": status, "task_id": row["task_id"]}
+
+    async def decide(proposal_id: str, decision: ProposalDecision, principal: Principal, approved: bool, prefer_async: bool = False):
         if registry is None:
             raise HTTPException(status_code=404, detail="Proposal not found")
         with storage.connection() as conn:
@@ -850,6 +926,14 @@ def create_app(
                     "principal": principal.model_dump(mode="json"),
                 },
             )
+            if prefer_async:
+                application = await asyncio.to_thread(proposal_application, proposal_id, principal)
+                if application["status"] not in ("queued", "applying"):
+                    return application
+                return JSONResponse(
+                    status_code=202, content=application,
+                    headers={"Location": f"/proposals/{proposal_id}/application", "Retry-After": "1"},
+                )
             if embedded_worker and not worker_loop_running:
                 await AgentWorker(storage, provider, registry, retail).run_once()
             deadline = asyncio.get_running_loop().time() + 60.0
@@ -879,8 +963,9 @@ def create_app(
             raise HTTPException(status_code=404 if str(exc) == "not_found" else 409, detail=str(exc)) from exc
 
     @app.post("/proposals/{proposal_id}/approve")
-    async def approve(proposal_id: str, decision: ProposalDecision, principal: Actor):
-        return await decide(proposal_id, decision, principal, True)
+    async def approve(proposal_id: str, decision: ProposalDecision, principal: Actor, request: Request):
+        prefer_async = "respond-async" in request.headers.get("prefer", "").lower()
+        return await decide(proposal_id, decision, principal, True, prefer_async=prefer_async)
 
     @app.post("/proposals/{proposal_id}/reject")
     async def reject(proposal_id: str, decision: ProposalDecision, principal: Actor):

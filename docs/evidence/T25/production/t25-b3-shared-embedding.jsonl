@@ -1,0 +1,2 @@
+{"stage": "embedding_waits_for_generation", "slot": {"state": "busy", "slot_epoch": 1, "boot_id": "synthetic-generator", "owner_request_id": "synthetic-mlx-generation"}}
+{"stage": "real_embedding_success", "digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d", "dimensions": 1024, "slot": {"state": "free", "slot_epoch": 2, "boot_id": "local:11434:10932:e4203044a4bacef32b8daa9b6c7c26ac", "owner_request_id": null}}

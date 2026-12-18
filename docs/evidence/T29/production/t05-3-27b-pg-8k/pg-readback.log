@@ -1,0 +1,16 @@
+                id                |             task_id              |      status      |      kind      
+----------------------------------+----------------------------------+------------------+----------------
+ e0f5d9e737c344529ab2475f3e28f265 | c91fdaccb69d4824baf58fe7d81bcd53 | waiting_approval | turn
+ 3e7df966045b41568c4dd12b52dda169 | c91fdaccb69d4824baf58fe7d81bcd53 | succeeded        | apply_proposal
+(2 rows)
+
+           proposal_id            |            receipt_id            | status  
+----------------------------------+----------------------------------+---------
+ 16733392d0fd4a61a6db38e23df6302e | d6bfd3520b4d44d09b093df18897ccaa | applied
+(1 row)
+
+   id    | revision |                                         body                                          
+---------+----------+---------------------------------------------------------------------------------------
+ AR-1301 |        1 | {"product_id":"AR-1301","sales_last_30d":8,"stock":41,"threshold":8,"unit_cost":23.1}
+(1 row)
+

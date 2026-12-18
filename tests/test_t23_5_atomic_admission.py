@@ -116,6 +116,21 @@ def test_t23_5_atomic_admission_idempotency_capacity_and_cart_cas():
                 json={"quantity": 5, "expected_revision": rev0},
             )
             assert r_stale.status_code == 409 and "cart_revision_conflict" in r_stale.text
+            # Concurrent tabs submit different quantities against the same revision.
+            shared_revision = cart1["revision"]
+            updates = await asyncio.gather(*(
+                client.put(
+                    "/retail/cart/AR-1301",
+                    headers={"Authorization": "Bearer tok-1", "Idempotency-Key": f"tab-{uuid4().hex}"},
+                    json={"quantity": quantity, "expected_revision": shared_revision},
+                )
+                for client, quantity in ((c1, 3), (c2, 4))
+            ))
+            assert sorted(response.status_code for response in updates) == [200, 409]
+            final_cart = (await c2.get("/retail/cart", headers={"Authorization": "Bearer tok-1"})).json()
+            assert final_cart["revision"] == shared_revision + 1
+            winning_index = next(index for index, response in enumerate(updates) if response.status_code == 200)
+            assert final_cart["items"][0]["quantity"] == (3, 4)[winning_index]
             with storage.connection(write=True) as conn:
                 conn.execute("UPDATE task_jobs SET status='cancelled' WHERE session_id=?", (sid,))
 

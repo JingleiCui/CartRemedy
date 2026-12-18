@@ -40,6 +40,8 @@ def test_t25b3_t053_t236_real_pg_runtime_closure(monkeypatch):
     # Force lease expiry in PG and verify try_acquire COMMITS state='quarantined' before raising
     with storage.connection(write=True) as conn:
         conn.execute("UPDATE model_runtime_slots SET lease_until = NOW() - INTERVAL '30 seconds' WHERE server_key=?", (DEFAULT_DEVICE_SLOT_KEY,))
+    assert gate.heartbeat(lease) is False
+    assert gate.release(lease) is False
     with pytest.raises(SlotQuarantinedError, match="lease_expired_uncertain"):
         gate.try_acquire("req-2")
     # Independent DB read MUST see state='quarantined' persisted (NOT rolled back!)
@@ -79,6 +81,27 @@ def test_t25b3_t053_t236_real_pg_runtime_closure(monkeypatch):
     assert row2["state"] == "quarantined" and "cancelled" in str(row2["last_reason"])
     gate.operator_reset(new_boot_id="boot-3", server_probe_fn=lambda: True)
 
+    async def _reject_expired_result():
+        async def _late_response():
+            with storage.connection(write=True) as conn:
+                conn.execute(
+                    "UPDATE model_runtime_slots SET lease_until=NOW() - INTERVAL '1 second' WHERE server_key=?",
+                    (DEFAULT_DEVICE_SLOT_KEY,),
+                )
+            return ModelResponse(content="late")
+
+        with pytest.raises(ProviderError, match="slot_lease_lost"):
+            await _execute_with_device_gate(
+                storage=storage, server_url="http://127.0.0.1:11436", worker_id="w-late",
+                boot_id="boot-3", request_id="req-late", timeout=10.0, max_retries=0, call_fn=_late_response,
+            )
+
+    asyncio.run(_reject_expired_result())
+    with storage.connection() as conn:
+        row = conn.execute("SELECT state FROM model_runtime_slots WHERE server_key=?", (DEFAULT_DEVICE_SLOT_KEY,)).fetchone()
+    assert row["state"] == "quarantined"
+    gate.operator_reset(new_boot_id="boot-4", server_probe_fn=lambda: True)
+
     # 2. T05.3: Provider factory, OpenAI tool-call serializer, context window guard, and vision=False rejection
     mlx_prof = DEFAULT_MODEL_PROFILES.resolve("qwen3.8-27b-mlx-16k")
     mlx_prov = build_provider(mlx_prof, storage=storage, worker_id="w-mlx")
@@ -92,7 +115,7 @@ def test_t25b3_t053_t236_real_pg_runtime_closure(monkeypatch):
     assert wire[1]["tool_call_id"] == "c1"
 
     with pytest.raises(ProviderError, match="context_window_exceeded"):
-        asyncio.run(mlx_prov.complete(ModelRequest(messages=[{"role": "user", "content": "X" * 80000}], tools=[], max_output=256, request_id="big-1")))
+        asyncio.run(mlx_prov.complete(ModelRequest(messages=[{"role": "user", "content": "test"}], tools=[], max_output=256, context_window=4096, request_id="unsupported-window")))
 
     # 3. T23.6: Async 202 + Location + scoped /sessions, /sessions/{id}/tasks, /proposals/pending + vision=False 422
     p1 = Principal(actor_id=f"buyer-async-{uuid4().hex[:6]}", role="shopping", tenant_id="acme-retail")
@@ -132,3 +155,133 @@ def test_t25b3_t053_t236_real_pg_runtime_closure(monkeypatch):
                 conn.execute("UPDATE task_jobs SET status='cancelled' WHERE session_id=?", (sid,))
 
     asyncio.run(_http_checks())
+
+
+@pytest.mark.skipif(not PG_TEST_URL, reason="Requires isolated PostgreSQL")
+def test_async_approval_returns_before_worker_and_replays_receipt():
+    from pathlib import Path
+
+    from cartremedy.adapters.commerce import Retail
+    from cartremedy.worker import AgentWorker
+
+    storage = PostgresStorage(PG_TEST_URL)
+    retail = Retail(Path(".cache/upstream/commerce"))
+    buyer = Principal(actor_id=f"buyer-{uuid4().hex}", role="merchant", tenant_id="acme-retail")
+    other = buyer.model_copy(update={"actor_id": f"other-{uuid4().hex}"})
+    app = create_app(storage, {"buyer": buyer, "other": other}, retail=retail, embedded_worker=False)
+    headers = {"Authorization": "Bearer buyer", "Prefer": "respond-async"}
+
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            session = (await client.post("/sessions", headers=headers, json={"profile": "full"})).json()["id"]
+            proposal = await client.post(
+                f"/sessions/{session}/proposals", headers=headers,
+                json={"tool": "manage_inventory", "arguments": {"items": [{"listing_id": "AR-1301", "action": "restock", "quantity": 1}]}},
+            )
+            assert proposal.status_code == 201, proposal.text
+            payload = proposal.json()
+            path = f"/proposals/{payload['proposal_id']}/approve"
+            decision = {"digest": payload["digest"]}
+            response = await asyncio.wait_for(client.post(path, headers=headers, json=decision), timeout=1)
+            assert response.status_code == 202, response.text
+            assert response.json()["status"] in {"queued", "applying"}
+            assert "receipt_id" not in response.json()
+            location = response.headers["location"]
+            assert (await client.get(location, headers=headers)).json() == response.json()
+            projected = (await client.get("/proposals/pending", headers=headers)).json()["proposals"]
+            assert next(item for item in projected if item["proposal_id"] == payload["proposal_id"])["status"] == "queued"
+            repeated = await client.post(path, headers=headers, json=decision)
+            assert repeated.json() == response.json()
+            denied = await client.post(path, headers={"Authorization": "Bearer other"}, json=decision)
+            assert denied.status_code == 404
+            assert (await client.get(location, headers={"Authorization": "Bearer other"})).status_code == 404
+            assert await AgentWorker(storage, None, retail.registry(storage), retail).run_once()
+            applied = await client.post(path, headers=headers, json=decision)
+            assert applied.status_code == 200, applied.text
+            assert applied.json()["receipt_id"]
+            assert (await client.get(location, headers=headers)).json() == applied.json()
+            with storage.connection() as conn:
+                assert conn.execute("SELECT count(*) AS n FROM task_jobs WHERE task_id = ?", (payload["task_id"],)).fetchone()["n"] == 1
+                assert conn.execute("SELECT count(*) AS n FROM receipts WHERE proposal_id = ?", (payload["proposal_id"],)).fetchone()["n"] == 1
+
+    asyncio.run(check())
+
+
+@pytest.mark.skipif(not PG_TEST_URL, reason="Requires isolated PostgreSQL")
+def test_recovery_uses_observed_daemon_restart_and_probe(monkeypatch):
+    import socket
+    import subprocess
+    import sys
+
+    from fastapi.testclient import TestClient
+
+    from cartremedy.runtime.daemon_identity import daemon_boot_id
+    from cartremedy.runtime.provider import OllamaProvider
+
+    storage = PostgresStorage(PG_TEST_URL)
+    device = f"test-device-{uuid4().hex}"
+    monkeypatch.setenv("CARTREMEDY_DEVICE_SLOT_KEY", device)
+    monkeypatch.setenv("CARTREMEDY_OPERATOR_TOKEN", "test-recovery-token")
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    program = """
+import json, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        assert self.path == "/api/chat" and request["tools"][0]["function"]["name"] == "health_check"
+        body = json.dumps({"message": {"content": "", "tool_calls": [{"function": {
+            "name": "health_check", "arguments": {}
+        }}]}, "done_reason": "stop"}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+server = HTTPServer(("127.0.0.1", int(sys.argv[1])), Handler)
+server.allow_reuse_address = True
+print("ready", flush=True)
+server.serve_forever()
+"""
+
+    def start_daemon():
+        process = subprocess.Popen(
+            [sys.executable, "-c", program, str(port)],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+        )
+        assert process.stdout.readline().strip() == "ready"
+        return process
+
+    profile = DEFAULT_MODEL_PROFILES.resolve("qwen3.5-9b-8k").model_copy(update={"server_key": url})
+    app = create_app(storage, {}, provider=OllamaProvider(profile=profile, storage=storage), embedded_worker=False)
+    client = TestClient(app)
+    headers = {"Authorization": "Bearer test-recovery-token"}
+    path = "/ops/slots/reset"
+    first = start_daemon()
+    try:
+        original = daemon_boot_id(url)
+        gate = InferenceGate(storage, server_key=device, boot_id=original)
+        lease = gate.try_acquire("injected-unknown")
+        assert lease and gate.quarantine(lease, "injected")
+        assert client.post(path, headers=headers, json={"server_key": device, "new_boot_id": "forged"}).status_code == 422
+        assert client.post(path, headers=headers, json={"server_key": "other"}).status_code == 409
+        assert client.post(path, headers=headers, json={"server_key": device}).status_code == 409
+    finally:
+        first.terminate()
+        first.wait(timeout=5)
+    second = start_daemon()
+    try:
+        reset = client.post(path, headers=headers, json={"server_key": device})
+        assert reset.status_code == 200, reset.text
+        assert reset.json()["boot_id"] == daemon_boot_id(url) != original
+        assert reset.json()["state"] == "free"
+        assert not gate.release(lease)
+        assert not gate.quarantine(lease, "stale")
+    finally:
+        second.terminate()
+        second.wait(timeout=5)

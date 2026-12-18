@@ -1,0 +1,7 @@
+Fri Dec 18 06:40:06 UTC 2026
+kern.memorystatus_vm_pressure_level: 2
+vm.swapusage: total = 25600.00M  used = 24603.88M  free = 996.12M  (encrypted)
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 15%
+  PID    RSS ELAPSED
+21717  39136   03:03

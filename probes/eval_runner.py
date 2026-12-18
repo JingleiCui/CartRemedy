@@ -2,13 +2,11 @@
 
 import argparse
 import asyncio
-from datetime import UTC, datetime
 import hashlib
 import json
 import os
 from pathlib import Path
 import statistics
-import subprocess
 import tempfile
 import time
 from uuid import uuid4
@@ -218,22 +216,45 @@ async def run_dev_4case_comparison(profile_ids: list[str], run_dir: Path) -> dic
     storage = PostgresStorage(PG_DSN)
     all_cases = {c["case_id"]: c for c in _build_20_new_cases(retail)}
     dev_cases = [all_cases[cid] for cid in ("I1", "C1", "A1", "M1")]
+    profiles = [DEFAULT_MODEL_PROFILES.resolve(profile_id) for profile_id in profile_ids]
+    if len(set(profile_ids)) != len(profile_ids):
+        raise ValueError("Duplicate model profiles")
+    source_paths = (
+        Path(__file__),
+        Path(__file__).with_name("t29_2_3_eval_protocol.py"),
+        Path(__file__).resolve().parents[1] / "src/cartremedy/strict_scoring.py",
+    )
+    expected_manifest = {
+        "split": "t29_5_4domain_dev_diagnostic",
+        "virtual_date": FIXED_VIRTUAL_DATE,
+        "scorer_version": "domain-strict-v3",
+        "cases": dev_cases,
+        "profiles": [profile.model_dump(mode="json") for profile in profiles],
+        "strategy": "harness_v2",
+        "trials": [1],
+        "source_sha256": {
+            path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in source_paths
+        },
+    }
+    manifest_sha = digest(expected_manifest)
     manifest_path = run_dir / "manifest.json"
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text())
-        manifest_sha = manifest["manifest_sha256"]
+        recorded_sha = manifest.pop("manifest_sha256", None)
+        if recorded_sha != digest(manifest) or recorded_sha != manifest_sha:
+            raise ValueError("Run manifest differs from the current frozen inputs. Use a new run directory.")
+        dev_cases = manifest["cases"]
     else:
-        manifest = {
-            "split": "t29_5_4domain_dev_diagnostic",
-            "virtual_date": FIXED_VIRTUAL_DATE,
-            "scorer_version": "domain-strict-v3",
-            "case_ids": [c["case_id"] for c in dev_cases],
-            "profiles": profile_ids,
-        }
-        manifest_sha = digest(manifest)
-        manifest["manifest_sha256"] = manifest_sha
-        manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
+        if (run_dir / "samples.jsonl").exists() or (run_dir / "results.json").exists():
+            raise ValueError("Run directory already contains results without a manifest")
+        with manifest_path.open("x", encoding="utf-8") as file:
+            json.dump(expected_manifest | {"manifest_sha256": manifest_sha}, file, indent=2, ensure_ascii=False)
 
+    expected_keys = {
+        (manifest_sha, profile_id, "harness_v2", case["case_id"], 1)
+        for profile_id in profile_ids
+        for case in dev_cases
+    }
     jsonl_path = run_dir / "samples.jsonl"
     samples = []
     done_keys: set[tuple[str, str, str, str, int]] = set()
@@ -241,8 +262,11 @@ async def run_dev_4case_comparison(profile_ids: list[str], run_dir: Path) -> dic
         for line in jsonl_path.read_text().splitlines():
             if line.strip():
                 obj = json.loads(line)
+                key = (obj["manifest_sha256"], obj["profile_id"], obj["strategy"], obj["case_id"], int(obj["trial"]))
+                if key not in expected_keys or key in done_keys:
+                    raise ValueError(f"Unexpected or duplicate sample key: {key}")
                 samples.append(obj)
-                done_keys.add((obj["manifest_sha256"], obj["profile_id"], obj["strategy"], obj["case_id"], int(obj["trial"])))
+                done_keys.add(key)
 
     for prof_id in profile_ids:
         prof = DEFAULT_MODEL_PROFILES.resolve(prof_id)
@@ -274,7 +298,15 @@ async def run_dev_4case_comparison(profile_ids: list[str], run_dir: Path) -> dic
         "summary_by_profile": by_profile,
         "samples": samples,
     }
-    (run_dir / "results.json").write_text(json.dumps(out, indent=2, ensure_ascii=False))
+    result_path = run_dir / f"results-{digest(samples)}.json"
+    try:
+        with result_path.open("x", encoding="utf-8") as file:
+            json.dump(out, file, indent=2, ensure_ascii=False)
+    except FileExistsError:
+        previous = json.loads(result_path.read_text())
+        if previous.get("samples") != samples or previous.get("manifest_sha256") != manifest_sha:
+            raise ValueError("Existing result disagrees with the frozen samples")
+        return previous
     return out
 
 

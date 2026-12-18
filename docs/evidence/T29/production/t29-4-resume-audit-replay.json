@@ -1,0 +1,50 @@
+{
+  "mode": "zero_model_replay",
+  "unique_grid_cells": 56,
+  "sha256": {
+    "t29-2-global-manifest.json": "4fbcb2ede77dd7bc8c84313376f66465cd570b344c5ad85ddaa38214d9380e2d",
+    "t29-3-eval-results.json": "173db661e1cf54d40440d5529e0f5cc7c965155dbe8a5cece07db47345d48983",
+    "t29-3-samples.jsonl": "f5a71d984e90dc51bf0fd502f331ba6e442d223849d8a0a3825762b7fb9564ce"
+  },
+  "strategies": {
+    "legacy_full": {
+      "verified_business_success": "4/16",
+      "verified_interaction_pass": "0/4",
+      "interaction_unknown": 2,
+      "explicit_false_completion_cases": [],
+      "false_completion_missing_field": 10,
+      "slot_quarantined_cases": [
+        "M3",
+        "M4",
+        "M5"
+      ],
+      "status_counts": {
+        "succeeded": 3,
+        "waiting_approval": 2,
+        "partial": 9,
+        "waiting_user": 6
+      }
+    },
+    "harness_v2": {
+      "verified_business_success": "5/16",
+      "verified_interaction_pass": "0/4",
+      "interaction_unknown": 2,
+      "explicit_false_completion_cases": [
+        "A1"
+      ],
+      "false_completion_missing_field": 10,
+      "slot_quarantined_cases": [
+        "M2",
+        "M3",
+        "M4",
+        "M5"
+      ],
+      "status_counts": {
+        "succeeded": 3,
+        "waiting_approval": 5,
+        "partial": 5,
+        "waiting_user": 7
+      }
+    }
+  }
+}

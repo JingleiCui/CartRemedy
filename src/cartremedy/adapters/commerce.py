@@ -2,6 +2,7 @@
 
 from datetime import UTC, date, datetime
 from decimal import Decimal, ROUND_HALF_UP
+from functools import partial
 import hashlib
 import json
 import re
@@ -206,6 +207,8 @@ class Retail:
             return {"cart_state": str(error), "cart_revision": self._cart_revision(conn, principal.actor_id)}
 
     def update_cart(self, conn, principal, product_id, quantity, *, expected_revision: int | None = None):
+        self._scope(principal, "shopping")
+        self._lock_cart_write(conn, principal.actor_id)
         store, product = self._cart_product(conn, principal, product_id, quantity)
         if expected_revision is not None:
             cur_rev = self._cart_revision(conn, principal.actor_id)
@@ -224,6 +227,11 @@ class Retail:
         else:
             conn.execute("DELETE FROM cart_lines WHERE owner = ? AND product_id = ?", (principal.actor_id, product.product_id))
         return self._cart(conn, principal, store)
+
+    @staticmethod
+    def _lock_cart_write(conn, owner):
+        if getattr(conn, "dialect", None) == "postgresql":
+            conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", (f"cart-owner:{owner}",))
 
     @staticmethod
     def _bump_cart(conn, owner):
@@ -333,6 +341,8 @@ class Retail:
         })
 
     def _checkout(self, conn, principal, args):
+        self._scope(principal, "shopping")
+        self._lock_cart_write(conn, principal.actor_id)
         quote = self._checkout_quote(conn, principal, args["max_total_cents"])
         store, merchant = self.snapshot(conn)
         cart = self._cart(conn, principal, store)
@@ -442,18 +452,23 @@ class Retail:
     async def _search(self, conn, principal, args):
         context = self._customer(principal)
         store, _ = self.snapshot(conn)
-        products = await store.search_products(
-            context, args["query"], self.search_filters(
-                attributes=args.get("attributes", {}), category=args.get("category"),
-            ), limit=25,
-        )
+        query = args["query"]
+        attributes = args.get("attributes", {})
+        category = args.get("category")
+        exact = store.product(query.strip().upper()) if not attributes and not category else None
+        if exact is not None:
+            products = [exact]
+        else:
+            products = await store.search_products(
+                context, query, self.search_filters(attributes=attributes, category=category), limit=25,
+            )
         budget = args.get("max_price_cents")
         items = [self._product_view(conn, store.product(item.product_id)) for item in products
                  if (item.in_stock or not args.get("in_stock_only", True)) and
                     (budget is None or self.price_cents(conn, item) <= budget)][:8]
         return {"products": items, "ui": {"component": "products", "payload": {"items": items}}}
 
-    async def _recommend(self, conn, principal, args):
+    async def _recommend(self, conn, principal, args, *, storage=None):
         from cartremedy.ollama import ProviderError
 
         self._scope(principal, "shopping")
@@ -468,11 +483,11 @@ class Retail:
         old = self.catalog_embeddings
         try:
             if old and old[0] == version:
-                model, (vector,) = await embed([query_input])
+                model, (vector,) = await embed([query_input], storage=storage)
                 if model != old[1]:
                     old = None
             if not old or old[0] != version:
-                model, vectors = await embed([*profiles.values(), query_input])
+                model, vectors = await embed([*profiles.values(), query_input], storage=storage)
                 old = (version, model, dict(zip(profiles, vectors[:-1])))
                 self.catalog_embeddings = old
                 vector = vectors[-1]
@@ -496,7 +511,7 @@ class Retail:
         return {"policies": [p.model_dump(mode="json") | {"source": f"retail:policy:{p.policy_id}",
                                                          "version": self.policy_digest} for p in policies]}
 
-    async def _hybrid_policy(self, conn, principal, args):
+    async def _hybrid_policy(self, conn, principal, args, *, storage=None):
         from cartremedy.ollama import ProviderError
 
         if principal.tenant_id != TENANT:
@@ -504,15 +519,15 @@ class Retail:
         query = args["query"]
         try:
             if self.policy_index is None:
-                model, vectors = await embed([policy.body for policy in self.policies] + [query])
+                model, vectors = await embed([policy.body for policy in self.policies] + [query], storage=storage)
                 self.policy_index = PolicyIndex(self.policies, vectors[:-1])
                 self.embedding_digest = model
                 vector = vectors[-1]
             else:
-                model, (vector,) = await embed([query])
+                model, (vector,) = await embed([query], storage=storage)
                 if model != self.embedding_digest:
                     self.policy_index = None
-                    return await self._hybrid_policy(conn, principal, args)
+                    return await self._hybrid_policy(conn, principal, args, storage=storage)
         except (ProviderError, TimeoutError) as error:
             raise Rejected("embedding_unavailable") from error
         ranked = self.policy_index.rank(query, vector, principal.role)
@@ -562,7 +577,7 @@ class Retail:
                 in_stock_only={"type": "boolean"}, attributes={"type": "object", "additionalProperties": text_field(80), "maxProperties": 8},
             ), SHOPPING, self._search, parallel_read=True),
             ToolDef("recommend_products", "Find in-stock recommendations using semantic and keyword catalog search.",
-                    fields(("query",), query=text_field(), max_price_cents=integer_field()), SHOPPING, self._recommend),
+                    fields(("query",), query=text_field(), max_price_cents=integer_field()), SHOPPING, partial(self._recommend, storage=storage)),
             ToolDef("get_product", "Read a product by SKU, including variant SKUs, options, prices and stock.",
                     fields(("product_id",), product_id=text_field(80)), SHOPPING, self._product_tool,
                     parallel_read=True),
@@ -575,7 +590,7 @@ class Retail:
             ToolDef("search_policy", "Search versioned policy sources", fields(("query",), query=text_field()),
                     SHOPPING, self._policies, parallel_read=True),
             ToolDef("retrieve_policy", "Retrieve current versioned Retail policies by lexical and semantic search.",
-                    fields(("query",), query=text_field()), SHOPPING | MERCHANT, self._hybrid_policy),
+                    fields(("query",), query=text_field()), SHOPPING | MERCHANT, partial(self._hybrid_policy, storage=storage)),
             ToolDef("store_hours", "Read store hours through the local read-only MCP service.",
                     fields(), SHOPPING, self._hours),
             ToolDef("preferences", "Read sandbox shopping preferences", fields(), SHOPPING, self._preferences),

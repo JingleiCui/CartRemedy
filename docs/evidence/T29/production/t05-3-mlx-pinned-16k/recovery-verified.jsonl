@@ -1,0 +1,2 @@
+{"stage": "caller_boot", "status": 422, "body": {"detail": [{"type": "extra_forbidden", "loc": ["body", "new_boot_id"], "msg": "Extra inputs are not permitted", "input": "forged"}]}}
+{"stage": "verified_restart", "status": 200, "body": {"server_key": "local-apple-silicon-gpu", "state": "free", "boot_id": "local:11436:23888:bd16c3a920121222d93e1c2f5f624d05", "slot_epoch": 2}}

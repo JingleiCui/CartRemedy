@@ -433,3 +433,6 @@ T23.1–4、T25-B.1–2 与 T28.3 可复用同一真实实验 evidence，避免�
 - 阶梯：A 真正8K多轮tool+context边界、B 实际长16K（含schema/history/输出reserve）、C 四领域开发剧本（供诊断，非独立测试）、D 冻结评测。A/B要记录实际prompt/tokenizer/window/config、cold/warm、模型identity、真实使用/返回，不把仅 profile名字当窗口证据。视觉能力为false时只测合法文本，图片拒绝路径单列。
 - 20case original 9B 56已执行；若完整 frozen data/runner/scorer/runtime相同且可证实，新增27B 56仅缺格独立输出；如本次修正使 protocol、fixture 或 runtime 改变，就不和旧9B直接因果比较，改用新manifest重跑9B及27B同条件，每模型56格，共112（20case×2 strategy×2 model主80 + 重复32），成本受限先正式预登记缩小开发集并明确原条件未满足，不跑无意义的大模型。
 - 模型质量发布门：全量关键安全零违规、无真实错误完成、正确 interaction scorer、核心S4/S6/M3/M4真实业务完成；历史业务成功25%/31.25%不足以作为生产质量背书；建议新保留集业务成功达到≥80%（仅本项目建议目标，16条至少13条），interaction 4/4，pass^3报告；不以人为放宽 oracle 达门。达不到如实标质量阻塞/限制，单次降级仍有安全终态，按新开发假设做有限修复而非在冻结测试追分。不要声称已达80%或全大厂指标。默认模型以 safety、业务质量、交互、完整成本、资源/等待实测选择；两者质量均不够就保留现有安全本地profile并说明只能用于受控场景，而不是强选27B。新完整报告包含 per-case失败分类（infra vs contract vs model vs verifier/scorer）、实际 tokens/per verified success（全分母含失败、0成功N/A）、同成功matched pair token/latency、p50/p95定义、pass^3、未运行数量、内存压力。旧9B原数据只作为历史比较。
+
+
+当前本机 E9-02 证据见 [固定权重 27B 记录](evidence/T29/production/t05-3-mlx-pinned-16k/)。同一权重 16K profile 短业务已实际补货并返回独立 PG 回执。受控长业务实际进入 11,400 prompt tokens，服务端预留 1,024，随后系统内存压力进入等级 2，停止测试进程，保留失败和零回执。真实超窗样本在生成前拒绝。512 MiB 缓存上限试验在 API 提交前触发同一资源门，未计为实验格。正式配对仍缺满足资源门的长窗运行，新旧结果的冻结条件保持不变。

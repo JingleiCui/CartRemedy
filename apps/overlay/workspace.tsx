@@ -8,11 +8,11 @@ const API = process.env.NEXT_PUBLIC_CARTREMEDY_API ?? "http://127.0.0.1:20830";
 export type Product = {
   product_id: string; title: string; price: number; currency: string; in_stock: boolean;
   category?: string; image_url?: string | null; short_description?: string | null;
-  options?: Record<string, string[]>; variants?: Product[];
+  options?: Record<string, string[]>; variants?: Product[]; variant_of?: string | null;
 };
 type Listing = { listing_id: string; title: string; price: number; stock: number; status: string };
 type Order = { order_id: string; status: string; total: number; currency: string; items: { product_id: string; title: string }[] };
-type Cart = { items: { product_id: string; quantity: number; title: string; price: number }[]; subtotal_cents: number; currency: string };
+type Cart = { items: { product_id: string; quantity: number; title: string; price: number }[]; subtotal_cents: number; currency: string; revision: number };
 type Session = { id: string; principal: { role: "shopping" | "merchant" } };
 type ChangeItem = Parameters<typeof DiffRows>[0]["items"][number];
 type Proposal = {
@@ -42,7 +42,7 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
   return <GenCard className="cr-panel"><GenCardHeader title={title} /><div className="cr-panel-body">{children}</div></GenCard>;
 }
 
-function ProposalPanel({ value, decide }: { value: Proposal; decide: (approved: boolean) => void }) {
+function ProposalPanel({ value, decide, submitting = false }: { value: Proposal & { status?: string }; decide: (approved: boolean) => void; submitting?: boolean }) {
   const info = value.proposal;
   const quote = info.expected_versions.quote;
   return <Panel title="Review proposed action">
@@ -62,8 +62,10 @@ function ProposalPanel({ value, decide }: { value: Proposal; decide: (approved: 
       {item.change && <><p>{item.change.summary}</p><DiffRows items={item.change.items} /></>}
       {item.reason && <p className="cr-error">{item.reason}</p>}
     </div>)}
-    <div className="cr-actions"><button className="cr-primary" onClick={() => decide(true)}>Approve proposal</button>
-      <button onClick={() => decide(false)}>Reject proposal</button></div>
+    {value.status === "effect_unknown" ? <p role="status">Effect unknown. Reconciliation or manual review required.</p> :
+      value.status === "queued" || value.status === "applying" ? <p role="status">Approval accepted. Waiting for the business result.</p> :
+      <div className="cr-actions"><button className="cr-primary" disabled={submitting} onClick={() => decide(true)}>Approve proposal</button>
+        <button disabled={submitting} onClick={() => decide(false)}>Reject proposal</button></div>}
   </Panel>;
 }
 
@@ -164,12 +166,22 @@ export default function Workspace({ role, productVisual }: { role: Session["prin
       call<{ proposals: (Proposal & { status?: string })[] }>("/proposals/pending").catch(() => ({ proposals: [] })),
     ]);
     setSessionTasks(tRes.tasks || []);
-    setProposals((pRes.proposals || []).filter(p => p.status === "pending" || p.status === "applying" || p.status === "effect_unknown"));
+    setProposals((pRes.proposals || []).filter(p => p.status === "pending" || p.status === "queued" || p.status === "applying" || p.status === "effect_unknown"));
   };
 
   const refresh = () => {
     setReload(value => value + 1);
     if (session) void syncProjections(session.id);
+  };
+  const writeCart = async (sku: string, quantity: number, revision: number) => {
+    try {
+      return await call<Cart>(`/retail/cart/${encodeURIComponent(sku)}`, {
+        method: "PUT", headers: { "Idempotency-Key": crypto.randomUUID() },
+        body: json({ quantity, expected_revision: revision }),
+      });
+    } finally {
+      refresh();
+    }
   };
   const stage = (tool: string, arguments_: object) => perform(async () => {
     if (!session) return;
@@ -183,10 +195,23 @@ export default function Workspace({ role, productVisual }: { role: Session["prin
   const decideOne = (target: Proposal, approved: boolean) => perform(async () => {
     setDecidingId(target.proposal_id);
     try {
-      const result = await call<{ status: string; receipt_id?: string; data?: { status?: string } }>(
+      type Application = { status: string; receipt_id?: string; error?: string; data?: { status?: string } };
+      let result = await call<Application>(
         `/proposals/${target.proposal_id}/${approved ? "approve" : "reject"}`,
-        { method: "POST", body: json({ digest: target.digest }) },
+        {
+          method: "POST",
+          headers: approved ? { Prefer: "respond-async" } : undefined,
+          body: json({ digest: target.digest }),
+        },
       );
+      if (result.status === "queued" || result.status === "applying") {
+        setReceipt("Approval accepted. Waiting for the business result.");
+        for (let attempt = 0; attempt < 30; attempt += 1) {
+          await new Promise(resolve => window.setTimeout(resolve, 1000));
+          result = await call<Application>(`/proposals/${target.proposal_id}/application`);
+          if (result.status !== "queued" && result.status !== "applying") break;
+        }
+      }
       if (result.status === "effect_unknown") {
         setReceipt("Effect unknown — reconciling / manual review required (do not blind-retry).");
       } else if (result.receipt_id) {
@@ -194,7 +219,7 @@ export default function Workspace({ role, productVisual }: { role: Session["prin
       } else if (result.status === "rejected" || !approved) {
         setReceipt("Proposal rejected");
       } else {
-        setReceipt(`Action status: ${result.status.replaceAll("_", " ")}`);
+        setReceipt(`Action status: ${result.status.replaceAll("_", " ")}${result.error ? ` · ${result.error}` : ""}`);
       }
       if (proposal?.proposal_id === target.proposal_id) setProposal(null);
       refresh();
@@ -341,11 +366,14 @@ export default function Workspace({ role, productVisual }: { role: Session["prin
           {tab !== "Agent Lab" && <h1>{tab}</h1>}
           {tab === "Catalog" && <Catalog call={call} reload={reload} recommendations={recommendations} visual={productVisual}
             change={(sku, quantity) => perform(async () => {
-              await call(`/retail/cart/${sku}`, { method: "PUT", body: json({ quantity }) }); setReceipt("Cart updated"); refresh();
+              const cart = await call<Cart>("/retail/cart");
+              const priorQuantity = cart.items.find(item => item.product_id === sku)?.quantity ?? 0;
+              await writeCart(sku, priorQuantity + quantity, cart.revision);
+              setReceipt("Cart updated");
             })} />}
           {tab === "Cart" && <CartView call={call} reload={reload} checkout={cents => stage("checkout", { max_total_cents: cents })}
-            change={(sku, quantity) => perform(async () => {
-              await call(`/retail/cart/${sku}`, { method: "PUT", body: json({ quantity }) }); refresh();
+            change={(sku, quantity, revision) => perform(async () => {
+              await writeCart(sku, quantity, revision);
             })} />}
           {tab === "Orders" && <Orders call={call} reload={reload} aftercare={args => stage("aftercare", args)} />}
           {tab === "Preferences" && <Preferences call={call} reload={reload} onSave={(key, value) => perform(async () => {
@@ -389,8 +417,8 @@ export default function Workspace({ role, productVisual }: { role: Session["prin
             {error && <p className="cr-error" role="alert">{error}</p>}
           </Panel>
           {proposals.length > 0 ? proposals.map(item => <div key={item.proposal_id} style={{ opacity: decidingId === item.proposal_id ? 0.6 : 1 }}>
-            <ProposalPanel value={item} decide={approved => void decideOne(item, approved)} />
-          </div>) : (proposal && <ProposalPanel value={proposal} decide={decide} />)}
+            <ProposalPanel value={item} submitting={decidingId === item.proposal_id} decide={approved => void decideOne(item, approved)} />
+          </div>) : (proposal && <ProposalPanel value={proposal} submitting={decidingId === proposal.proposal_id} decide={decide} />)}
           {receipt && <p className="cr-receipt" role="status">{receipt}</p>}
           {sessionTasks.length > 0 && <Panel title={`Recent tasks (${sessionTasks.length})`}>
             <ul style={{ listStyle: "none", padding: 0, margin: 0, fontSize: "13px" }}>
@@ -468,22 +496,22 @@ function Catalog({ call, reload, recommendations, visual, change }: {
 }
 
 function CartView({ call, reload, checkout, change }: {
-  call: Call; reload: number; checkout: (cents: number) => void; change: (sku: string, quantity: number) => void;
+  call: Call; reload: number; checkout: (cents: number) => void; change: (sku: string, quantity: number, revision: number) => void;
 }) {
-  const { value: cart, error } = useData<Cart>(call, "/retail/cart", reload, { items: [], subtotal_cents: 0, currency: "USD" });
-  const [limit, setLimit] = useState(30000);
+  const { value: cart, error } = useData<Cart>(call, "/retail/cart", reload, { items: [], subtotal_cents: 0, currency: "USD", revision: 0 });
+  const [limit, setLimit] = useState(300);
   return <Panel title="Your cart">
     {error && <p className="cr-error">{error}</p>}
     {!cart.items.length && <p>Your cart is empty.</p>}
     {cart.items.map(line => <div className="cr-line" key={line.product_id}>
       <div>{line.title}<br /><small>{formatMoney(line.price, cart.currency)} each</small></div>
-      <div className="cr-actions"><button onClick={() => change(line.product_id, line.quantity - 1)} aria-label={`Decrease ${line.title}`}>−</button>
-        {line.quantity}<button onClick={() => change(line.product_id, line.quantity + 1)} aria-label={`Increase ${line.title}`}>+</button></div>
+      <div className="cr-actions"><button onClick={() => change(line.product_id, line.quantity - 1, cart.revision)} aria-label={`Decrease ${line.title}`}>−</button>
+        {line.quantity}<button onClick={() => change(line.product_id, line.quantity + 1, cart.revision)} aria-label={`Increase ${line.title}`}>+</button></div>
     </div>)}
     {cart.items.length > 0 && <>
       <p className="cr-total">Subtotal {money(cart.subtotal_cents, cart.currency)}</p>
-      <form onSubmit={e => { e.preventDefault(); checkout(limit); }}>
-        <label>Maximum total in cents<input type="number" min="1" value={limit} onChange={e => setLimit(Number(e.target.value))} required /></label>
+      <form onSubmit={e => { e.preventDefault(); checkout(Math.round(limit * 100)); }}>
+        <label>Maximum total (USD)<input type="number" min="0.01" step="0.01" value={limit} onChange={e => setLimit(Number(e.target.value))} required /></label>
         <button className="cr-primary">Review demo checkout</button>
       </form>
     </>}
@@ -493,10 +521,37 @@ function CartView({ call, reload, checkout, change }: {
 function Orders({ call, reload, aftercare }: { call: Call; reload: number; aftercare: (args: object) => void }) {
   const { value: orders, error } = useData<Order[]>(call, "/retail/orders", reload, []);
   const [selected, setSelected] = useState<Order | null>(null);
+  const [lineId, setLineId] = useState("");
+  const [action, setAction] = useState("cancel");
+  const [variants, setVariants] = useState<Product[]>([]);
+  const [variantError, setVariantError] = useState("");
+  useEffect(() => {
+    if (action !== "exchange" || !lineId) return;
+    let current = true;
+    setVariants([]);
+    setVariantError("");
+    async function loadVariants() {
+      try {
+        const original = await call<Product>(`/retail/catalog/${encodeURIComponent(lineId)}`);
+        const family = original.variant_of
+          ? await call<Product>(`/retail/catalog/${encodeURIComponent(original.variant_of)}`)
+          : original;
+        if (current) setVariants((family.variants ?? []).filter(item => item.product_id !== lineId));
+      } catch (error) {
+        if (current) setVariantError(message(error));
+      }
+    }
+    void loadVariants();
+    return () => { current = false; };
+    // The selected line, action and refresh generation identify the lookup.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lineId, action, reload]);
   return <><Panel title="Order history">
     {error && <p className="cr-error">{error}</p>}
     {orders.map(order => <div className="cr-line" key={order.order_id}>
-      <button onClick={() => setSelected(order)}>{order.order_id}</button>
+      <button onClick={() => {
+        setSelected(order); setLineId(order.items[0]?.product_id ?? "");
+      }}>{order.order_id}</button>
       <OrderStatusPill status={order.status} /><b>{formatMoney(order.total, order.currency)}</b>
     </div>)}
   </Panel>{selected && <Panel title={`After-sales · ${selected.order_id}`}>
@@ -508,11 +563,19 @@ function Orders({ call, reload, aftercare }: { call: Call; reload: number; after
         original_condition: data.has("condition"), refund_if_unavailable: data.has("fallback"),
         ...(replacement && { replacement_id: replacement }) });
     }}>
-      <label>Item<select name="item">{selected.items.map(item => <option key={item.product_id} value={item.product_id}>{item.title}</option>)}</select></label>
-      <label htmlFor="aftercare-action">Action</label><select id="aftercare-action" name="action">{["cancel", "return", "exchange", "refund"].map(text => <option key={text}>{text}</option>)}</select>
-      <label>Replacement SKU<input name="replacement" /></label>
+      <label>Item<select name="item" value={lineId} onChange={e => setLineId(e.target.value)}>{selected.items.map(item => <option key={item.product_id} value={item.product_id}>{item.title}</option>)}</select></label>
+      <label htmlFor="aftercare-action">Action</label><select id="aftercare-action" name="action" value={action} onChange={e => setAction(e.target.value)}>{["cancel", "return", "exchange", "refund"].map(text => <option key={text}>{text}</option>)}</select>
+      {action === "exchange" && <>
+        <label>Replacement option<select name="replacement" required key={lineId} defaultValue="">
+          <option value="" disabled>Select a replacement</option>
+          {variants.map(item => <option key={item.product_id} value={item.product_id}>
+            {item.title} · {formatMoney(item.price, item.currency)} · {item.in_stock ? "In stock" : "Out of stock"}
+          </option>)}
+        </select></label>
+        {variantError && <p role="alert">{variantError}</p>}
+      </>}
       <label className="cr-check"><input type="checkbox" name="condition" /> Item is in original condition</label>
-      <label className="cr-check"><input type="checkbox" name="fallback" /> Refund if exchange is unavailable</label>
+      {action === "exchange" && <label className="cr-check"><input type="checkbox" name="fallback" /> Refund if exchange is unavailable</label>}
       <button className="cr-primary">Review after-sales action</button>
     </form>
   </Panel>}</>;
@@ -538,6 +601,8 @@ function Preferences({ call, reload, onSave }: { call: Call; reload: number; onS
 function Notifications({ call, reload, update }: { call: Call; reload: number; update: (path: string, options: RequestInit) => void }) {
   const { value: notifications } = useData<Alert[]>(call, "/retail/notifications", reload, []);
   const { value: subscriptions } = useData<Alert[]>(call, "/retail/subscriptions", reload, []);
+  const { value: catalog } = useData<Product[]>(call, "/retail/catalog", reload, []);
+  const [condition, setCondition] = useState("stock");
   return <><Panel title="Recent notifications">
     {notifications.length === 0 && <p>No notifications yet.</p>}
     {notifications.map(alert => <p key={alert.id}>{alert.product_id} met your alert condition.</p>)}
@@ -549,11 +614,15 @@ function Notifications({ call, reload, update }: { call: Call; reload: number; u
     <form onSubmit={e => {
       e.preventDefault(); const data = new FormData(e.currentTarget);
       update("/retail/subscriptions", { method: "POST", body: json({ product_id: data.get("sku"),
-        condition: data.get("condition"), max_cents: data.get("price") ? Number(data.get("price")) : null }) });
+        condition: data.get("condition"), max_cents: condition === "price" ? Math.round(Number(data.get("price")) * 100) : null }) });
     }}>
-      <label>Product SKU<input name="sku" required /></label>
-      <label>Alert condition<select name="condition"><option value="stock">Back in stock</option><option value="price">At or below a price</option></select></label>
-      <label>Price threshold in cents<input name="price" type="number" min="0" /></label>
+      <label htmlFor="alert-product">Product</label>
+      <select id="alert-product" name="sku" required defaultValue="">
+        <option value="" disabled>Select a product</option>
+        {catalog.map(product => <option key={product.product_id} value={product.product_id}>{product.title}</option>)}
+      </select>
+      <label>Alert condition<select name="condition" value={condition} onChange={e => setCondition(e.target.value)}><option value="stock">Back in stock</option><option value="price">At or below a price</option></select></label>
+      {condition === "price" && <label>Price threshold (USD)<input name="price" type="number" min="0.01" step="0.01" required /></label>}
       <button className="cr-primary">Create alert</button>
     </form>
   </Panel></>;
@@ -595,12 +664,15 @@ function Operations({ call, reload, stage }: { call: Call; reload: number; stage
       const name = String(form.get("name") ?? "");
       if (operation === "draft_campaign") stage(operation, {
         name, copy_text: form.get("copy"),
-        listing_ids: String(form.get("products") || "").split(",").map(value => value.trim()).filter(Boolean),
+        listing_ids: form.getAll("products").map(String),
       });
-      else {
+      else if (operation === "manage_inventory") {
+        const quantity = Number(form.get("quantity"));
+        const items = form.getAll("inventory_products").map(id => ({ listing_id: String(id), action: "restock", quantity }));
+        stage(operation, { items });
+      } else {
         const usdVal = Number(form.get("usd") || 0);
-        const item = operation === "manage_inventory" ? { listing_id, action: "restock", quantity: Number(form.get("quantity")) } :
-          operation === "manage_pricing" ? { listing_id, new_price_cents: Math.round(usdVal * 100) } :
+        const item = operation === "manage_pricing" ? { listing_id, new_price_cents: Math.round(usdVal * 100) } :
           operation === "update_listing" ? { listing_id, changes: { short_description: form.get("copy") } } :
           { name, listing_ids: [listing_id], discount_pct: Number(form.get("percent")), starts: form.get("starts"), ends: form.get("ends") };
         stage(operation, { items: [item] });
@@ -611,17 +683,27 @@ function Operations({ call, reload, stage }: { call: Call; reload: number; stage
         <option value="update_listing">Edit listing summary</option><option value="manage_promotion">Create promotion</option>
         <option value="draft_campaign">Save campaign draft (never auto-sent)</option>
       </select>
-      {operation !== "draft_campaign" && <label>Select product
+      {operation !== "draft_campaign" && operation !== "manage_inventory" && <label>Select product
         <select name="sku" required defaultValue={catalog.listings[0]?.listing_id || ""}>
           {catalog.listings.map(item => <option key={item.listing_id} value={item.listing_id}>
             {item.title} ({item.listing_id} · {formatMoney(item.price, "USD")} · stock {item.stock})
           </option>)}
         </select>
       </label>}
-      {operation === "manage_inventory" && <label>Units to add<input type="number" name="quantity" min="1" defaultValue="5" required /></label>}
+      {operation === "manage_inventory" && <>
+        <label htmlFor="inventory-products">Inventory products</label>
+        <select id="inventory-products" name="inventory_products" multiple required size={5}>
+          {catalog.listings.map(item => <option key={item.listing_id} value={item.listing_id}>{item.title} · stock {item.stock}</option>)}
+        </select>
+        <label>Units to add per product<input type="number" name="quantity" min="1" defaultValue="5" required /></label>
+      </>}
       {operation === "manage_pricing" && <label>New price (USD)<input type="number" name="usd" min="0.01" step="0.01" placeholder="29.99" required /></label>}
       {["draft_campaign", "manage_promotion"].includes(operation) && <label>Name<input name="name" required /></label>}
-      {operation === "draft_campaign" && <label>Product SKUs, separated by commas<input name="products" /></label>}
+      {operation === "draft_campaign" && <label>Products for the draft
+        <select name="products" multiple required size={5}>
+          {catalog.listings.map(item => <option key={item.listing_id} value={item.listing_id}>{item.title}</option>)}
+        </select>
+      </label>}
       {["draft_campaign", "update_listing"].includes(operation) && <label>Copy<textarea name="copy" required /></label>}
       {operation === "manage_promotion" && <>
         <label>Discount percentage<input name="percent" type="number" min="1" max="90" required /></label>
