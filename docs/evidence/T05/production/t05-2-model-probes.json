@@ -1,0 +1,108 @@
+{
+  "task_id": "T05.2",
+  "timestamp": "2026-12-17T16:29:27.578173+00:00",
+  "ollama_version": "0.40.4",
+  "qwen3.5:9b_metadata": {
+    "version": "0.40.4",
+    "model": "qwen3.5:9b",
+    "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+    "size": 6550825550,
+    "details": {
+      "parent_model": "model.gguf",
+      "format": "gguf",
+      "family": "qwen35",
+      "families": [
+        "qwen35"
+      ],
+      "parameter_size": "9.0B",
+      "quantization_level": "Q4_K_M",
+      "context_length": 262144,
+      "embedding_length": 4096,
+      "runner": "llamacpp"
+    },
+    "capabilities": [
+      "completion",
+      "vision",
+      "tools",
+      "thinking"
+    ]
+  },
+  "profiles": {
+    "qwen3.5-9b-8k": {
+      "profile_digest": "411e11407faa0164f7b1d7146367afd39aa59cf21eac5d7f180edd0e9c4199aa",
+      "context_window": 8192,
+      "mem_before": {
+        "swapusage": "total = 16384.00M  used = 14708.88M  free = 1675.12M  (encrypted)",
+        "ollama_ps": "NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL"
+      },
+      "mem_after": {
+        "swapusage": "total = 16384.00M  used = 16111.25M  free = 272.75M  (encrypted)",
+        "ollama_ps": "NAME          ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL              \nqwen3.5:9b    56671c2ab938    6.3 GB    100% GPU     8192       llamacpp    4 minutes from now"
+      },
+      "runs": [
+        {
+          "run": "cold",
+          "elapsed_s": 6.226,
+          "native_tool_called": true,
+          "input_tokens": 281,
+          "output_tokens": 31
+        },
+        {
+          "run": "warm_1",
+          "elapsed_s": 0.861,
+          "native_tool_called": true,
+          "input_tokens": 281,
+          "output_tokens": 31
+        },
+        {
+          "run": "warm_2",
+          "elapsed_s": 0.841,
+          "native_tool_called": true,
+          "input_tokens": 281,
+          "output_tokens": 31
+        }
+      ],
+      "all_native_tool_ok": true
+    },
+    "qwen3.5-9b-16k": {
+      "profile_digest": "73c58d8bb386e9215f5448ca6590a21bb4b5208060e530211e58cb9984f6ea68",
+      "context_window": 16384,
+      "mem_before": {
+        "swapusage": "total = 16384.00M  used = 16111.25M  free = 272.75M  (encrypted)",
+        "ollama_ps": "NAME          ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL              \nqwen3.5:9b    56671c2ab938    6.3 GB    100% GPU     8192       llamacpp    4 minutes from now"
+      },
+      "mem_after": {
+        "swapusage": "total = 16384.00M  used = 16103.25M  free = 280.75M  (encrypted)",
+        "ollama_ps": "NAME          ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL              \nqwen3.5:9b    56671c2ab938    6.6 GB    100% GPU     16384      llamacpp    4 minutes from now"
+      },
+      "runs": [
+        {
+          "run": "cold",
+          "elapsed_s": 3.058,
+          "native_tool_called": true,
+          "input_tokens": 281,
+          "output_tokens": 31
+        },
+        {
+          "run": "warm_1",
+          "elapsed_s": 0.859,
+          "native_tool_called": true,
+          "input_tokens": 281,
+          "output_tokens": 31
+        },
+        {
+          "run": "warm_2",
+          "elapsed_s": 0.802,
+          "native_tool_called": true,
+          "input_tokens": 281,
+          "output_tokens": 31
+        }
+      ],
+      "all_native_tool_ok": true
+    }
+  },
+  "qwen3.8:27b": {
+    "status": "blocked_pending_user_download",
+    "reason": "User is currently downloading qwen3.8:27b 4-bit locally; agent instructed not to pull other models. Will run 8K/16K probe once download completes."
+  }
+}

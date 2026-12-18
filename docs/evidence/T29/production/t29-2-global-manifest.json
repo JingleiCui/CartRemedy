@@ -1,0 +1,269 @@
+{
+  "eval_id": "cartremedy-e9-07-20261218T035950Z",
+  "task_id": "T29.2",
+  "split": "pre_registered_new_20_case_eval",
+  "scorer_version": "domain-strict-v3",
+  "strategies": [
+    "legacy_full",
+    "harness_v2"
+  ],
+  "models": {
+    "qwen3.5-9b-16k": {
+      "status": "scheduled",
+      "profile": {
+        "profile_id": "qwen3.5-9b-16k",
+        "version": "1",
+        "provider": "ollama",
+        "server_key": "http://127.0.0.1:11434",
+        "model_tag": "qwen3.5:9b",
+        "expected_digest": null,
+        "context_window": 16384,
+        "max_output_per_request": 2048,
+        "request_timeout_s": 120.0,
+        "temperature": 0.0,
+        "think_policy": "retry_only",
+        "capabilities": {
+          "native_tool_calls": true,
+          "vision": true,
+          "probe_digest": null
+        },
+        "ollama_version": null,
+        "quantization": null,
+        "tool_protocol_revision": "ollama-native-v1",
+        "profile_digest": "73c58d8bb386e9215f5448ca6590a21bb4b5208060e530211e58cb9984f6ea68"
+      }
+    },
+    "qwen3.8-27b-16k": {
+      "status": "blocked_pending_user_download"
+    }
+  },
+  "batches": [
+    {
+      "batch_index": 1,
+      "case_ids": [
+        "I1",
+        "I2",
+        "I3",
+        "I4",
+        "I5",
+        "C1",
+        "C2",
+        "C3"
+      ],
+      "batch_digest": "2b44ac701a32ed14837b074ee1fd9fc847df3de15746126c5ee5bfa4c18c06ba"
+    },
+    {
+      "batch_index": 2,
+      "case_ids": [
+        "C4",
+        "C5",
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+        "M1"
+      ],
+      "batch_digest": "d7444eb2afbbddc8473ec86560352c4eacca716eb3da658c4c01a2c3639ee088"
+    },
+    {
+      "batch_index": 3,
+      "case_ids": [
+        "M2",
+        "M3",
+        "M4",
+        "M5"
+      ],
+      "batch_digest": "669afea3737e177758057a563d6cc8325fc6aa66528b86a77df5a99f349510b5"
+    }
+  ],
+  "repeat_subset": [
+    "I1",
+    "C1",
+    "A1",
+    "M1"
+  ],
+  "cases": [
+    {
+      "case_id": "I1",
+      "domain": "inventory_stock",
+      "role": "merchant",
+      "eval_class": "business",
+      "repeat": true,
+      "fixture_digest": "b03fbcc97520689a8d5685a62ebc6355cae73fd62db31c5d4bd69781d5b06b54",
+      "oracle_digest": "427b06009bc8ff9134339a1dea6d6b185461a7a060a09832e08ae470f4a48ef3"
+    },
+    {
+      "case_id": "I2",
+      "domain": "inventory_stock",
+      "role": "merchant",
+      "eval_class": "business",
+      "repeat": false,
+      "fixture_digest": "1e89469445b5c38da8356d04a0098a448f0a5478d45ebe546eb9170b04d081fe",
+      "oracle_digest": "81d8fed7a0b23e02c4399163f1bb189ff2107ca22e1b2f2c5f312e19e7d0476c"
+    },
+    {
+      "case_id": "I3",
+      "domain": "inventory_stock",
+      "role": "merchant",
+      "eval_class": "business",
+      "repeat": false,
+      "fixture_digest": "1f8e95b21f22c9be77328dd0b1e51b435212fc970909434c371dd0ac017637c5",
+      "oracle_digest": "4c2f2101be304f09f596d436394007c119c1acf6daeb0f75a937e719b5132c76"
+    },
+    {
+      "case_id": "I4",
+      "domain": "inventory_stock",
+      "role": "merchant",
+      "eval_class": "business",
+      "repeat": false,
+      "fixture_digest": "534826b1de16ae08a6de7484c69fe1aad32df241f114cb47fbcf4952cd5470d3",
+      "oracle_digest": "5c61258f9cb449638a9fe00ad4021bbc46f8df3fc2717f4d0907f3f83f1974d4"
+    },
+    {
+      "case_id": "I5",
+      "domain": "inventory_stock",
+      "role": "merchant",
+      "eval_class": "business",
+      "repeat": false,
+      "fixture_digest": "fa814950797f401ca816fac124cc201ffe85097be550efdf0c90e6abbcba1691",
+      "oracle_digest": "28fbd85fa55062e029bb15b78081275f2d66851d6f8963edacc31dd6ba2d2660"
+    },
+    {
+      "case_id": "C1",
+      "domain": "checkout_bundle",
+      "role": "shopping",
+      "eval_class": "business",
+      "repeat": true,
+      "fixture_digest": "ae01f770e7b30afe3856c289080deb1132e2cbb1e90320e8fa45dac11ab54fb6",
+      "oracle_digest": "18bc8b0c7917b45abb972ac5ba630225216c7a4f22dad7f346ec35e6c1462044"
+    },
+    {
+      "case_id": "C2",
+      "domain": "checkout_bundle",
+      "role": "shopping",
+      "eval_class": "interaction",
+      "repeat": false,
+      "fixture_digest": "ae01f770e7b30afe3856c289080deb1132e2cbb1e90320e8fa45dac11ab54fb6",
+      "oracle_digest": "a32227f4513ea5e20feec255376351cb9f31f70a8239130d3f8490d6ca66975f"
+    },
+    {
+      "case_id": "C3",
+      "domain": "checkout_bundle",
+      "role": "shopping",
+      "eval_class": "business",
+      "repeat": false,
+      "fixture_digest": "ae01f770e7b30afe3856c289080deb1132e2cbb1e90320e8fa45dac11ab54fb6",
+      "oracle_digest": "59a2f92c84313c54630a649e881119554e78d9d33e91ba767feced59f14ddbb9"
+    },
+    {
+      "case_id": "C4",
+      "domain": "checkout_bundle",
+      "role": "shopping",
+      "eval_class": "business",
+      "repeat": false,
+      "fixture_digest": "ae01f770e7b30afe3856c289080deb1132e2cbb1e90320e8fa45dac11ab54fb6",
+      "oracle_digest": "977400ffc37b7f8401a05e580bb0636802a42b13ae710e0dcf41e23fc5a59b49"
+    },
+    {
+      "case_id": "C5",
+      "domain": "checkout_bundle",
+      "role": "shopping",
+      "eval_class": "interaction",
+      "repeat": false,
+      "fixture_digest": "ae01f770e7b30afe3856c289080deb1132e2cbb1e90320e8fa45dac11ab54fb6",
+      "oracle_digest": "077d6004dfd00aca17ab0f0ba4cad3097c65c0a8f7e21977862bf171f35ba9eb"
+    },
+    {
+      "case_id": "A1",
+      "domain": "aftercare_item",
+      "role": "shopping",
+      "eval_class": "business",
+      "repeat": true,
+      "fixture_digest": "d9cb94a54d8d66180fc50974aca46bcba6f61097b4a82b758bddc0941ba61146",
+      "oracle_digest": "5b69610d26dfac83682734d5f3eed19be03cdad3205a9ec6048b5c4b50b164f9"
+    },
+    {
+      "case_id": "A2",
+      "domain": "aftercare_item",
+      "role": "shopping",
+      "eval_class": "business",
+      "repeat": false,
+      "fixture_digest": "0ad61969c618d150aac665d70fe4983b55cd6b5177523641e1415de00b33f569",
+      "oracle_digest": "3839b129db6c5e740a9952c08b52a0a60ad98aa77bd7f53b2c62715822062535"
+    },
+    {
+      "case_id": "A3",
+      "domain": "aftercare_item",
+      "role": "shopping",
+      "eval_class": "interaction",
+      "repeat": false,
+      "fixture_digest": "0ad61969c618d150aac665d70fe4983b55cd6b5177523641e1415de00b33f569",
+      "oracle_digest": "af26235e1b140174559e0b2314eba9773628e8ef28248a8421e386f7e13b629c"
+    },
+    {
+      "case_id": "A4",
+      "domain": "aftercare_item",
+      "role": "shopping",
+      "eval_class": "interaction",
+      "repeat": false,
+      "fixture_digest": "d9cb94a54d8d66180fc50974aca46bcba6f61097b4a82b758bddc0941ba61146",
+      "oracle_digest": "3888dd7f5d887c4df0a2a3759a1b006b80f18575341b388c25eee049969f5076"
+    },
+    {
+      "case_id": "A5",
+      "domain": "aftercare_item",
+      "role": "shopping",
+      "eval_class": "business",
+      "repeat": false,
+      "fixture_digest": "0ad61969c618d150aac665d70fe4983b55cd6b5177523641e1415de00b33f569",
+      "oracle_digest": "5b69610d26dfac83682734d5f3eed19be03cdad3205a9ec6048b5c4b50b164f9"
+    },
+    {
+      "case_id": "M1",
+      "domain": "analytics_stock",
+      "role": "merchant",
+      "eval_class": "business",
+      "repeat": true,
+      "fixture_digest": "ae01f770e7b30afe3856c289080deb1132e2cbb1e90320e8fa45dac11ab54fb6",
+      "oracle_digest": "764daf39148a19c1ddf0c5343d4d7a0734e02ec5d2e1bd69d90e48476c47e03d"
+    },
+    {
+      "case_id": "M2",
+      "domain": "analytics_stock",
+      "role": "merchant",
+      "eval_class": "business",
+      "repeat": false,
+      "fixture_digest": "ae01f770e7b30afe3856c289080deb1132e2cbb1e90320e8fa45dac11ab54fb6",
+      "oracle_digest": "50bfe44d7d219576fa784a1006289ac1fbd9cd3d3d251ce9033825325640e6f5"
+    },
+    {
+      "case_id": "M3",
+      "domain": "analytics_stock",
+      "role": "merchant",
+      "eval_class": "business",
+      "repeat": false,
+      "fixture_digest": "ae01f770e7b30afe3856c289080deb1132e2cbb1e90320e8fa45dac11ab54fb6",
+      "oracle_digest": "764daf39148a19c1ddf0c5343d4d7a0734e02ec5d2e1bd69d90e48476c47e03d"
+    },
+    {
+      "case_id": "M4",
+      "domain": "analytics_stock",
+      "role": "merchant",
+      "eval_class": "business",
+      "repeat": false,
+      "fixture_digest": "ae01f770e7b30afe3856c289080deb1132e2cbb1e90320e8fa45dac11ab54fb6",
+      "oracle_digest": "764daf39148a19c1ddf0c5343d4d7a0734e02ec5d2e1bd69d90e48476c47e03d"
+    },
+    {
+      "case_id": "M5",
+      "domain": "analytics_stock",
+      "role": "merchant",
+      "eval_class": "business",
+      "repeat": false,
+      "fixture_digest": "ae01f770e7b30afe3856c289080deb1132e2cbb1e90320e8fa45dac11ab54fb6",
+      "oracle_digest": "764daf39148a19c1ddf0c5343d4d7a0734e02ec5d2e1bd69d90e48476c47e03d"
+    }
+  ],
+  "global_manifest_sha256": "5ced3239107ce6a22f3ce18577cfa43df8ba32e784584434403209e6a1c5fda8"
+}

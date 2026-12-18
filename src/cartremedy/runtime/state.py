@@ -119,6 +119,7 @@ class ContextManifest(Record):
     segments: dict[str, int] = Field(default_factory=dict)
     actual_input_tokens: int | None = None
     actual_output_tokens: int | None = None
+    profile_digest: str | None = None
 
 
 class Budget(Record):
@@ -150,6 +151,7 @@ class TaskState(Record):
     progress: ProgressLedger = Field(default_factory=ProgressLedger)
     strategy_mode: Literal["legacy_full", "harness_v2"] = "harness_v2"
     contract_schema_version: str | None = None
+    model_profile_snapshot: dict[str, JsonValue] | None = None
     budget: Budget = Field(default_factory=Budget)
 
 

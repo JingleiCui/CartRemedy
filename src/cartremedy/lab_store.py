@@ -368,7 +368,30 @@ class PgLabStore:
             )]
         return {"cases": datasets, "experiments": runs}
 
-    def start(self, actor, dataset, version, key):
+    def start(
+        self,
+        actor,
+        dataset,
+        version,
+        key,
+        *,
+        model_profile_id: str | None = None,
+        scorer_version: str = "domain-strict-v3",
+        comparison_axis: str = "compiler",
+        candidate_id: str | None = None,
+        candidate_recipe_digest: str | None = None,
+    ):
+        from .runtime.model_profile import DEFAULT_MODEL_PROFILES
+
+        if comparison_axis not in ("compiler", "skill_recipe"):
+            raise Conflict("invalid_comparison_axis")
+        if comparison_axis == "skill_recipe" and (not candidate_id or not candidate_recipe_digest):
+            raise Conflict("candidate_required_for_skill_recipe_axis")
+        prof_id = model_profile_id or "qwen3.5-9b-16k"
+        try:
+            prof = DEFAULT_MODEL_PROFILES.resolve(prof_id)
+        except ValueError as exc:
+            raise Conflict(str(exc)) from exc
         with self.storage.connection(write=True) as conn:
             row = conn.execute(
                 "SELECT status,digest FROM lab_dataset_versions WHERE tenant_id=? AND owner_id=? AND dataset_id=? "
@@ -380,12 +403,35 @@ class PgLabStore:
                 raise Conflict("dataset_not_frozen")
             conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(?,0))",
                          (encode([*scope(actor), key]),))
+            case_cnt = conn.execute(
+                "SELECT COUNT(*) AS c FROM lab_cases WHERE tenant_id=? AND owner_id=? AND dataset_id=? AND version=?",
+                (*scope(actor), dataset, version),
+            ).fetchone()["c"]
+            run_strategies = ["baseline_recipe", "candidate_recipe"] if comparison_axis == "skill_recipe" else list(STRATEGIES)
+            config = {
+                "comparison_axis": comparison_axis,
+                "strategies": run_strategies,
+                "candidate_id": candidate_id,
+                "candidate_recipe_digest": candidate_recipe_digest,
+                "model": prof.model_tag,
+                "model_profile": prof.snapshot(),
+                "context_window": prof.context_window,
+                "fixture_backend": "isolated_retail_sqlite",
+                "attempts": 1,
+                "case_count": int(case_cnt),
+                "scorer_version": scorer_version,
+                "scorer_versions": ["inventory-strict-v1", scorer_version],
+            }
+            config["config_digest"] = digest(config)
             existing = conn.execute(
-                "SELECT id,dataset_id,version FROM lab_runs WHERE tenant_id=? AND owner_id=? AND dedup_key=?",
+                "SELECT id,dataset_id,version,config_json FROM lab_runs WHERE tenant_id=? AND owner_id=? AND dedup_key=?",
                 (*scope(actor), key),
             ).fetchone()
             if existing is not None:
-                if (existing["dataset_id"], existing["version"]) != (dataset, version):
+                prev_cfg = json.loads(existing["config_json"]) if existing["config_json"] else {}
+                if (existing["dataset_id"], existing["version"]) != (dataset, version) or (
+                    prev_cfg.get("config_digest") and prev_cfg.get("config_digest") != config["config_digest"]
+                ):
                     raise Conflict("experiment_idempotency_conflict")
                 return existing["id"]
             session = self.storage.create_session(actor, "full")
@@ -393,17 +439,7 @@ class PgLabStore:
             run = uuid4().hex
             job = PgJobQueue._enqueue(conn, task.id, session.id, f"lab:{run}",
                                       {"kind": "lab_experiment", "principal": actor.model_dump(mode="json"),
-                                       "run_id": run}, -1, task.revision, 3)
-            case_cnt = conn.execute(
-                "SELECT COUNT(*) AS c FROM lab_cases WHERE tenant_id=? AND owner_id=? AND dataset_id=? AND version=?",
-                (*scope(actor), dataset, version),
-            ).fetchone()["c"]
-            config = {
-                "strategies": STRATEGIES, "model": "qwen3.5:9b", "context_window": 16384,
-                "fixture_backend": "isolated_retail_sqlite", "attempts": 1,
-                "case_count": int(case_cnt),
-                "scorer_versions": ["inventory-strict-v1", "domain-strict-v2"],
-            }
+                                       "run_id": run, "config_digest": config["config_digest"]}, -1, task.revision, 3)
             conn.execute(
                 "INSERT INTO lab_runs(id,tenant_id,owner_id,dataset_id,version,dataset_digest,config_json,dedup_key,job_id,control_task) "
                 "VALUES(?,?,?,?,?,?,?,?,?,?)", (run, *scope(actor), dataset, version, row["digest"], encode(config),
@@ -418,6 +454,12 @@ class PgLabStore:
         if found is None:
             raise Missing(run)
         return found
+
+    def get_run(self, run_id: str, actor) -> dict | None:
+        try:
+            return self.run(actor, run_id)
+        except Missing:
+            return None
 
     def run(self, actor, run):
         with self.storage.connection() as conn:
@@ -484,13 +526,39 @@ class PgLabStore:
                     tenant_id=actor.tenant_id,
                 )
 
-            for strategy in STRATEGIES:
+            run_cfg = json.loads(run["config_json"]) if run["config_json"] else {}
+            run_strategies = run_cfg.get("strategies") or STRATEGIES
+            cand_row = None
+            if run_cfg.get("comparison_axis") == "skill_recipe" and run_cfg.get("candidate_id"):
+                from .skill_candidates import SkillCandidateStore
+                cand_row = SkillCandidateStore(self.storage).get_scoped(actor, run_cfg["candidate_id"])
+
+            for strategy in run_strategies:
                 if (case["case_id"], strategy) in completed_pairs:
                     continue
                 started = time.monotonic()
                 with tempfile.TemporaryDirectory(prefix="cartremedy-lab-") as root:
                     isolated = Storage(Path(root) / "sample.sqlite")
                     _load_snapshot_into_sandbox(isolated, fixture)
+                    # T27.3: Sandbox-only candidate recipe injection (production PG skill_candidates is NEVER mutated)
+                    if strategy == "candidate_recipe" and cand_row is not None and cand_row.get("recipe_digest"):
+                        from .skill_candidates import _ensure_sqlite_columns
+                        with isolated.connection(write=True) as iconn:
+                            _ensure_sqlite_columns(iconn)
+                            iconn.execute(
+                                "INSERT INTO skill_candidates("
+                                "id, tenant_id, role, name, version, source_task_id, triggers_json, content, status, "
+                                "regression_report_json, created_at, updated_at, owner_id, domain, candidate_kind, recipe_json, recipe_digest"
+                                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL, ?, ?, ?, ?, ?, ?, ?)",
+                                (
+                                    cand_row["id"], sample_actor.tenant_id, sample_actor.role, cand_row["name"],
+                                    cand_row["version"], cand_row["source_task_id"], cand_row["triggers_json"],
+                                    cand_row["content"], cand_row["created_at"], cand_row["updated_at"],
+                                    sample_actor.actor_id, cand_row.get("domain", "inventory"),
+                                    cand_row.get("candidate_kind", "repair_hint"), cand_row.get("recipe_json"),
+                                    cand_row["recipe_digest"],
+                                ),
+                            )
                     # For synthetic aftercare fixture, ensure replacement product.in_stock matches stock=0
                     if inputs.get("fixture_id") == "aftercare_exchange_oos_synthetic":
                         with isolated.connection(write=True) as iconn:
@@ -500,7 +568,8 @@ class PgLabStore:
                     task = isolated.create_task(session.id, sample_actor)
                     goal_id = uuid4().hex
                     inferred = infer_read_goal(text, sample_actor, [])
-                    task = task.model_copy(update={"status": "running", "strategy_mode": strategy, "goals": [
+                    effective_strategy_mode = "harness_v2" if strategy in ("baseline_recipe", "candidate_recipe") else strategy
+                    task = task.model_copy(update={"status": "running", "strategy_mode": effective_strategy_mode, "goals": [
                         Goal(id=goal_id, source_message_id=goal_id, text=text,
                              predicate=inferred.model_dump(mode="json") if inferred else {}),
                     ]})

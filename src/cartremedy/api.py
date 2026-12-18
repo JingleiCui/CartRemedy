@@ -10,7 +10,7 @@ from typing import Annotated, Literal, Mapping
 
 from .governance import Controller, Rejected, ToolRegistry
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -122,11 +122,100 @@ def create_app(
             raise HTTPException(status_code=401, detail="Authentication required", headers={"WWW-Authenticate": "Bearer"})
         return principal
 
+    def require_operator(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> str:
+        import hmac, os
+
+        expected = os.environ.get("CARTREMEDY_OPERATOR_TOKEN", "")
+        if not expected:
+            raise HTTPException(status_code=403, detail="Operator capability is not configured")
+        if credentials is None or not hmac.compare_digest(credentials.credentials, expected):
+            raise HTTPException(status_code=403, detail="Operator authorization required")
+        return "local-operator"
+
     Actor = Annotated[Principal, Depends(principal_from_token)]
+    Operator = Annotated[str, Depends(require_operator)]
+
+    @app.get("/health/live")
+    def health_live():
+        return {"status": "alive"}
+
+    @app.get("/health/ready")
+    def health_ready():
+        from fastapi.responses import JSONResponse
+        from .runtime.provider import OllamaProvider
+
+        checks: dict[str, object] = {"storage": "ok", "provider": "ok", "worker": "ok"}
+        ok = True
+        is_pg = getattr(storage, "dialect", "sqlite") == "postgresql"
+        if is_pg:
+            try:
+                with storage.connection() as conn:
+                    conn.execute("SELECT 1").fetchone()
+                    ver = conn.execute("SELECT version_num FROM alembic_version").fetchone()
+                    checks["migration"] = ver["version_num"] if ver else "unknown"
+                    stale_row = conn.execute(
+                        "SELECT COUNT(*) AS n FROM worker_health WHERE status='running' AND last_heartbeat >= NOW() - INTERVAL '30 seconds'"
+                    ).fetchone()
+                    checks["fresh_workers"] = int(stale_row["n"])
+                    if not embedded_worker and int(stale_row["n"]) == 0:
+                        checks["worker"] = "no_fresh_worker_heartbeat"
+                        ok = False
+                    slot_row = conn.execute(
+                        "SELECT state, last_reason FROM model_runtime_slots WHERE state='quarantined' LIMIT 1"
+                    ).fetchone()
+                    if slot_row is not None:
+                        checks["slot"] = f"quarantined:{slot_row['last_reason']}"
+                        ok = False
+                    brk_row = conn.execute(
+                        "SELECT state, last_error FROM provider_circuit_breakers WHERE state='open' AND open_until > NOW() LIMIT 1"
+                    ).fetchone()
+                    if brk_row is not None:
+                        checks["breaker"] = f"open:{brk_row['last_error']}"
+                        ok = False
+            except Exception:
+                checks["storage"] = "unavailable"
+                ok = False
+        if isinstance(provider, OllamaProvider):
+            try:
+                meta = provider.endpoint.metadata()
+                checks["model"] = meta.get("model")
+            except Exception:
+                checks["provider"] = "unavailable"
+                ok = False
+        elif provider is None:
+            checks["provider"] = "unconfigured"
+            ok = False
+        body = {"status": "ready" if ok else "degraded", "checks": checks, "retail": retail is not None}
+        if not ok:
+            return JSONResponse(status_code=503, content=body)
+        return body
 
     @app.get("/health")
     def health():
         return {"status": "ready", "provider": provider is not None, "retail": retail is not None}
+
+    @app.get("/ops/summary")
+    def ops_summary(operator: Operator, window_hours: int = 1, max_samples: int = 1000):
+        from .runtime_control import compute_ops_summary
+
+        return compute_ops_summary(storage, window_hours=window_hours, max_samples=max_samples)
+
+    class SlotResetRequest(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        server_key: str = Field(min_length=1, max_length=128)
+        new_boot_id: str = Field(min_length=1, max_length=64)
+        probe_passed: bool = False
+
+    @app.post("/ops/slots/reset")
+    def ops_reset_slot(req: SlotResetRequest, operator: Operator):
+        from .runtime_control import InferenceGate
+
+        try:
+            return InferenceGate(storage, server_key=req.server_key).operator_reset(
+                new_boot_id=req.new_boot_id, probe_passed=req.probe_passed
+            )
+        except Conflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.post("/sessions", status_code=201)
     def open_session(request: OpenSession, principal: Actor) -> Session:
@@ -140,12 +229,29 @@ def create_app(
         return session
 
     @app.post("/sessions/{session_id}/turns", status_code=201)
-    async def turn(session_id: str, request: TurnRequest, principal: Actor) -> TurnResponse:
+    async def turn(
+        session_id: str,
+        request: TurnRequest,
+        principal: Actor,
+        idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    ) -> TurnResponse:
+        from .runtime_control import (
+            MAX_IMAGE_BYTES,
+            MAX_TEXT_CHARS,
+            OverloadedError,
+            canonical_digest,
+            check_pg_admission_capacity,
+            check_turn_submission_idempotency,
+        )
+
+        if len(request.text) > MAX_TEXT_CHARS:
+            raise HTTPException(status_code=413, detail="Request text exceeds limit")
         session = storage.get_session(session_id, principal)
         if session is None:
             raise HTTPException(status_code=404, detail="Session not found")
         if provider is None:
             raise HTTPException(status_code=503, detail="Local model provider is unavailable")
+        image_digest = None
         if request.image:
             if principal.role != "shopping":
                 raise HTTPException(status_code=403, detail="Images are only available for shopping")
@@ -153,13 +259,58 @@ def create_app(
                 image_data = base64.b64decode(request.image, validate=True)
             except binascii.Error as exc:
                 raise HTTPException(status_code=422, detail="Invalid image encoding") from exc
+            if len(image_data) > MAX_IMAGE_BYTES:
+                raise HTTPException(status_code=413, detail="Image exceeds 4 MiB limit")
             if not image_data.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")):
                 raise HTTPException(status_code=422, detail="Use a PNG or JPEG image")
+            import hashlib
+
+            image_digest = hashlib.sha256(image_data).hexdigest()
         hard_constraints = request.constraints
         inferred_constraints = {key: value for key, value in request.inferred_constraints.items()
                                 if key not in hard_constraints}
         if any(len(key) > 80 or len(value) > 600 for key, value in (hard_constraints | inferred_constraints).items()):
             raise HTTPException(status_code=422, detail="Invalid constraint size")
+
+        is_pg = getattr(storage, "dialect", "sqlite") == "postgresql"
+        req_digest = canonical_digest({
+            "text": request.text,
+            "continue_task": request.continue_task,
+            "question_id": request.question_id,
+            "question_revision": request.question_revision,
+            "constraints": hard_constraints,
+            "strategy_mode": request.strategy_mode,
+            "image_digest": image_digest,
+        })
+        if is_pg:
+            try:
+                with storage.connection(write=True) as conn:
+                    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended('cartremedy:admission', 0))")
+                    if idempotency_key:
+                        existing_tid = check_turn_submission_idempotency(
+                            conn,
+                            tenant_id=principal.tenant_id,
+                            actor_id=principal.actor_id,
+                            session_id=session_id,
+                            idempotency_key=idempotency_key,
+                            request_digest=req_digest,
+                        )
+                        if existing_tid is not None:
+                            existing_task = storage.get_task(existing_tid, principal)
+                            if existing_task is not None:
+                                evs = storage.trace(existing_tid, principal)
+                                done_ev = next((e.payload for e in reversed(evs) if e.type == "turn_complete"), None)
+                                if done_ev:
+                                    return TurnResponse(task=existing_task, result=TurnResult.model_validate(done_ev))
+                                return TurnResponse(
+                                    task=existing_task,
+                                    result=TurnResult(status=existing_task.status if existing_task.status in {"succeeded", "partial", "waiting_user", "waiting_approval", "failed", "cancelled", "budget_exhausted"} else "partial", error=None, answer="", budget=existing_task.budget),
+                                )
+                    check_pg_admission_capacity(conn, tenant_id=principal.tenant_id, actor_id=principal.actor_id, kind="turn")
+            except Conflict as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+            except OverloadedError as exc:
+                raise HTTPException(status_code=429, detail=exc.reason, headers={"Retry-After": str(exc.retry_after)}) from exc
         async with inference:
 
             parent = None
@@ -187,6 +338,13 @@ def create_app(
                     raise HTTPException(status_code=409, detail="Complete or reject any pending action first")
             user_id = uuid4().hex
             task = storage.create_task(session_id, principal)
+            if is_pg and idempotency_key:
+                with storage.connection(write=True) as conn:
+                    conn.execute(
+                        "INSERT INTO turn_submissions(tenant_id, actor_id, session_id, idempotency_key, request_digest, task_id) "
+                        "VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                        (principal.tenant_id, principal.actor_id, session_id, idempotency_key, req_digest, task.id),
+                    )
             from .intent import apply_intent_update, needs_inventory_contract
 
             previous = parent or storage.latest_task(session_id, principal, exclude=task.id)
@@ -730,6 +888,180 @@ def create_app(
             return await kb.query(principal, payload.query, limit=payload.limit, mode=payload.mode)
         except Rejected as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    # --- T26.9 & T27.1-T27.4: Governed Diagnostics & Skill Candidate Endpoints ---
+    class DiagnoseRequest(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        source_type: Literal["task", "lab_sample"] = "task"
+        source_id: str = Field(min_length=1, max_length=128)
+        domain: Literal["inventory", "checkout", "aftercare", "analytics"] = "inventory"
+        score: dict | None = None
+        observation: dict | None = None
+
+    class GenerateCandidateRequest(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        source_task_id: str = Field(min_length=1, max_length=128)
+        domain: Literal["inventory", "checkout", "aftercare", "analytics"]
+        name: str = Field(min_length=2, max_length=61)
+        triggers: list[str] = Field(min_length=1, max_length=12)
+        diagnostic_category: str | None = None
+        diagnostic_summary: str | None = None
+        use_model: bool = True
+        hint_keys: list[str] | None = None
+
+    class RegressCandidateRequest(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        run_id: str = Field(min_length=1, max_length=128)
+        min_cases: int = Field(default=4, ge=1, le=20)
+
+    class ActivateCandidateRequest(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        expected_recipe_digest: str | None = None
+        expected_regression_digest: str | None = None
+        approve: bool = True
+
+    class RevokeCandidateRequest(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        reason: str = Field(default="operator_revoked", min_length=1, max_length=200)
+
+    @app.get("/lab/diagnostics")
+    def lab_list_diagnostics(principal: Actor, limit: int = 50):
+        from .diagnostics import list_diagnostic_reports
+
+        return {"diagnostics": list_diagnostic_reports(storage, principal, limit=limit)}
+
+    @app.post("/lab/diagnostics", status_code=201)
+    def lab_create_diagnostic(payload: DiagnoseRequest, principal: Actor):
+        from .diagnostics import diagnose_source, persist_diagnostic_report
+
+        task_status = None
+        task_error = None
+        events: list[dict] = []
+        if payload.source_type == "task":
+            t = storage.get_task(payload.source_id, principal)
+            if t is None:
+                raise HTTPException(status_code=404, detail="Task not found")
+            task_status = t.status
+            evs = storage.trace(payload.source_id, principal)
+            events = [e.model_dump(mode="json") for e in evs]
+            done = next((e.payload for e in reversed(evs) if e.type == "turn_complete"), None)
+            if isinstance(done, dict):
+                task_error = done.get("error")
+        report = diagnose_source(
+            source_type=payload.source_type,
+            source_id=payload.source_id,
+            principal=principal,
+            domain=payload.domain,
+            task_status=task_status,
+            task_error=task_error,
+            events=events,
+            score=payload.score,
+            observation=payload.observation,
+        )
+        return persist_diagnostic_report(storage, principal, report)
+
+    @app.get("/lab/candidates")
+    def lab_list_candidates(principal: Actor):
+        from .skill_candidates import SkillCandidateStore
+
+        return {"candidates": SkillCandidateStore(storage).list_for(principal)}
+
+    @app.post("/lab/candidates/generate", status_code=201)
+    async def lab_generate_candidate(payload: GenerateCandidateRequest, principal: Actor):
+        from .skill_candidates import SkillCandidateStore, SkillRecipe, propose_skill_recipe_with_model, validate_skill_recipe
+
+        store = SkillCandidateStore(storage)
+        if payload.use_model:
+            if provider is None:
+                raise HTTPException(status_code=503, detail="Local model provider is unavailable")
+            recipe, meta = await propose_skill_recipe_with_model(
+                provider,
+                {"category": payload.diagnostic_category or "unknown", "summary": payload.diagnostic_summary or ""},
+                domain=payload.domain,
+                role=principal.role,
+                name=payload.name,
+                triggers=payload.triggers,
+            )
+            if recipe is None:
+                raise HTTPException(status_code=422, detail=f"candidate_generation_rejected:{meta.get('error')}")
+        else:
+            try:
+                recipe = SkillRecipe(
+                    domain=payload.domain,
+                    role=principal.role,
+                    name=payload.name,
+                    triggers=payload.triggers,
+                    hint_keys=payload.hint_keys or [],
+                )
+                validate_skill_recipe(recipe, expected_domain=payload.domain, expected_role=principal.role)
+            except Exception as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            meta = {"ok": True, "attempts": 0}
+        try:
+            draft = store.create_draft_from_recipe(principal, recipe, source_task_id=payload.source_task_id, source_type="repair_hint")
+        except Rejected as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"candidate": draft, "generation": meta}
+
+    @app.post("/lab/candidates/{candidate_id}/regress")
+    def lab_regress_candidate(candidate_id: str, payload: RegressCandidateRequest, principal: Actor):
+        from .skill_candidates import SkillCandidateStore
+
+        if not getattr(storage, "dialect", "sqlite") == "postgresql":
+            raise HTTPException(status_code=501, detail="Candidate regression requires PostgreSQL Lab store")
+        from .lab_store import PgLabStore
+
+        try:
+            return SkillCandidateStore(storage).run_regression_from_experiment(
+                principal, candidate_id, run_id=payload.run_id, lab_store=PgLabStore(storage), min_cases=payload.min_cases,
+            )
+        except Rejected as exc:
+            raise HTTPException(status_code=404 if str(exc) == "not_found" else 409, detail=str(exc)) from exc
+
+    @app.post("/lab/candidates/{candidate_id}/activate")
+    def lab_activate_candidate(
+        candidate_id: str,
+        payload: ActivateCandidateRequest,
+        principal: Actor,
+        x_operator_token: str | None = Header(default=None),
+    ):
+        import os
+        from .skill_candidates import SkillCandidateStore
+
+        expected_op = os.environ.get("CARTREMEDY_OPERATOR_TOKEN", "")
+        if not expected_op or not x_operator_token or x_operator_token != expected_op:
+            raise HTTPException(status_code=403, detail="operator_auth_required")
+        try:
+            return SkillCandidateStore(storage).decide(
+                principal,
+                candidate_id,
+                approve=payload.approve,
+                operator_id="operator:token",
+                expected_recipe_digest=payload.expected_recipe_digest,
+                expected_regression_digest=payload.expected_regression_digest,
+            )
+        except Rejected as exc:
+            raise HTTPException(status_code=404 if str(exc) == "not_found" else 409, detail=str(exc)) from exc
+
+    @app.post("/lab/candidates/{candidate_id}/revoke")
+    def lab_revoke_candidate(
+        candidate_id: str,
+        payload: RevokeCandidateRequest,
+        principal: Actor,
+        x_operator_token: str | None = Header(default=None),
+    ):
+        import os
+        from .skill_candidates import SkillCandidateStore
+
+        expected_op = os.environ.get("CARTREMEDY_OPERATOR_TOKEN", "")
+        if not expected_op or not x_operator_token or x_operator_token != expected_op:
+            raise HTTPException(status_code=403, detail="operator_auth_required")
+        try:
+            return SkillCandidateStore(storage).revoke(
+                principal, candidate_id, operator_id="operator:token", reason=payload.reason,
+            )
+        except Rejected as exc:
+            raise HTTPException(status_code=404 if str(exc) == "not_found" else 409, detail=str(exc)) from exc
 
     return app
 

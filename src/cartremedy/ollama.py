@@ -17,7 +17,7 @@ class ProviderError(RuntimeError):
 
 
 class Ollama:
-    def __init__(self, url: str = DEFAULT_URL):
+    def __init__(self, url: str = DEFAULT_URL, *, model: str = MODEL):
         endpoint = urlsplit(url)
         try:
             loopback = ipaddress.ip_address(endpoint.hostname or "").is_loopback
@@ -34,6 +34,7 @@ class Ollama:
             raise ValueError("Ollama requires a numeric HTTP loopback endpoint")
         self.host = endpoint.hostname
         self.port = endpoint.port or 80
+        self.model = model
 
     @contextmanager
     def _request(self, path, payload=None, timeout=120):
@@ -64,26 +65,28 @@ class Ollama:
             raise ProviderError("invalid_response")
         return value
 
-    def metadata(self):
+    def metadata(self, model: str | None = None):
+        target = model or self.model
         with self._request("/api/version") as response:
             version = self._decode(response.read()).get("version")
         with self._request("/api/tags") as response:
             tags = self._decode(response.read()).get("models", [])
         for tag in tags:
-            if tag.get("name") == MODEL and tag.get("digest") and tag.get("size", 0) > 0:
-                return {"version": version, "model": MODEL, "digest": tag["digest"],
-                        "details": tag.get("details"), "capabilities": tag.get("capabilities")}
+            if tag.get("name") == target and tag.get("digest") and tag.get("size", 0) > 0:
+                return {"version": version, "model": target, "digest": tag["digest"],
+                        "size": tag.get("size"), "details": tag.get("details"),
+                        "capabilities": tag.get("capabilities")}
         raise ProviderError("local_model_unavailable")
 
     @staticmethod
-    def _payload(messages, tools, think, output, stream):
+    def _payload(messages, tools, think, output, stream, *, model: str = MODEL, temperature: float = 0, num_ctx: int = 8192):
         return {
-            "model": MODEL, "messages": messages, "tools": tools, "think": think,
-            "stream": stream, "options": {"temperature": 0, "num_ctx": 8192, "num_predict": output},
+            "model": model, "messages": messages, "tools": tools, "think": think,
+            "stream": stream, "options": {"temperature": temperature, "num_ctx": num_ctx, "num_predict": output},
         }
 
     def chat(self, messages, *, tools=(), think=False, output=1024, timeout=120):
-        payload = self._payload(messages, tools, think, output, False)
+        payload = self._payload(messages, tools, think, output, False, model=self.model)
         with self._request("/api/chat", payload, timeout) as response:
             value = self._decode(response.read())
         message = value.get("message")

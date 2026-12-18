@@ -375,9 +375,13 @@ async def prepare_task_decision(provider, registry, principal, task, text, sourc
                 repair_ctx["previous_candidate"] = prev_candidate
             call_context = context | repair_ctx
             budget = budget.model_copy(update={"rounds": budget.rounds + 1})
+            prov_prof = getattr(provider, "profile", None)
             request = ModelRequest(
                 request_id=f"{task.id}:{task.revision}:contract:{budget.rounds}",
-                max_output=limit, context_window=16384, tools=[schema],
+                max_output=limit,
+                context_window=prov_prof.context_window if prov_prof is not None else 16384,
+                profile_digest=prov_prof.profile_digest if prov_prof is not None else None,
+                tools=[schema],
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": json.dumps(call_context, ensure_ascii=False)},
@@ -520,9 +524,12 @@ def apply_inventory_revision(task, candidate, limits, affected_sku=None):
 
 async def revise_inventory_plan(provider, task, limits, budget, record, affected_sku=None):
     name = "revise_task_plan"
+    prov_prof = getattr(provider, "profile", None)
     request = ModelRequest(
         request_id=f"{task.id}:{task.revision}:{name}:{budget.rounds + 1}",
-        context_window=16384, max_output=min(1536, budget.max_output_tokens - budget.output_tokens),
+        context_window=prov_prof.context_window if prov_prof is not None else 16384,
+        profile_digest=prov_prof.profile_digest if prov_prof is not None else None,
+        max_output=min(1536, budget.max_output_tokens - budget.output_tokens),
         tools=[{"type": "function", "function": {
             "name": name, "description": "Propose adjustments supported by the just completed inventory reads.",
             "parameters": InventoryRevision.model_json_schema(),

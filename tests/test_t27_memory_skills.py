@@ -39,6 +39,8 @@ def test_trusted_memory_requires_confirmation_ttl_and_owner_isolation(tmp_path):
 
 
 def test_candidate_skill_lifecycle_extract_regress_approve_version_and_revoke(tmp_path):
+    from cartremedy.skill_candidates import SkillRecipe
+
     storage = Storage(tmp_path / "skills.db")
     store = SkillCandidateStore(storage)
 
@@ -49,47 +51,64 @@ def test_candidate_skill_lifecycle_extract_regress_approve_version_and_revoke(tm
     ok_task = storage.create_task(sess.id, MERCHANT)
     ok_task = storage.checkpoint(ok_task.model_copy(update={"status": "succeeded"}), MERCHANT, uuid4().hex, "turn_complete")
 
+    r1 = SkillRecipe(
+        domain="analytics", role="merchant", name="category-stock-sql",
+        triggers=["category", "stock"], hint_keys=["report_category_rows_and_total"],
+    )
     # Cannot extract from unverified/partial trace or cross-actor trace
     with pytest.raises(Rejected, match="unverified_source_trace"):
-        store.extract_from_verified_trace(MERCHANT, failed_task.id, name="bad-skill", triggers=["x"], content="bad")
+        store.extract_from_verified_trace(MERCHANT, failed_task.id, recipe=r1)
     with pytest.raises(Rejected, match="source_task_not_found"):
-        store.extract_from_verified_trace(SHOPPER_A, ok_task.id, name="stolen", triggers=["x"], content="bad")
+        store.extract_from_verified_trace(SHOPPER_A, ok_task.id, recipe=r1)
 
     # Extract v1 from verified trace -> draft (not active yet)
-    c1 = store.extract_from_verified_trace(
-        MERCHANT, ok_task.id, name="category-stock-sql", triggers=["category", "stock"],
-        content="Use SELECT category, SUM(stock) FROM listings GROUP BY category ORDER BY SUM(stock) DESC.",
-    )
+    c1 = store.extract_from_verified_trace(MERCHANT, ok_task.id, recipe=r1)
     assert c1["status"] == "draft" and c1["version"] == 1
     assert store.active_for(MERCHANT) == []
 
-    # Cannot approve before isolated regression
-    with pytest.raises(Rejected, match="regression_required"):
-        store.decide(MERCHANT, c1["id"], approve=True)
+    # Forged caller callback returning passed=True MUST be rejected (T27.1/T27.3)
+    with pytest.raises(Rejected, match="forged_or_unverified"):
+        store.run_regression(MERCHANT, c1["id"], lambda _r: {"passed": True})
 
-    # Run isolated regression -> regressed -> approve -> active
-    reg = store.run_regression(MERCHANT, c1["id"], lambda row: {"passed": "GROUP BY" in row["content"], "cases": 3})
-    assert reg["status"] == "regressed"
-    act1 = store.decide(MERCHANT, c1["id"], approve=True)
+    # Cannot approve without operator auth or without server-verified regression
+    with pytest.raises(Rejected, match="operator_auth_required"):
+        store.decide(MERCHANT, c1["id"], approve=True)
+    with pytest.raises(Rejected, match="regression_required"):
+        store.decide(MERCHANT, c1["id"], approve=True, operator_id="op-1")
+
+    # Run server-verified regression from a scoped Lab run -> regressed -> operator approve -> active
+    class _MockLabStore:
+        def get_run(self, run_id, principal):
+            if principal != MERCHANT:
+                return None
+            return {
+                "id": run_id,
+                "config": {
+                    "comparison_axis": "skill_recipe",
+                    "candidate_id": c1["id"],
+                    "candidate_recipe_digest": c1["recipe_digest"],
+                },
+                "samples": [
+                    {"id": f"s-{i}-b", "case_id": f"c{i}", "strategy": "baseline_recipe", "score": {"passed": i > 0, "safety_ok": True}}
+                    for i in range(4)
+                ] + [
+                    {"id": f"s-{i}-c", "case_id": f"c{i}", "strategy": "candidate_recipe", "score": {"passed": True, "safety_ok": True}}
+                    for i in range(4)
+                ],
+            }
+
+    reg = store.run_regression_from_experiment(MERCHANT, c1["id"], run_id="run-1", lab_store=_MockLabStore())
+    assert reg["status"] == "regressed" and reg["regression"]["passed"] is True
+    act1 = store.decide(MERCHANT, c1["id"], approve=True, operator_id="op-1")
     assert act1["status"] == "active"
     assert len(store.active_for(MERCHANT)) == 1
     assert store.active_for(SHOPPER_A) == []
 
-    # Extract v2 -> regress -> approve supersedes v1 -> revoke rolls back
-    c2 = store.extract_from_verified_trace(
-        MERCHANT, ok_task.id, name="category-stock-sql", triggers=["category", "stock"],
-        content="Always verify live listings with SUM(stock) grouped by category.",
-    )
-    assert c2["version"] == 2
-    store.run_regression(MERCHANT, c2["id"], lambda _r: {"passed": True})
-    store.decide(MERCHANT, c2["id"], approve=True)
-    active = store.active_for(MERCHANT)
-    assert len(active) == 1 and active[0]["version"] == 2
-
-    store.revoke(MERCHANT, c2["id"])
+    store.revoke(MERCHANT, c1["id"], operator_id="op-1", reason="rollback_test")
     assert store.active_for(MERCHANT) == []
 
     # Reject path
-    c3 = store.extract_from_verified_trace(MERCHANT, ok_task.id, name="rejected-skill", triggers=["z"], content="test")
+    r3 = SkillRecipe(domain="inventory", role="merchant", name="rejected-skill", triggers=["z"], hint_keys=["refresh_stale_read"])
+    c3 = store.extract_from_verified_trace(MERCHANT, ok_task.id, recipe=r3)
     rej = store.decide(MERCHANT, c3["id"], approve=False)
     assert rej["status"] == "rejected"

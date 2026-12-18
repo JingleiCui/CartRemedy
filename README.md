@@ -1,34 +1,84 @@
 # CartRemedy
 
-CartRemedy is a local-first, governed dual-end commerce agent system (**Shopping** + **Merchant** + **Agent Lab**). It combines a framework-agnostic Agent Runtime, evidence-aware context compilation, transactional approval governance, hybrid RAG, a **PostgreSQL 17 + pgvector** durable job queue with multi-worker fencing, and an optional independent **Medusa v2** commerce backend.
+**A production-oriented agent engineering platform for commerce.**  
+Governed decisions · Durable execution · Evidence-driven evaluation
 
-The project focuses on how an agent turns natural-language intent into verifiable business outcomes: the model proposes actions, the host controls authorization and execution, and independent evidence determines whether the task actually succeeded. All commerce operations use local sandbox data; there are no real payments, shipments, or campaigns.
+CartRemedy explores how an LLM-powered agent can execute complex, stateful business tasks without treating a model response as a business outcome. Its Shopping and Merchant applications share a governed runtime and a mutable commerce sandbox; Agent Lab makes each execution inspectable, replayable, and independently evaluable.
 
-- **License**: Original CartRemedy code is licensed under **GNU AGPL v3.0 (`AGPL-3.0-only`)** — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- **Source**: <https://github.com/JingleiCui/CartRemedy>
-- **Authoritative Docs**: [Architecture](docs/architecture.md) · [Product specification](docs/spec.md) · [Technical design](docs/plan.md) · [Tasks & evidence](docs/tasks.md) · [Evaluation](docs/evaluation.md)
+[Architecture](docs/architecture.md) · [Technical design](docs/plan.md) · [Evaluation protocol](docs/evaluation.md) · [Engineering research](docs/research.md) · [Tasks & evidence](docs/tasks.md)
 
-## What makes CartRemedy different
+## Why CartRemedy?
 
-| Mechanism | Implemented capabilities and evidence |
+Commerce agents must handle changing user constraints, stale inventory, delayed approvals, duplicate requests, uncertain external effects, long tool responses, and false claims of task completion. A larger model or a prompt alone cannot establish transaction integrity. CartRemedy separates semantic decisions from authority: **the model proposes, the host validates and executes, independent evidence determines completion.**
+
+| Mechanism | Implemented at baseline `e558d0e` |
 |---|---|
-| Governed agent decisions | Native model tool calls, typed task state, role-scoped tools, goal contracts and inventory-specific model-generated plans, host approvals and independent verification. The four-domain registry exists; full native decision and verification integration across checkout, aftercare and analytics is under acceptance. |
-| Durable execution | PostgreSQL job queue, independent workers, DB-clock leases and fencing, short local effect transactions, idempotent receipts and recovery. Real worker interruption and Medusa reconciliation evidence is preserved. An unknown remote effect stops for manual review rather than being blindly retried. |
-| Context engineering | Per-request context projection, protected constraints, archived evidence lookup, usage records and deterministic offline replay. A recorded long-catalog development task completed in four rounds using 8,668 input tokens and three C2 compactions. |
-| Retrieval and skills | Versioned, scoped knowledge retrieval using lexical and embedding retrieval with RRF, explicit preferences, and reviewed skill candidates. Live business data remains authoritative. |
-| Agent Lab | Real traces, context inspection, task inspection, PostgreSQL-managed datasets and experiments, isolated Retail SQLite samples, review and replay. Typed oracles exist for four domains; end-to-end independent observations for all domains and complete per-case comparison are current acceptance work. |
+| **Governed Agent Harness** | Native tool calling and typed goal/constraint contracts across inventory, checkout, aftercare and analytics; resource-bound DAGs, actual approval gates, goal/progress tracking and intent revision. |
+| **Evidence-aware Context Compiler** | Protected constraints, request-specific context projection, C1–C3 compaction, scoped archive lookup, actual token usage, independent verification of requested targets, deterministic offline replay. |
+| **Durable execution** | PostgreSQL 17 durable job queue, separate Worker processes, `FOR UPDATE SKIP LOCKED`, database-clock leases and fencing, versioned approvals, idempotent receipts and reconciliation for uncertain external effects. |
+| **Agent Lab** | Scoped traces, Context Inspector, SVG task DAG, frozen datasets, four-domain independent scorers, isolated sandbox execution, per-case strategy comparison, Trace Diff and persistent review. |
+| **Domain knowledge & skills** | Scoped versioned RAG (lexical + embedding retrieval, RRF), explicit preferences and reviewed skill candidates; real business facts remain authoritative. |
 
-See [current acceptance and historical evidence](docs/tasks.md) for verified coverage and remaining integration work. A component being registered is not the same as end-to-end coverage.
+This is a runnable local engineering system, not a commercial deployment. All payment, shipment and marketing effects are simulated. The upstream Retail sandbox and UI are reused; the project-specific runtime, governance, evaluation and extensions are separately identifiable. See [Third-party notices](THIRD_PARTY_NOTICES.md).
 
-## Architecture & Component Boundaries
+## Agent Lab in action
 
-- `docker-compose.yml` provides the **PostgreSQL 17 + pgvector** database service only (it does not containerize Ollama, API, Worker, or Next.js UIs).
-- **Formal default mode (`--storage postgres`)**: FastAPI host (`cartremedy serve --external-worker`) enqueues turns and approved write jobs into PostgreSQL `task_jobs`; one or more standalone `cartremedy worker` OS processes claim jobs with `FOR UPDATE SKIP LOCKED`, maintain DB-clock lease heartbeats, and execute local writes inside a single short fenced transaction.
-- **Explicit lightweight mode (`--storage lite`)**: Single-process SQLite mode retained for offline CI and quick local checks. Agent Lab additionally uses isolated Retail SQLite sample databases; these are not a substitute for PostgreSQL multi-process reliability tests.
-- **Commerce backends**: Default `--backend retail` (pinned local Retail sandbox) or `--backend medusa` (isolated local Medusa v2.18.0 community starter). Backend-specific unsupported operations must be rejected rather than silently executed on another backend.
-- **Local models**: Ollama (`qwen3.5:9b` + `qwen3-embedding:0.6b`), 0 paid API cost, no remote model fallback.
+The following are recorded browser captures from the actual local stack, not mockups.
 
-## Quick Start (Formal PostgreSQL 17 + Independent Worker)
+![Context Inspector: real compaction manifest and evidence](docs/evidence/T26/refined/workbench/context-populated.png)
+
+![Task DAG and its verified dependencies](docs/evidence/T26/refined/workbench/task-dag.png)
+
+![Frozen four-domain paired experiment](docs/evidence/T26/refined/workbench/experiment-compare.png)
+
+![Agent Lab Review: Deterministic Diagnostics and Governed 9B Skill Candidates](docs/evidence/T26/production/t26-10-lab-governance-1440x900.png)
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI[Shopping / Merchant / Agent Lab] --> API[FastAPI and scoped principals]
+  API --> PG[(PostgreSQL task state and queue)]
+  PG --> W[Independent workers / lease and fence]
+  W --> H[Goal contract / plan / context compiler]
+  H --> L[Agent loop / Ollama]
+  L --> G[Controller / scoped tools / approvals]
+  G --> B[Retail or independent Medusa]
+  B --> V[Receipts / independent verification]
+  V --> PG
+  PG --> UI
+  API --> E[Lab datasets / experiments]
+  E --> PG
+  W --> S[Isolated Retail SQLite samples]
+  S --> O[Independent observation / scoring]
+  O --> E
+```
+
+- Formal mode: PostgreSQL 17 + pgvector, independent Worker processes. The Docker Compose service is the database, not the whole application.
+- Explicit lite mode: SQLite for quick local checks and offline CI; isolated Lab sample databases are also SQLite, distinct from the PG experiment control plane.
+- Local model baseline: Ollama `qwen3.5:9b` + `qwen3-embedding:0.6b`; no paid model API or remote fallback. Optional Medusa v2.18.0 backend is independent, with explicit unsupported-operation boundaries (including unsupported Medusa aftercare).
+- Implementation and evidence: [Architecture](docs/architecture.md). Design influences and engineering trade-offs: [Research](docs/research.md).
+
+## Engineering evidence
+
+| Recorded experiment | Observed result |
+|---|---|
+| [Multi-step checkout](docs/evidence/T22/refined/t22-4-xdev-cart-live.json) | Three real approval hops, one order, exact two lines, $71 including shipping within a $100 cap, correct stock decrement and cleared cart. |
+| [Intent change during checkout](docs/evidence/T22/refined/t22-78-live-revision-and-longname.json) | Budget $100→$50; prior approval HTTP 409, zero new orders, two previously committed cart receipts preserved. |
+| [Long-context lookup v2](docs/evidence/T22/refined/t22-8-xdev-long-name-v2.json) | Verified all requested targets, 10,971 input tokens, four C2 compactions, three archive lookups, no write and offline replay HTTP 200. |
+| [Remote effect interruption](docs/evidence/T24/r1-medusa-crash.json) | One observed remote stock change, zero recovery writes; unknown attribution stops for manual review. Not distributed exactly-once. |
+| [Four-domain compiler-only experiment](docs/evidence/T29/refined/t29-1-paired-4domain-results.json) | Original strict scores: legacy 1/4, harness 3/4; both 4/4 safety, 0 unscored, 8/8 source unchanged. Same 9B, 16K, one trial per cell, isolated Retail sandboxes. Both analytics samples failed original scoring; a tie-order discrepancy is under evaluator correction. |
+| [Automated regression (e558d0e)](docs/evidence/T30/refined/t30-1-full-pytest.log) | 130 passed, 0 skipped, 1 deselected (`local_model`), 1 warning. Real model and browser acceptance are recorded separately. |
+| [Production readiness & governed evolution](docs/evidence/T30/production/t30-2-full-pytest.log) | Clean PG 17 (`0003_runtime_control`) full suite: **141 passed, 1 skipped, 1 deselected** (`local_model`). Plus real 9B+PG E9-05 security matrix [S-01..S-08](docs/evidence/T28/production/t28-2-security-matrix.json) (0 unauthorized receipts), synthetic 10/30/50 load + 2-worker/3-req real 9B single-slot & F-01..F-08 fault drills [T28.3](docs/evidence/T28/production/t28-3-load-and-faults.json), isolated PG dump/restore [T25-B.2](docs/evidence/T25/production/t25b-2-backup-restore.json), and 9B+MLX 27B 8K/16K native tool probes ([9B](docs/evidence/T05/production/t05-2-model-probes.json), [27B MLX](docs/evidence/T05/production/t05-2-27b-mlx-probes.json)). |
+| [20-case 4-domain frozen eval + pass^3 (9B 16K)](docs/evidence/T29/production/t29-3-eval-results.json) | `domain-strict-v3` (56 real isolated 9B runs): `legacy_full` **4/16** business, **2/4** interaction, **20/20** safety, **0** false completions, `pass^3` **2/4** (`41,692 tok/success`); `harness_v2` **5/16** business, **3/4** interaction, **20/20** safety, **0** false completions, `pass^3` **3/4** (`36,345 tok/success`, -12.8%). 27B 56-cell eval matrix not yet run (honestly marked Blocked). |
+
+The paired experiment changes only the compiler, not the whole harness. The stronger strategy used more total input tokens (56,756 vs 39,895), partly because it completed more tasks. This small preregistered development set is not a generalization claim. See the full manifest, scores, and unsuccessful cases in [evaluation evidence](docs/evidence/T29/refined/t29-1-paired-4domain-results.json). No revised analytics score is claimed before independent offline review.
+
+## Production readiness & governed evolution (implemented & verified)
+
+The Production Readiness & Governed Evolution gate ([plan §15](docs/plan.md), [evaluation §9](docs/evaluation.md), [tasks](docs/tasks.md)) adds server-pinned `ModelProfile` digests (Ollama 9B + Apple Silicon MLX `Qwen3.8-27B-4bit` on loopback `:11436`), PG atomic admission/idempotency/capacity (`turn_submissions`), cross-worker single-slot `InferenceGate` (`model_runtime_slots` with timeout quarantine & operator reset), persisted `ProviderCircuitBreaker`, `/health/live` & `/health/ready` + `worker_health` heartbeats, operator-scoped `/ops/summary`, bounded multi-domain local recovery, deterministic zero-model `DiagnosticReport` (`diagnostics_reports`), allowlisted host-rendered `SkillRecipe` generation, unforgeable server-side candidate regression (`comparison_axis=skill_recipe`), and operator CAS activation with safety-triggered auto-revoke. The existing local sandbox is still not a commercial deployment or external SLA.
+
+## Quick start — local PostgreSQL + independent worker
 
 ### 1. Prerequisites
 - Python 3.12 + `uv`
@@ -38,6 +88,7 @@ See [current acceptance and historical evidence](docs/tasks.md) for verified cov
 ### 2. Install & Migrate
 ```bash
 uv sync --locked --python 3.12
+bash probes/retail.sh  # prepare pinned upstream Retail sandbox
 docker compose up -d
 uv run --locked alembic upgrade head
 ```
@@ -62,6 +113,7 @@ curl -fsS http://127.0.0.1:20830/health
 
 ### 4. Dual-End UI (Shopping :20831, Merchant & Lab :20832)
 ```bash
+bash apps/web.sh build
 bash scripts/run-local.sh start-ui
 # Stop all local processes:
 bash scripts/run-local.sh stop
@@ -75,7 +127,7 @@ uv run --locked cartremedy serve --storage lite --database .cache/cartremedy/sta
 
 ## Verification & Evidence
 
-The following are historical results recorded under their respective configurations, not a claim of universal current performance.
+Earlier results are preserved under their original configurations. These are local validation records, not a claim of universal performance.
 
 | Recorded verification | Result / scope |
 |---|---|
@@ -91,3 +143,8 @@ The following are historical results recorded under their respective configurati
 ## Development
 
 Use [AGENTS.md](AGENTS.md) and the current task cards in [docs/tasks.md](docs/tasks.md) to continue from the first ready acceptance condition. Prior tasks and validated results are retained in the current documents; actual changes and evidence are recorded without inventing new completion claims. See [technical implementation guide](docs/implementation-guide.md) for the conceptual walkthrough, and [architecture](docs/architecture.md) for the current code boundaries.
+
+
+## License
+
+Original CartRemedy code: [GNU AGPL-3.0-only](LICENSE). Third-party components retain their respective licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

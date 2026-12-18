@@ -283,40 +283,25 @@ def verify_domain_approval(conn, principal, tool, task, proposal, data=None):
 
 
 def analytics_answer_matches(answer: str, *, expected_total: int | None, expected_categories: dict[str, int] | None, descending: bool = True) -> bool:
-    """Strictly verify category-to-stock key-value binding, descending order, and total stock (rejects swapped numbers)."""
-    lines = answer.splitlines()
-    if expected_total is not None:
-        total_ok = False
-        for line in lines:
-            if re.search(r"total|总库存|总计|合计|overall|sum", line, re.I):
-                nums = [int(n.replace(",", "")) for n in re.findall(r"\b\d[\d,]*\b", line)]
-                if expected_total in nums:
-                    total_ok = True
-                    break
-        if not total_ok:
-            return False
+    """Strictly verify category-to-stock key-value binding, descending order (allowing ties), and total stock via shared pure parser."""
+    from .strict_scoring import parse_analytics_report, verify_analytics_order
 
+    known = set(expected_categories.keys()) if expected_categories else None
+    parsed = parse_analytics_report(answer, known_categories=known)
+    if parsed["duplicate_categories"] or parsed["unknown_categories"] or parsed["conflicting_totals"]:
+        return False
+    if expected_total is not None and parsed["reported_total_stock"] != expected_total:
+        return False
     if expected_categories is not None:
-        positions: list[tuple[int, str, int]] = []
-        for cat, count in expected_categories.items():
-            cat_pat = re.compile(rf"(?<![\w-]){re.escape(cat)}(?![\w-])", re.I)
-            matched_line = None
-            for idx, line in enumerate(lines):
-                if cat_pat.search(line):
-                    rest = cat_pat.sub("", line)
-                    nums = [int(n.replace(",", "")) for n in re.findall(r"\b\d[\d,]*\b", rest)]
-                    if count in nums:
-                        # Reject if another category's distinct count is the ONLY number or first number mismatched
-                        if nums == [count] or (nums and nums[-1] == count):
-                            matched_line = idx
-                            break
-            if matched_line is None:
-                return False
-            positions.append((matched_line, cat, count))
-        if descending:
-            ordered_by_pos = [count for _, _, count in sorted(positions, key=lambda x: x[0])]
-            if ordered_by_pos != sorted(expected_categories.values(), reverse=True):
-                return False
+        if parsed["reported_category_stocks"] != expected_categories:
+            return False
+        if not verify_analytics_order(
+            parsed["reported_order"],
+            parsed["reported_category_stocks"],
+            order_policy="stock_desc" if descending else "unordered",
+            tie_break="none",
+        ):
+            return False
     return True
 
 

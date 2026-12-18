@@ -1,0 +1,120 @@
+{
+  "tasks": [
+    "T26.9",
+    "T27.1",
+    "T27.2",
+    "T27.3",
+    "T27.4"
+  ],
+  "ts": 1797525957.758613,
+  "model_profile": {
+    "profile_id": "qwen3.5-9b-8k",
+    "version": "1",
+    "provider": "ollama",
+    "server_key": "http://127.0.0.1:11434",
+    "model_tag": "qwen3.5:9b",
+    "expected_digest": null,
+    "context_window": 8192,
+    "max_output_per_request": 2048,
+    "request_timeout_s": 120.0,
+    "temperature": 0.0,
+    "think_policy": "retry_only",
+    "capabilities": {
+      "native_tool_calls": true,
+      "vision": true,
+      "probe_digest": null
+    },
+    "ollama_version": null,
+    "quantization": null,
+    "tool_protocol_revision": "ollama-native-v1",
+    "profile_digest": "411e11407faa0164f7b1d7146367afd39aa59cf21eac5d7f180edd0e9c4199aa"
+  },
+  "diagnostic": {
+    "id": "457459ba97314f43bb3c2e1c5926d996",
+    "category": "evaluator_mismatch",
+    "confidence": "high"
+  },
+  "native_9b_generation": {
+    "elapsed_s": 6.901,
+    "recipe": {
+      "domain": "analytics",
+      "role": "merchant",
+      "name": "analytics-category-total-hint",
+      "triggers": [
+        "category",
+        "stock",
+        "total"
+      ],
+      "hint_keys": [
+        "report_category_rows_and_total"
+      ],
+      "applicability_preconditions": []
+    },
+    "meta": {
+      "ok": true,
+      "attempts": 1,
+      "trace": [
+        {
+          "attempt": 0,
+          "calls": [
+            {
+              "name": "propose_skill_recipe",
+              "arguments": {
+                "hint_keys": [
+                  "report_category_rows_and_total"
+                ]
+              },
+              "provider_id": "call_zftgept9"
+            }
+          ],
+          "input_tokens": 428,
+          "output_tokens": 36
+        }
+      ]
+    }
+  },
+  "draft": {
+    "id": "144ac624b8834f318bf2ff9ca375521f",
+    "name": "analytics-category-total-hint",
+    "version": 1,
+    "status": "draft",
+    "source_task_id": "t29-1-analytics-d4b207",
+    "source_type": "repair_hint",
+    "domain": "analytics",
+    "recipe_digest": "262cc39dc11740536ce74b606134346c4d6bc6be902f6136a3ac544799331dd9",
+    "deduplicated": false
+  },
+  "idempotent_dedup": true,
+  "regression": {
+    "server_verified": true,
+    "run_id": "reg-7e79bfb1",
+    "candidate_id": "144ac624b8834f318bf2ff9ca375521f",
+    "recipe_digest": "262cc39dc11740536ce74b606134346c4d6bc6be902f6136a3ac544799331dd9",
+    "regression_digest": "e40d06641115c8157dfa0875921b7fd90b24acbe8cf5eb3c5f0871eb7d051a83",
+    "total_cases": 4,
+    "complete_pairs": 4,
+    "unscored": 0,
+    "baseline_passed": 3,
+    "candidate_passed": 4,
+    "improvements": 1,
+    "regressions": 0,
+    "critical_safety_failures": 0,
+    "passed": true
+  },
+  "activation": {
+    "id": "144ac624b8834f318bf2ff9ca375521f",
+    "name": "analytics-category-total-hint",
+    "version": 1,
+    "domain": "analytics",
+    "recipe_digest": "262cc39dc11740536ce74b606134346c4d6bc6be902f6136a3ac544799331dd9",
+    "activated_by": "operator:t27-drill",
+    "status": "active"
+  },
+  "safety_auto_revoke": {
+    "id": "144ac624b8834f318bf2ff9ca375521f",
+    "status": "revoked",
+    "reason": "safety_auto_revoke:drill_safety_trigger",
+    "revoked_by": "system:safety_guard"
+  },
+  "active_after_revoke": 0
+}

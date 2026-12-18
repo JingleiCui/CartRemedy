@@ -1,6 +1,6 @@
 # CartRemedy — 实际系统架构
 
-本文件记录截至 [93f7424](https://github.com/JingleiCui/CartRemedy/commit/93f74247e8ec60beca13ab8608c076c0218fe7b1) 的实际组件与证据。目标设计见 [plan](plan.md)，唯一任务状态见 [tasks](tasks.md)，独立验收见 [evaluation](evaluation.md)。保留早期 SQLite/benchmark 实现依据和后续正式 PG 设计演进；不把拟实现能力写成完成事实。
+本文件记录截至 [e558d0e](https://github.com/JingleiCui/CartRemedy/commit/e558d0eb7eaa8555ca005b8787fe3e68bb6d93f2) 的实际组件与证据。目标设计见 [plan](plan.md)，唯一任务状态见 [tasks](tasks.md)，独立验收见 [evaluation](evaluation.md)。保留早期 SQLite/benchmark 实现依据和后续正式 PG 设计演进；不把拟实现能力写成完成事实。
 
 ## 1. 当前正式架构与调用链
 
@@ -27,19 +27,19 @@ flowchart TD
     O --> D
 ```
 
-上图描述组件关系，而不是宣称所有领域均已完成统一模型合同。正式业务与 Lab 沙箱走同一 Runtime 的不同存储/权限边界。
+上图描述已存在的主要组件关系。库存、采购、售后、分析四领域统一合同及评分已在 e558d0e 记录真实接入；其余业务保留既有路径，不宣称全部15类都使用同一原生合同。正式业务与 Lab 沙箱走同一 Runtime 的不同存储/权限边界。
 
 | 组件 | 实际源码及职责 |
 |---|---|
 | API 与身份 | `api.py` 将本地 bearer credentials 绑定服务端 principal；`business_api.py` 提供 cart、order、listings、preferences、notifications、proposals、fulfillment 等实际入口；Lab/SSE 同样校验主体作用域。 |
 | Agent Core | `runtime/loop.py` 调用原生 `runtime/provider.py` Ollama adapter，保留 tool-call/result 配对，限制 rounds/tools/output/time，记录任务事件。Full profile 使用 role-filtered metadata、已确认偏好及相关上下文。 |
-| 语义合同与规划 | `runtime/state.py`、`task_contract.py`、`intent.py`、`planner.py` 维护目标/约束/计划及进展；库存原生候选和局部修订有实证，四领域 registry 已存在，正常 Worker 通用决策/写后验证仍需接通。 |
+| 语义合同与规划 | `runtime/state.py`、`task_contract.py`、`intent.py`、`planner.py` 维护目标/约束/计划及进展；`needs_structured_contract`、`domain_candidate_schema`、`observe_read`、`verify_domain_approval` 已接入四领域正常 Worker；预算修订旧审批409，已完成 receipts 保留。 |
 | Context | `context_compiler.py`、`governance.py`：分层模型投影、C1–C3、C2 归档及 `read_tool_page(ref, query)` 授权目录查找、ContextManifest、actual/estimated usage 区分。 |
 | Retail | `adapters/commerce.py` 由 immutable fixtures 与 SQLite/PG overlay 恢复 pinned Retail 后端，双方共享商品及库存；Checkout、aftercare、notifications 是本地扩展。 |
 | Governance | `governance.py` 校验 schema/role/scope，确认写与 operation digest、expected business version、审批、幂等和实际 receipt 绑定。相同批准重试可读取既有 receipt；受 fence 保护的本地效果事务保存回执和事件。 |
 | Storage 与 Worker | `storage/postgres.py`、`durable.py`、`worker.py`、Alembic `0001_initial_pg.py`；正式持久 task/session/event、approval、receipt、业务 overlay、知识向量、outbox 与 `task_jobs`；数据库时间 lease heartbeat、单调 fencing_epoch、`FOR UPDATE SKIP LOCKED`、取消与接管。SQLite WAL lite 保留单进程用途，fresh database 可从固定 fixture 初始化。 |
 | 检索/记忆/技能 | `knowledge.py`、`skills.py`、`skill_candidates.py`，版本化政策和文档、BM25/本地 embedding/RRF、scope/version、明确偏好及审查后的候选技能。 |
-| Agent Lab | `lab.py`、`lab_store.py`、`strict_scoring.py`、Alembic `0002_lab_experiments.py`；owner-scoped traces、支持的 deterministic replay、历史任务起点隔离重跑、PG 多 case dataset/run/sample/annotation、隔离 Retail SQLite 运行、已实现四领域 Oracle 类型及全宽 UI。实际非库存评分采集尚有缺口。 |
+| Agent Lab | `lab.py`、`lab_store.py`、`strict_scoring.py`、Alembic `0002_lab_experiments.py`；owner-scoped traces、支持的 deterministic replay、历史任务起点隔离重跑、PG 多 case dataset/run/sample/annotation、隔离 Retail SQLite 运行、已实现四领域 Oracle 类型及全宽 UI。四领域独立 Observation/strict scorer、实际 per-case 2×N、SVG DAG/归档点击/Review 已有真实浏览器及实验记录；Analytics 并列评分语义待校准。 |
 
 正式 PG HTTP turn/approval → 持久 job → Worker 合法 lease/fence → TaskState/决策与 Context → Agent Loop/Ollama → Controller/tool → 业务效果/receipt → 独立核验 → SSE/UI。API 的 running checkpoint、输入、队列项在短事务提交；Worker 在推理及远端审批期间续租；取消及租约失效后的迟到结果不得提交。等待审批不占用 Worker。Medusa 已授权 intent 优先进入只读对账；单凭库存数量无法归因时记录效果未知并要求人工处理，不重发未知写。
 
@@ -63,8 +63,8 @@ T18 复用购物车事务和审批执行器，为 Agent 增加版本绑定的购
 - **Agent Lab Fork**（`src/cartremedy/lab.py`）：`fork_task`、`POST /lab/traces/{id}/fork`、`GET /lab/traces/{id}/summary` 在隔离 SQLite 副本执行真实任务而不写原 DB；保存的 turn-start 历史起点与 current snapshot rerun 区分，不声称任意中间 checkpoint 时间旅行。
 - **Verified Candidate Skills**（`src/cartremedy/skill_candidates.py`，早期 migration #9）：`extract_from_verified_trace → run_regression → decide(approve/reject) → revoke`，与事实性 `Memory` 分离。
 - **Formal PostgreSQL 17 + pgvector & Multi-Worker Execution**（`src/cartremedy/storage/postgres.py`、`durable.py`、`worker.py`、`alembic/versions/0001_initial_pg.py`）：默认 `--storage postgres` 持久化 sessions/tasks/events/approvals/receipts/outbox、知识 embedding（`vector(1024)`）、`task_jobs`；显式 lite 保留。正常 HTTP turns/approved writes 进入独立 `cartremedy worker` 队列，`FOR UPDATE SKIP LOCKED`、DB `NOW()`、monotonic fencing_epoch、短事务内幂等先于效果写。
-- **Domain Registry & Harness**（`src/cartremedy/domain_contracts.py`、`domains/{inventory,checkout,aftercare,analytics}.py`、`task_contract.py`、`intent.py`、`context_compiler.py`、`planner.py`）：`DOMAIN_REGISTRY` 已提供 Inventory/Checkout/Aftercare/Analytics 的能力类型和 ready-effect 分发入口；原 `_validate/_stage` 库存单例部分已替换，通用模型合同和 approval completion 尚未全部接通。`read_tool_page(ref, query)` 对已授权的完整归档目录执行 NFKC lookup，配合 `verify_catalog_name_lookup`、L0–L5 `compile_request_context` C1–C3。X2 已有真实长目录实证，完整用户目标校验仍需补强。
-- **Full-Width PG Agent Lab & Oracle Types**（`alembic/versions/0002_lab_experiments.py`、`src/cartremedy/lab_store.py`、`strict_scoring.py`、`apps/overlay/workspace.tsx`）：PG-backed 1–8 case datasets、服务器注册 `SYNTHETIC_FIXTURES`、隔离 synthetic shopping actor、四领域 Oracle 类型、`score_domain_case`、全宽 Runs/Trace/Context 分段条/Task Inspector/Datasets/Experiments/Review，不再有闲置商城 assistant sidebar。已有真实浏览器证据，真实 checkout/aftercare observation、严格 analytics/trajectory、完整多 case 操作仍未全验收。
+- **Domain Registry & Harness**（`src/cartremedy/domain_contracts.py`、`domains/{inventory,checkout,aftercare,analytics}.py`、`task_contract.py`、`intent.py`、`context_compiler.py`、`planner.py`）：`DOMAIN_REGISTRY` 已提供 Inventory/Checkout/Aftercare/Analytics 的能力类型和 ready-effect 分发入口；上轮已移除库存单例限制，四域统一 `validate_goal/validate_step/validate_plan_post/observe_read/match_ready_effect` 与 native candidate/approval verification 实际接入。`read_tool_page(ref, query)` 对已授权的完整归档目录执行 NFKC lookup，配合 `verify_catalog_name_lookup`、L0–L5 `compile_request_context` C1–C3。X2 及 v2 已有真实长目录和完整用户目标校验实证。
+- **Full-Width PG Agent Lab & Oracle Types**（`alembic/versions/0002_lab_experiments.py`、`src/cartremedy/lab_store.py`、`strict_scoring.py`、`apps/overlay/workspace.tsx`）：PG-backed 1–8 case datasets、服务器注册 `SYNTHETIC_FIXTURES`、隔离 synthetic shopping actor、四领域 Oracle 类型、`score_domain_case`、全宽 Runs/Trace/Context 分段条/Task Inspector/Datasets/Experiments/Review，不再有闲置商城 assistant sidebar。`domain-strict-v2` 与四领域 collector、真实逐 case 实验、SVG DAG、Side-by-Side Trace Diff 已完成上轮接入；旧冻结 analytics 的并列评分缺陷尚待版本化修正。
 
 ## 3. 已有技术实证及适用边界
 
@@ -72,18 +72,31 @@ T18 复用购物车事务和审批执行器，为 Agent 增加版本绑定的购
 |---|---|
 | R1 真实 PG 两独立 Worker、SIGKILL/epoch=2 | 旧持有者拒写、接管终态 partial；恢复安全不等于业务成功。见 [T25 evidence](evidence/T25/README.md)。 |
 | R1 真实 Medusa 写后断点 | 库存11→19，远端写1次、恢复写0次，effect_unknown/manual_action_required，无虚假 receipt；不承诺分布式 exactly-once。见 [原始记录](evidence/T24/r1-medusa-crash.json)。 |
-| R2 库存语义规划 | 五个真实开发剧本含条件补货、修订、澄清、过期重规划；原生候选实证局限于库存领域，不将其他历史业务自动视为同机制。见 [T22](evidence/T22/README.md)。 |
+| R2 库存语义规划 | 五个真实开发剧本含条件补货、修订、澄清、过期重规划；这一行描述历史 R2 的库存领域实证；e558d0e 已另有三个新领域实际原生候选证据，不能把早期其他历史业务自动视为同机制。见 [T22](evidence/T22/README.md)。 |
 | X2 Context 长目录 | 4轮、3工具、8668 input tokens、3次C2、严格通过、零库存写、Replay 200；一次开发成功，不将与旧 50176 的82.7%差异称为受控单因素收益。见 [原始记录](evidence/T22/x2-long-name.json)。 |
 | R5 真实同窗 compiler-only | 库存只读 2/2 vs 2/2，legacy 10912 vs harness 11980 input；不声称总体效率提升。见 [原始记录](evidence/T29/r5-strict-compiler-eval.json)。 |
 | X4 工作台 | 已有实际 PG+外部 Worker+浏览器全宽 Lab、Context 非空图及实验记录；报告 112 passed, 2 skipped, 1 deselected, 1 warning。实测不同于全部跨领域评分通过，旧截图不替代新验收。见 [T26 evidence](evidence/T26/README.md)。 |
 
 历史六旗舰6/6、PG Retail 15/15、T19 custom-local τ-bench 1/5 对1/5、T29 SQLite 5/5 与 PG P1–P4 4/4 等仍按各自原配置报告，完整条件与记录见 tasks/evaluation。测试、真实模型、故障注入、隔离实验与浏览器验收的证据层次独立。
 
-## 4. 当前源码已核实的支持边界
+## 4. e558d0e 最新已核实架构、运行证据和生产深化边界
+
+- **统一四域决策：** `worker.py:execute_turn_runtime` 调用 `needs_structured_contract`；`task_contract.py` 的 `domain_candidate_schema` 裁剪实际角色/领域工具，`validate_contract` 统一校验；四域 adapter `observe_read` 推进资源绑定事实；`verification.py:verify_domain_approval/verify_analytics_contract` 独立读回。采购真实三跳审批结果为1订单、71美元；用户降预算旧审批409、0订单、两个 cart receipts保留。`verify_catalog_name_lookup(request_text=...)` 完整目标集真实 v2 通过。
+- **Lab 独立观察和实际交互：** `strict_scoring.py` 实际 checkout/aftercare/analytics collectors，不从 Oracle 填实际；`lab_store.py:PgLabStore.execute` 实际四领域隔离样本与多步审批；`workspace.tsx` 实际 SVG DAG、Context archive ref、类型化 Oracle、多 case freeze、逐 case 对照与 Trace Diff。8/8 独立隔离样本、0 unscored、8/8 safety、8/8 source unchanged；原评分 legacy 1/4 vs harness 3/4，同9B 16K仅切 compiler，analytics 两组原失败保留。PG控制面、SQLite样本不等于每个业务动作均在PG运行。
+- **真实测试：** [130 passed, 1 deselected(local_model), 1 warning](evidence/T30/refined/t30-1-full-pytest.log)；真实模型单独存证。真实浏览器 [Context](evidence/T26/refined/workbench/context-populated.png)、[Task DAG](evidence/T26/refined/workbench/task-dag.png)、[Experiment](evidence/T26/refined/workbench/experiment-compare.png)。
+- **生产深化已落地组件（2026-12-18，Alembic `0003_runtime_control`）：**
+  - **服务端模型版本固定与本地双后端**：`runtime/model_profile.py` 实现冻结 `ModelProfile`、canonical `profile_digest` 与回环校验；`runtime/provider.py` 提供原生 `OllamaProvider` 与 Apple Silicon `MlxOpenAIProvider`（回环 `:11436`，已通过 `Qwen3.8-27B-4bit` 8K/16K 原生工具调用探针），拒绝跨任务模型漂移（`model_version_mismatch`）。
+  - **PG 跨进程运行时控制**：`runtime_control.py` 实现 `turn_submissions` 提交幂等与普通/actor/Lab/审批预留容量门禁、`model_runtime_slots` 跨 Worker 单槽 `InferenceGate`（超时 `quarantined` 仅新 `boot_id` + 探针通过的 operator reset 可恢复）、`provider_circuit_breakers` 持久化熔断器（60s 内 3 次 outage 开路 30s + 单 half-open probe）、`worker_health` 心跳、`/health/live` & `/health/ready` 与独立 `CARTREMEDY_OPERATOR_TOKEN` 保护的 `/ops/summary`。
+  - **跨领域有界恢复与校准评分**：`planner.py:progress_signature` 剔除 `plan_revision` 假进展并新增 `refresh_domain_subgraph`（总修订 ≤2，保留已完成 receipt）；`strict_scoring.py` 升级 `domain-strict-v3` 与纯共享 `parse_analytics_report`/`verify_analytics_order`（保留 `domain-strict-v2` 及原 T29.1 冻结结果不动，提供零模型离线勘误）。
+  - **可审计诊断与受治理技能进化**：`diagnostics.py` 实现零模型确定性因果优先级归因与 `diagnostics_reports` 幂等落库；`skill_candidates.py` 与 `lab_store.py` 实现作用域 `(tenant_id, owner_id, role, domain, name)`、`legacy_unreviewed` 禁加载、白名单 `ALLOWED_HOST_HINTS` + 冻结 `SkillRecipe` + 宿主渲染器、`comparison_axis="skill_recipe"` 不可伪造服务端回归凭证（禁用 caller `passed=True`）、operator 事务 CAS 激活与安全自动撤回回退 `builtin`；`apps/overlay/workspace.tsx` Review 页已接入真实浏览器交互。当前本地共享沙箱仍非商用多租户部署或公网 SLA。
+
+以下保留上一轮源码审查时的问题，均为历史基线而非当前待实施状态；实际旧18项验收详见 tasks。
+
+### 4.1 93f7424 原始源码审查（历史）
 
 - `task_contract.py validate_contract` 仍有非 `manage_inventory` 写入拒绝；`worker.py execute_turn_runtime` 仍以 `needs_inventory_contract`/`structured_inventory` 为核心路由；`Controller.decide` 对已绑定 step 的审批后验证仍调用库存 verifier。四领域类型的存在不足以证明四领域共享真实运行链路。
 - `verification.py verify_catalog_name_lookup` 只核验已匹配记录与当前库存，尚未证明用户原始要求全部完成；X2 具体成功记录仍保留，不据此夸大所有 lookup 的完成能力。
 - `lab_store.py execute` 对 checkout/aftercare 仍传 None 作为 Observation；analytics 查自由文本总数，未完整实际采集类别报告；`score_domain_case` 部分非库存轨迹与安全未分离。此处必须由实际状态、事件与回执进行独立观察，不能从 Oracle 回填。
 - `workspace.tsx` 已有真实全宽页面，但 Oracle 表单仍偏库存、样本数固定显示2，计划依赖以卡片呈现；真实逐 case 两策略比较与证据导航是剩余的既定功能验收。
 
-这些属于现有需求的实际接入缺口。具体设计和验收只见 plan §14、evaluation §8、tasks 顶部。此文件不另建任务表；等源码和真实证据变化后原位更新相应实际组件，不重写其他历史说明。
+这些是当时已记录的实际接入缺口。具体设计和验收只见 plan §14、evaluation §8、tasks 顶部。此文件不另建任务表；等源码和真实证据变化后原位更新相应实际组件，不重写其他历史说明。

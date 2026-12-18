@@ -110,7 +110,7 @@ def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=
             return 2
         adapter = MedusaAdapter(medusa_url, publishable_key=pub_key, admin_token=admin_tok)
         app = create_app(
-            storage, identities, provider=OllamaProvider(), registry=adapter.registry(),
+            storage, identities, provider=OllamaProvider(storage=storage, worker_id="api-medusa"), registry=adapter.registry(),
             retail=None, embedded_worker=use_embedded,
         )
     else:
@@ -118,7 +118,7 @@ def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=
             print("Prepare the pinned Retail checkout with bash probes/retail.sh.", file=sys.stderr)
             return 2
         app = create_app(
-            storage, identities, provider=OllamaProvider(), retail=Retail(retail_path),
+            storage, identities, provider=OllamaProvider(storage=storage, worker_id="api-retail"), retail=Retail(retail_path),
             embedded_worker=use_embedded,
         )
     uvicorn.run(app, host="127.0.0.1", port=port)
@@ -152,7 +152,14 @@ def run_worker(retail_path, *, database_url=None, backend="retail", worker_id=No
     else:
         retail = Retail(retail_path)
         registry = retail.registry(storage)
-    worker = AgentWorker(storage, OllamaProvider(), registry, retail, worker_id=worker_id, lease_ttl=lease_ttl)
+    worker = AgentWorker(
+        storage,
+        OllamaProvider(storage=storage, worker_id=worker_id or f"worker-{os.getpid()}"),
+        registry,
+        retail,
+        worker_id=worker_id,
+        lease_ttl=lease_ttl,
+    )
     print(json.dumps({"event": "worker_started", "worker_id": worker.worker_id, "pid": os.getpid(),
                       "backend": backend, "dsn": redact_dsn(url)}), flush=True)
     try:

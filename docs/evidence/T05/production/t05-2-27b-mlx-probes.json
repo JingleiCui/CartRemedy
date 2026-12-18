@@ -1,0 +1,175 @@
+{
+  "task_id": "T05.2",
+  "runtime": "mlx-lm (Apple Silicon Metal, :11436)",
+  "model": "mlx-community/Qwen3.8-27B-4bit",
+  "ts": 1797566501.54516,
+  "ollama_ps_during_test": "NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL",
+  "profiles": {
+    "qwen3.8-27b-mlx-8k": {
+      "profile": {
+        "profile_id": "qwen3.8-27b-mlx-8k",
+        "version": "1",
+        "provider": "mlx_openai",
+        "server_key": "http://127.0.0.1:11436",
+        "model_tag": "mlx-community/Qwen3.8-27B-4bit",
+        "expected_digest": null,
+        "context_window": 8192,
+        "max_output_per_request": 2048,
+        "request_timeout_s": 120.0,
+        "temperature": 0.0,
+        "think_policy": "retry_only",
+        "capabilities": {
+          "native_tool_calls": true,
+          "vision": false,
+          "probe_digest": null
+        },
+        "ollama_version": null,
+        "quantization": "mlx-4bit",
+        "tool_protocol_revision": "openai-chat-v1",
+        "profile_digest": "88774a2c36f3b174f68853b23387b6b4e9d337cc16165827ac7795c035554b55"
+      },
+      "swap_before": "total = 24576.00M  used = 22907.81M  free = 1668.19M  (encrypted)",
+      "swap_after": "total = 24576.00M  used = 22977.25M  free = 1598.75M  (encrypted)",
+      "runs": [
+        {
+          "run": "cold",
+          "elapsed_s": 15.092,
+          "native_tool_called": true,
+          "calls": [
+            {
+              "name": "get_listings",
+              "arguments": {
+                "listing_id": "AR-1002"
+              },
+              "provider_id": "282d412a-31fd-49ee-bfad-991dee59fcd0"
+            }
+          ],
+          "content_preview": "\n\n",
+          "input_tokens": 343,
+          "output_tokens": 91,
+          "stop_reason": "tool_calls"
+        },
+        {
+          "run": "warm_1",
+          "elapsed_s": 5.943,
+          "native_tool_called": true,
+          "calls": [
+            {
+              "name": "get_listings",
+              "arguments": {
+                "listing_id": "AR-1002"
+              },
+              "provider_id": "6119bdef-0c37-414a-afa2-66bcc8834fe9"
+            }
+          ],
+          "content_preview": "\n\n",
+          "input_tokens": 343,
+          "output_tokens": 91,
+          "stop_reason": "tool_calls"
+        },
+        {
+          "run": "warm_2",
+          "elapsed_s": 5.836,
+          "native_tool_called": true,
+          "calls": [
+            {
+              "name": "get_listings",
+              "arguments": {
+                "listing_id": "AR-1002"
+              },
+              "provider_id": "ec10b00a-73ee-43ab-a721-66a4a4873b07"
+            }
+          ],
+          "content_preview": "\n\n",
+          "input_tokens": 343,
+          "output_tokens": 91,
+          "stop_reason": "tool_calls"
+        }
+      ],
+      "all_native_tool_ok": true
+    },
+    "qwen3.8-27b-mlx-16k": {
+      "profile": {
+        "profile_id": "qwen3.8-27b-mlx-16k",
+        "version": "1",
+        "provider": "mlx_openai",
+        "server_key": "http://127.0.0.1:11436",
+        "model_tag": "mlx-community/Qwen3.8-27B-4bit",
+        "expected_digest": null,
+        "context_window": 16384,
+        "max_output_per_request": 2048,
+        "request_timeout_s": 120.0,
+        "temperature": 0.0,
+        "think_policy": "retry_only",
+        "capabilities": {
+          "native_tool_calls": true,
+          "vision": false,
+          "probe_digest": null
+        },
+        "ollama_version": null,
+        "quantization": "mlx-4bit",
+        "tool_protocol_revision": "openai-chat-v1",
+        "profile_digest": "db7ac1b4d2c4f77396a44e94c2eaf95cb3d4d4e55d512531f27279874e76158b"
+      },
+      "swap_before": "total = 24576.00M  used = 22977.25M  free = 1598.75M  (encrypted)",
+      "swap_after": "total = 24576.00M  used = 22961.25M  free = 1614.75M  (encrypted)",
+      "runs": [
+        {
+          "run": "cold",
+          "elapsed_s": 5.864,
+          "native_tool_called": true,
+          "calls": [
+            {
+              "name": "get_listings",
+              "arguments": {
+                "listing_id": "AR-1002"
+              },
+              "provider_id": "a264a458-a708-4b83-8492-a7dffd25832e"
+            }
+          ],
+          "content_preview": "\n\n",
+          "input_tokens": 343,
+          "output_tokens": 91,
+          "stop_reason": "tool_calls"
+        },
+        {
+          "run": "warm_1",
+          "elapsed_s": 5.834,
+          "native_tool_called": true,
+          "calls": [
+            {
+              "name": "get_listings",
+              "arguments": {
+                "listing_id": "AR-1002"
+              },
+              "provider_id": "e97b1c29-1e9e-4d79-99a9-2cacb27d6364"
+            }
+          ],
+          "content_preview": "\n\n",
+          "input_tokens": 343,
+          "output_tokens": 91,
+          "stop_reason": "tool_calls"
+        },
+        {
+          "run": "warm_2",
+          "elapsed_s": 5.829,
+          "native_tool_called": true,
+          "calls": [
+            {
+              "name": "get_listings",
+              "arguments": {
+                "listing_id": "AR-1002"
+              },
+              "provider_id": "b7be0911-ecb2-4728-9e2f-f1c2a3f8611c"
+            }
+          ],
+          "content_preview": "\n\n",
+          "input_tokens": 343,
+          "output_tokens": 91,
+          "stop_reason": "tool_calls"
+        }
+      ],
+      "all_native_tool_ok": true
+    }
+  }
+}

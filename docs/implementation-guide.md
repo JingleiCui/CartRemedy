@@ -50,3 +50,13 @@ Trace 记录每轮请求、工具 schema、结果、状态、usage、版本和�
 | Eval | 0/10 的证据、B0–B4 如何隔离变量、custom-local 与官方 leaderboard 的区别、成功任务 token 的分母 | T14/T16/T19 |
 
 完整业务链以 F1–F6 真模型轨迹为学习材料；Coding Agent 在验收后仅补实际函数、路径、实测结果和根因，不预写虚构技术成果。
+
+## Production Readiness & Governed Evolution（实装源码映射）
+
+| 机制 | 核心源码入口 | 关键不变量与边界 | 实证位置 |
+|---|---|---|---|
+| 模型版本固定与 MLX 接入 | `runtime/model_profile.py`、`runtime/provider.py`（`OllamaProvider` / `MlxOpenAIProvider`） | 仅允许本机回环；任务/Lab 冻结 `profile_digest`，漂移直接零副作用中止 | `docs/evidence/T05/production/t05-2-model-probes.json`、`t05-2-27b-mlx-probes.json` |
+| PG 跨进程资源治理 | `alembic/versions/0003_runtime_control.py`、`runtime_control.py`、`api.py`、`worker.py` | 事务内 `turn_submissions` 幂等 + 容量门禁（审批预留独立）；`InferenceGate` 单槽行锁与超时 quarantine；PG 持久化熔断器与 `/health/ready` 503 降级 | `tests/test_t23_t25b_runtime_control.py`、`docs/evidence/T28/production/t28-3-load-and-faults.json` |
+| 跨领域有界自恢复 | `planner.py:progress_signature/refresh_domain_subgraph`、`worker.py:progress_hook` | 相同事实换 `plan_revision` 不算进展；局部修订 ≤2 次，已完成 receipt 永不丢弃 | `tests/test_t22_9_bounded_recovery.py` |
+| 根因诊断与受治理进化 | `diagnostics.py`、`skill_candidates.py`、`lab_store.py`（`comparison_axis="skill_recipe"`）、`apps/overlay/workspace.tsx` | 零模型确定性因果优先级诊断；白名单 `ALLOWED_HOST_HINTS` 宿主渲染（拒自由 prompt/SKU/SQL）；禁止 `passed=True` 伪造回归；仅独立 `X-Operator-Token` 可 CAS 激活，安全违约自动撤回回退 `builtin` | `docs/evidence/T27/production/t27-2-3-4-governed-evolution.json`、`docs/evidence/T26/production/t26-10-lab-governance-1440x900.png` |
+| 隔离备份与评测校准 | `strict_scoring.py`（`domain-strict-v3`）、`probes/t29_2_3_eval_protocol.py` | 原 T29.1 manifest/结果永不覆盖（独立离线勘误）；20-case 冻结集 9B 56 样本 `pass^3` 完整保留失败与分母 | `docs/evidence/T26/production/t26-8-evaluator-correction.json`、`docs/evidence/T29/production/t29-3-eval-results.json` |

@@ -1,6 +1,6 @@
 # CartRemedy 澄清与当前决策
 
-2026-12-17；当前基线 [93f7424](https://github.com/JingleiCui/CartRemedy/commit/93f74247e8ec60beca13ab8608c076c0218fe7b1)。以下为当前有效决策及必要历史依据，同主题已失效的执行要求原位更新。完整任务和证据在 tasks/evidence，不要求阅读旧 Chat/Git 才能恢复开发。唯一状态入口为 tasks；本文件解释决策，不维护进度。
+2026-12-17；当前基线 [e558d0e](https://github.com/JingleiCui/CartRemedy/commit/e558d0eb7eaa8555ca005b8787fe3e68bb6d93f2)。以下为当前有效决策及必要历史依据，同主题已失效的执行要求原位更新。完整任务和证据在 tasks/evidence，不要求阅读旧 Chat/Git 才能恢复开发。唯一状态入口为 tasks；本文件解释决策，不维护进度。
 
 | ID | 当前决策 | 理由 / 边界 |
 |---|---|---|
@@ -11,9 +11,9 @@
 | D05 | PG 队列、短事务、DB 时间 lease/fencing、outbox；Redis/ES/Celery/微服务不强制 | 可靠性先于技术名词；外部 Medusa 效果独立事务域，先对账 |
 | D06 | 单产品 Loop、按角色 Profile、按需 Skills/证据、复杂任务才显式规划 | 不默认多 Agent 或额外 Planner 调用；关键机制必须进入实际执行链路 |
 | D07 | 模型负责语义与决策，确定性程序负责前置条件、计算、权限、审批、事务、独立验证 | 无真实付款/发货/投放；文本同意不替代 host 授权 |
-| D08 | 默认 Ollama Qwen3.5 9B、产品 full 16K/basic 8K，Benchmark Basic 8K 默认，Enhanced 显式候选 | 保留已验收配置；本地大模型只按资源与诊断需要；额外 API 0 元 |
+| D08 | 稳定基线 Ollama Qwen3.5 9B、产品 full 16K/basic 8K，Benchmark Basic 8K 默认；强模型按 D38 门控 | 保留已验收配置；本地大模型只按资源与诊断需要；额外 API 0 元 |
 | D09 | 解析使用成熟库，BM25 + pgvector + RRF，重排与 ANN 按真实效果决定 | 不把 FTS 当 BM25，不强制 OCR/独立图像向量 |
-| D10 | 经验候选只来自已验证开发轨迹；隔离回归、host 批准、版本加载与撤回 | 不自动改生产策略；不执行生成脚本，不使用隐藏测试答案 |
+| D10 | 成功经验只来自完整独立验证轨迹；真实失败仅作受控 repair candidate；隔离回归、operator 批准、版本加载与撤回 | 不自动改生产策略；不执行生成脚本，不使用隐藏测试答案 |
 | D11 | 保留已验收底座与 R1–R5、X1–X4 的历史实证；本轮只执行 tasks 顶部细化 AC，独立反例先写 | 保留历史任务、结果与编号；不重复完整审计；T15 不阻塞本地开发 |
 | D12 | 本地零费用开发调试与验证连续授权；不设固定批次次数 | 保留单任务 runtime 预算、有限恢复、正式实验冻结；无新证据不空转 |
 | D13 | 产品与 τ-bench 数据、工具及评测隔离 | 独立测试不用于调参；custom-local 不冒充官方分数；已完成结果永久保留 |
@@ -48,10 +48,24 @@
 | D30 | 保留 legacy_full/harness_v2 两策略；auto 仅适应性路由候选，证据支持后才设默认；A/B 固定策略 | 不新增产品版本，不强制新策略胜出，不混淆模型/窗口/安全变量 |
 | D31 | PG Lab 多案例与 typed Oracle；真实 trace owner scope、注册 synthetic shopping actor sandbox；merchant 实验角色门禁不变 | 不使用跨主体真实订单、任意DSN/actor、真实支付或 Medusa 写；不冒称SQLite样本为正式PG并发实验 |
 | D32 | Lab 独立全宽工作台，移除闲置 assistant，真实 data mapping、非空 Context/DAG/Experiment 浏览器验收 | HTML 原型不是生产实现或实验数据，不仅美化JSON |
-| D33 | X1–X4 曾被标 Completed；当前只重开 X1/X3/X4 尚未满足的真实接入条件及受影响 X2 验收，归属 T22/T26/T28/T29/T30 | 方案 plan §14、评分 evaluation §8；历史实证全部保留；不新增 T31、不重跑旧冻结集、用户自行 Git |
+| D33 | X1–X4 曾被标 Completed；93f7424 当时只重开 X1/X3/X4 及受影响 X2；e558d0e 已记录18子任务完成，现历史保留 | 方案 plan §14、评分 evaluation §8；历史实证全部保留；不新增 T31、不重跑旧冻结集、用户自行 Git |
 | D34 | 采用新版 Project Development Skill 的 Deep 路径与任务就绪/完成定义；按 AC 保存实际证据 | 现有文档复用，不增加平行进度或强制重跑旧流程；未经授权不得改核心契约和降低验收 |
 | D35 | 项目最高质量目标是支撑高水平 AI Agent 应用研发的技术能力证明：可复用的语义决策、上下文、可靠治理和真实评测 | 用工程证据和真实业务场景衡量，而非功能数量或堆栈数量；不要求虚假 SOTA，不承诺求职结果 |
 | D36 | 实际 MacBook 为本轮开发和验收环境；本地 PG + Worker + Ollama + 双端，旧跨平台证据保留 | 不新增 Windows 实机/双端同步前置；不把其他平台的历史结果当本轮验证 |
 | D37 | 保持单一可信领域 registry、统一候选和门禁；真实 observation 独立于 Oracle；Lab 正常多案例闭环 | 不重写底座，不从 oracle 填实际，不把注册/编译/截图当端到端通过 |
 
-当前技术目标和边界已明确，无需为普通可逆实现再次请求用户决策。实际缺口、任务状态与验收记录见 tasks，算法见 plan §14，独立判定见 evaluation §8。重大范围、费用、权限、安全和发布仍依用户授权。
+## 生产深化决策（当前有效，D38–D46）
+
+| ID | 决策 | 不采用 / 边界 |
+|---|---|---|
+| D38 | 9B 稳定基线、27B 首选候选；以实际 profile/digest、8K→16K native tool 与资源探针决定；35B可选、Qwen4常规37GB不要求 | 不盲换默认模型、不承诺速度、不强改 iogpu、不用远程云模型；τ-bench 原配置保持 |
+| D39 | PG 原子 admission、提交幂等、普通/审批容量、跨 Worker 单推理 slot、专用 Ollama daemon boot/epoch | 只本机受控；无 Redis/Kafka/分布式 GPU 新栈；lease过期不是外部推理停止证据 |
+| D40 | 单层有界安全重试、持久 breaker、真实 live/ready、可运维指标、隔离备份/恢复 | 不盲重试未知业务写；不强制监控平台、不承诺商业 SLA |
+| D41 | 保留 TaskState/ContextCompiler，统一可验证进展与有限局部恢复 | 不重写 Runtime 或增加多 Agent；只对已明确可恢复条件修改未完成子图 |
+| D42 | 修正 Analytics 并列排序语义，独立新 scorer 版本和离线勘误 | 不改原 Oracle/manifest/result，不重跑旧模型追分，不预报新成功率 |
+| D43 | 真实失败诊断→类型化候选→独立回归→operator 审查/激活→可撤回；运行时自恢复与源码修复分离 | 禁止任意代码/自由 skill 注入权限，普通业务角色不能发布，实际用户激活由本人，隔离验收可实测 |
+| D44 | OWASP 映射真实攻击矩阵，SRE 映射负载/故障；先验证实际效果和 scope | 本地共享 catalog 不冒称商用多租户，不打第三方真实服务，不增加无关业务 |
+| D45 | 新20 case 四领域、2×2 model/compiler、4重复case，真实同窗、独立分母；资源受限明确 blocker | 不修改冻结集、删失败或强行选择新策略；不将 synthetic HTTP 当模型吞吐 |
+| D46 | 公共 README 以已实现机制、真实图与实验、工程取舍为核心；STAR 必须有真实来源与本人贡献 | 不写求职自夸、虚假商用或尚未完成结果；保留历史任务，完成必要 AC 冻结，不新增 T31 |
+
+当前普通可逆本地实现和验证持续授权，重大范围、付费、权限、实际策略发布、不可逆及 Git/Release 仍归用户。唯一执行门 tasks；算法 plan §15、验收 evaluation §9。

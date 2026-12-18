@@ -198,7 +198,7 @@ CREATE TABLE IF NOT EXISTS skill_candidates (
     source_task_id TEXT NOT NULL,
     triggers_json TEXT NOT NULL,
     content TEXT NOT NULL,
-    status TEXT NOT NULL CHECK (status IN ('draft', 'regressed', 'active', 'rejected', 'revoked')),
+    status TEXT NOT NULL CHECK (status IN ('draft', 'regressed', 'active', 'rejected', 'revoked', 'legacy_unreviewed')),
     regression_report_json TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL

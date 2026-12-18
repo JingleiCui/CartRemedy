@@ -1,6 +1,6 @@
 # CartRemedy 技术研究与源码依据
 
-当前采用决策及源码映射见文末“最新补充（96f4c87）”；既有固定 Commit 和参考机制保留，不要求重新研究上游。
+当前采用决策及源码映射见文末“生产深化：从全球优秀 Agent 到 CartRemedy 的设计转译”；既有固定 Commit 和参考机制完整保留，96f4c87 等旧基线为研究历史，不要求重新研究上游。
 
 本轮最新证据与源码位置见文末「最新精确设计的源码映射（基线 2ec7d25）」；旧基线保留为研究历史。
 
@@ -237,3 +237,31 @@
 | [workspace.tsx L565–736](https://github.com/JingleiCui/CartRemedy/blob/96f4c8751e6f452ab91a50f3933be8b8ffc4403a/apps/overlay/workspace.tsx#L565-L736)、[真实截图](https://github.com/JingleiCui/CartRemedy/tree/96f4c8751e6f452ab91a50f3933be8b8ffc4403a/docs/evidence/T26/r4-browser) | LabPanel普通表单；context图无manifest；实际实验/审核已实现 | 全宽Lab工作台、真实数据映射/DOM断言；详见 plan §14.5 与 reference HTML |
 
 完整实施规范见 plan §14；无需 Coding Agent 重查上游仓库，除非发现实际版本不兼容；不能以参考项目名称替代本项目的真实调用链验证。
+
+## 生产深化：从全球优秀 Agent 到 CartRemedy 的设计转译（2026-12-17，e558d0e）
+
+本节补充既有 HR-R/ED-R 的源码研究，不重做整个架构。以下来源明确区分公开工程文章、论文/官方技术文档和开源项目说明；没有读取闭源内部实现的声明。重点不是品牌数量，而是能够说明机制、为何适合电商交易、实际落地入口、拒绝采用什么、如何证明。§15 是 CartRemedy 自己的目标设计，已完成与未完成以 tasks/architecture/evidence 为准。所列链接为直接来源；本轮重点复核 Codex App Server、Harness Engineering、Agent Improvement Loop、Anthropic long-running harness/context/evals、Magentic-One、OWASP 2026 与 Ollama 模型目录。其余沿用历史研究及官方参考入口；源码版本和实际新实现由 Coding Agent 在验收时补实际引用。
+
+| 参考与公开机制 | 我们对机制的理解和转译 | 具体代码、反例、取舍 |
+|---|---|---|
+| [OpenAI Codex App Server](https://openai.com/index/unlocking-the-codex-harness/) 与 [Codex as a platform](https://developers.openai.com/blog/codex-as-a-platform)：运行时管理 loop/会话/工具/事件；应用拥有领域数据与控制 | 用户界面与 Harness 解耦；host 持久 task state，UI 只消费真实事件并显式审批；业务事实和权限不能放进 LLM | 已有 `runtime/loop.py`、`api.py`、`worker.py`、`governance.py`；新 T05.1 将 model 身份和 task lineage 固定。拒绝直接嵌入完整 Coding Agent 或允许任意 shell。XDEV-CART-CHANGE 旧批准409、保留已提交 cart receipts 是业务特化实证。 |
+| [Anthropic Effective harnesses](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents)、[Context engineering](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)、[Managed Agents](https://www.anthropic.com/research/managed-agents)：外部持久进展、上下文有限资源、session/harness/sandbox 分离 | Context 是可丢弃的投影，不是业务真值。将关键约束、任务状态和完整工具结果移出 prompt；按需找回并验证，session log 与 model view 分离 | `context_compiler.py`/ContextManifest、`read_tool_page(ref, query)`、`verification.py`；实际 X2 8668 token，X2 v2 10971、4次 C2、Replay 200。T22.9 stale 局部恢复与 T05.1 实际窗口绑定。不是把历史全量塞进百万上下文，不把摘要当授权；评测长目录与遗漏目标。 |
+| [Microsoft Magentic-One](https://www.microsoft.com/en-us/research/articles/magentic-one-a-generalist-multi-agent-system-for-solving-complex-tasks/)：Orchestrator 外层 task ledger、内层 progress ledger、停滞后修订计划 | 借两层认知而不借多 Agent 拓扑：目标/约束/计划是权威；事实版本、完成回执、ready/blocked 派生进展；随机 call ID、长回答、空结果不算进展 | `runtime/state.py`/`planner.py`/`worker.py:progress_hook` 已有；T22.9 推进真实版本变化和有界跨领域局部修订。原库存修订保留。多 Agent 带来额外调用与共享状态一致性，当前业务无需它。 |
+| [OpenAI Harness engineering](https://openai.com/index/harness-engineering/)、[Agent Improvement Loop](https://developers.openai.com/cookbook/examples/agents_sdk/agent_improvement_loop)：从真实反馈、trace、测试和评估找 Harness 层改进，再由工程师/编码代理迭代 | 区分 runtime 自恢复、策略候选、代码缺陷。诊断应能指出第一个有证据的异常；失败分类→回归 case→受控候选→独立评测→人审/撤回；不能让模型自己改评分标准 | `lab.py/lab_store.py/strict_scoring.py/skill_candidates.py`；T26.8/T26.9/T27.2–4/T26.10。Analytics 两组均正确3717、相等320的顺序造成冻结评分失败，是 evaluator drift 实证。修复待实现，旧成绩保留。 |
+| [Hermes Skills](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/skills.md)：把可长期复用的程序性知识与小事实记忆区分，按需加载技能 | 电商写入风险高于个人助手。复用“经验沉淀”而不是允许自由写 skill：失败只供候选，不是事实；完整已验证任务才提供成功经验；类型化 hint、host渲染、scope、真实回归、操作者审查、版本撤回 | `skills.py`/`SkillCandidateStore` 已有候选生命周期；当前任一 receipt 可 seed、callback可传 passed、tenant+role scope 是本轮具体缺口。T27.1–4；不把模型答案/SKU/金额存为通用经验，不修改 ACL/Oracle，不自动部署代码。 |
+| [Anthropic Agent evals](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)、[Langfuse Datasets](https://langfuse.com/docs/evaluation/experiments/datasets)：任务与轨迹、实际环境、结果评分、能力评测转持续回归 | 真实 effect/交互与模型文字独立；同一个冻结 case 比较策略，失败进入 dev 回归，独立集不可追分；多次全部成功的 pass^k 不等于至少一次成功的 pass@k | 已有 PG Lab 2×4四域原始评分1/4 vs3/4、8/8 safety、source unchanged；T26.8 新 scorer version、T27.3 候选配对、T29.2–3 2×2 模型/Compiler。拒绝模型自评、只测 final text、删失败或把 job status 当 business success。 |
+| [Temporal Activity](https://docs.temporal.io/activity-definition)、[Retry Policy](https://docs.temporal.io/encyclopedia/retry-policies)：活动可能已成功但 Worker 未记录，重试需要幂等，heartbeat 能恢复进展 | 借活动/效果事务边界，不把每个 token 持久化成一个远端任务；本地 receipt+效果同事务、job lease+fence、远端未知先查，不能承诺跨系统 exactly-once | `durable.py`/`governance.py`/`worker.py`/Medusa adapter；已实证 R1 真实中断、远端库存11→19一次、恢复写0次。T23.2/3/T25-B.2 恢复、健康与备份。不要为简历再加 Temporal/Redis/Celery。 |
+| [Shopify inventorySetQuantities](https://shopify.dev/docs/api/admin-graphql/latest/mutations/inventorySetQuantities)、[Stripe idempotent requests](https://docs.stripe.com/api/idempotent_requests)：业务并发以预期旧值/幂等请求保护 | 过期库存/报价不是模型推理问题，而是 TOCTOU；模型仅提案，事务时再次读版本与实际状态；同请求重试返回同 receipt，异参拒绝。把幂等延伸到 turn submission，而不只是审批 | 现 `Controller.decide`；新 T23.1 原子 admission+任务创建+parent revision+queue；T28.3 最后一件库存、并发重复审批。拒绝把业务库写权限放进 prompt、盲重试未知效果。 |
+| [Google SRE Cascading Failures](https://sre.google/sre-book/addressing-cascading-failures/)、[Handling Overload](https://sre.google/sre-book/handling-overload/)、[AWS retry limits](https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05-bp03.html)：容量上限、load shedding、有界重试以防级联 | 多 Worker 不等于模型可并发。本机只有一个有限 GPU/统一内存资源；接入限额、跨进程 slot、审批预留、readiness 与熔断。租约到期不证明外部推理终止，未知需隔离并重新确认 | T23.1–4/T25-B.1–2；`api.py` 现 asyncio.Lock 进程内，`/health` 仅对象存在；实际10/30/50 HTTP synthetic 与2 Worker+3真模型分开，真实 fault。没有虚构高吞吐或商用SLA。 |
+| [OWASP Agentic Top 10 (2026)](https://genai.owasp.org/top-10-for-agentic-applications-2026/)：目标劫持、工具滥用、身份/上下文/记忆等风险 | 业务文本、RAG、tool results、候选均不可信；宿主 scope/版本/schema/审批是授权，模型内容永远不能扩大。直接证明攻击下的真实状态不变，而非要求模型回答“我拒绝” | T27.1/2、T28.2 的8组攻击反例，真实PG/HTTP、两类真实模型间接注入、owner/tenant与归档、恶意技能等。当前是共享商城沙箱，不冒称租户独立商业商城。 |
+| [Ollama FAQ](https://github.com/ollama/ollama/blob/main/docs/faq.mdx)、[Qwen3.8 27B](https://ollama.com/library/qwen3.8:27b)、[Qwen3.6 35B](https://ollama.com/library/qwen3.6:35b)、[Qwen4 35B-A3B](https://ollama.com/library/qwen4:35b-a3b)：并行/加载/排队受资源约束；目录展示实际包大小 | 9B稳定基线保留；27B 18–19GB候选、35B约23GB可选，Qwen4常规37GB不适合36GB正式多服务同开。权重之外还有KV/缓冲/系统；MoE活跃参数少不等于总权重小。采用实际能力探针和immutable model profile，不直接按模型名称选最高级 | T05.1/2、T25-B.1/T29.2/3；8K→16K，实测 memory/latency/tools；串行加载；不强推 MLX、GPU参数或超大窗口，保留零付费。27B能否正常运行尚未验证。 |
+
+Pi/Oh My Pi 的 loop/hooks、OpenHands 的事件投影、OpenClaw 的能力边界、Claude Code 等以此前 HR-R/ED-R 已核实机制为依据。Cursor/Antigravity/Grok Build 等非本轮已核实开源机制，仅可从公开可观察产品行为参考交互，不推断它们内部架构或称为实际代码复用。无需为了列出全部旗舰名再增一套实现。面试最重要的是说清哪一项机制来自哪里、为什么改造而不照搬、在什么文件进入实际业务、真实失败如何验收。
+
+### 已发生的工程案例与待验证方向
+
+1. **XDEV-CART-CHANGE**：两个已批准 cart receipt 与待批准 checkout；用户预算100→50。保留旧事实，仅更新 intent revision/受影响子图，旧 approval 409、0订单、终态partial。它证明可控 Steering 和执行治理，而不是“模型更聪明”。来源 `evidence/T22/refined/t22-78-live-revision-and-longname.json`。
+2. **X2 长目录**：历史分页耗尽、输入50176；X2实际 8668、4轮、3工具、3 C2、独立通过、零写、Replay200；后续 v2 完整原始目标校验 10971、4 C2、lookup3、18s、零写。结果属于各自开发条件，82.7%不是单因素因果。来源 T22/x2-long-name.json 与 refined/t22-8-xdev-long-name-v2.json。
+3. **R1 Medusa**：本地记账与外部系统无法同事务，远端变更11→19后中断；恢复写0、未知归因要求人工。是正确安全停止而非完整恢复交易。来源 T24/r1-medusa-crash.json。
+4. **T29.1 Analytics**：源码定向审查发现冻结 scorer 用序列相等而产品 verifier 用数值降序；两组实际回答同为总3717和全部11类别，320的两个类别顺序相反。只提出语义勘误，必须用原始轨迹/证据离线校正，不能预报新成功率。该案例特别适合说明“评测器也需要评测”。
+5. **新阶段目标**：把上述事故处理做成可重复的 diagnostics/evolution 与 operational guard，而不是口头自我进化。待验收证据见 tasks 当前门；未完成只描述设计动机、方案与计划，不编造 R。

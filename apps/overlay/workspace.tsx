@@ -602,8 +602,19 @@ function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, repl
   const [selectedReq, setSelectedReq] = useState<string>("");
   const [fixtures, setFixtures] = useState<{ fixture_id: string; domain: string; role: string; text: string }[]>([]);
   const [fixtureChoice, setFixtureChoice] = useState("analytics_stock_read");
+  const [diagnostics, setDiagnostics] = useState<{ id: string; source_id: string; domain: string; category: string; confidence: string; summary: string; is_failure: boolean }[]>([]);
+  const [candidates, setCandidates] = useState<{ id: string; name: string; version: number; domain: string; source_type: string; status: string; recipe_digest: string | null; regression_digest: string | null }[]>([]);
+  const [candDomain, setCandDomain] = useState<"inventory" | "checkout" | "aftercare" | "analytics">("analytics");
   const loadSeqRef = useRef(0);
-  const refresh = async () => setExperiments(await call("/lab/experiments"));
+  const refreshGov = async () => {
+    const [d, c] = await Promise.all([
+      call<{ diagnostics: typeof diagnostics }>("/lab/diagnostics").catch(() => ({ diagnostics: [] })),
+      call<{ candidates: typeof candidates }>("/lab/candidates").catch(() => ({ candidates: [] })),
+    ]);
+    setDiagnostics(d.diagnostics || []);
+    setCandidates(c.candidates || []);
+  };
+  const refresh = async () => { setExperiments(await call("/lab/experiments")); await refreshGov(); };
   const openRun = async (id: string) => setRun(await call<LabRun>(`/lab/experiments/${id}`));
 
   const loadAll = async (id = traceId) => {
@@ -642,6 +653,7 @@ function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, repl
           if (expData.experiments.length > 0 && !run) {
             await openRun(expData.experiments[0].id);
           }
+          await refreshGov();
         }
       } catch {
         // handled by explicit actions
@@ -1078,7 +1090,10 @@ function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, repl
       </section>}
 
       {view === "review" && <section className="cr-lab-card">
-        <div className="cr-lab-card-head"><h2>Experiment Review</h2>{run && <code>{run.id}</code>}</div>
+        <div className="cr-lab-card-head">
+          <h2>Experiment Review, Diagnostics &amp; Governed Candidates</h2>
+          <button onClick={() => perform(refreshGov)}>Refresh Governance</button>
+        </div>
         {run ? <>
           <div className="cr-logs">{run.annotations.map(item => <div key={item.id} className="cr-lab-callout">
             <span className="cr-pill">{item.decision}</span> {item.reason}
@@ -1096,6 +1111,66 @@ function LabPanel({ call, role, traceId, setTraceId, trace, setTrace, live, repl
             <button className="cr-primary">Save review</button>
           </form>
         </> : <p className="cr-muted">Open an experiment to review it.</p>}
+
+        <hr style={{ margin: "1rem 0", opacity: 0.2 }} />
+        <div className="cr-lab-card-head">
+          <h3>Deterministic Root-Cause Diagnostics ({diagnostics.length})</h3>
+          {traceId && <div className="cr-actions">
+            <select aria-label="Diagnostic domain" value={candDomain} onChange={e => setCandDomain(e.target.value as typeof candDomain)}>
+              <option value="inventory">inventory</option>
+              <option value="analytics">analytics</option>
+              <option value="checkout">checkout</option>
+              <option value="aftercare">aftercare</option>
+            </select>
+            <button onClick={() => perform(async () => {
+              await call("/lab/diagnostics", { method: "POST", body: json({ source_type: "task", source_id: traceId, domain: candDomain }) });
+              await refreshGov();
+            })}>Diagnose active trace</button>
+          </div>}
+        </div>
+        {diagnostics.length === 0 ? <p className="cr-muted">No persisted diagnostics in your scope yet.</p> : <div className="cr-table-wrap">
+          <table className="cr-lab-table"><thead><tr><th>Source</th><th>Domain</th><th>Category</th><th>Confidence</th><th>Summary</th><th>Action</th></tr></thead>
+            <tbody>{diagnostics.map(d => <tr key={d.id}>
+              <td><code>{d.source_id.slice(0, 12)}</code></td>
+              <td>{d.domain}</td>
+              <td><span className={`cr-pill ${d.is_failure ? "cr-pill-failed" : "cr-pill-succeeded"}`}>{d.category}</span></td>
+              <td>{d.confidence}</td>
+              <td>{d.summary}</td>
+              <td><button onClick={() => perform(async () => {
+                await call("/lab/candidates/generate", {
+                  method: "POST",
+                  body: json({
+                    source_task_id: d.source_id,
+                    domain: d.domain,
+                    name: `${d.domain}-hint-${d.id.slice(0, 6)}`,
+                    triggers: [d.domain, "stock"],
+                    diagnostic_category: d.category,
+                    diagnostic_summary: d.summary,
+                    use_model: true,
+                  }),
+                });
+                await refreshGov();
+              })}>Generate 9B Draft</button></td>
+            </tr>)}</tbody></table>
+        </div>}
+
+        <hr style={{ margin: "1rem 0", opacity: 0.2 }} />
+        <div className="cr-lab-card-head">
+          <h3>Governed Skill Candidates ({candidates.length})</h3>
+          <small className="cr-muted">Activation &amp; Revoke require independent Operator CLI / X-Operator-Token (never stored in browser).</small>
+        </div>
+        {candidates.length === 0 ? <p className="cr-muted">No scoped skill candidates yet.</p> : <div className="cr-table-wrap">
+          <table className="cr-lab-table"><thead><tr><th>Name</th><th>Ver</th><th>Domain</th><th>Kind</th><th>Status</th><th>Recipe Digest</th><th>Regression</th></tr></thead>
+            <tbody>{candidates.map(c => <tr key={c.id}>
+              <td><strong>{c.name}</strong></td>
+              <td>v{c.version}</td>
+              <td>{c.domain}</td>
+              <td>{c.source_type}</td>
+              <td><span className={`cr-pill ${c.status === "active" ? "cr-pill-succeeded" : "cr-pill-partial"}`}>{c.status}</span></td>
+              <td><code>{c.recipe_digest ? c.recipe_digest.slice(0, 10) : "legacy"}</code></td>
+              <td><code>{c.regression_digest ? c.regression_digest.slice(0, 10) : "pending"}</code></td>
+            </tr>)}</tbody></table>
+        </div>}
       </section>}
     </div>
   </div>;

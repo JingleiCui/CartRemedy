@@ -1,0 +1,32 @@
+{
+  "task_id": "T25-B.2",
+  "ts": 1797525295.0568562,
+  "source_db": "cartremedy_b2_src",
+  "target_db": "cartremedy_b2_dst",
+  "dump_bytes": 54657,
+  "dump_sec": 0.124,
+  "restore_sec": 0.15,
+  "source_counts": {
+    "tasks": 1,
+    "task_jobs": 1,
+    "proposals": 1,
+    "receipts": 1
+  },
+  "restored_counts": {
+    "tasks": 1,
+    "task_jobs": 1,
+    "proposals": 1,
+    "receipts": 1
+  },
+  "counts_match": true,
+  "requeued_expired_running": [
+    "b2ae792af8a34412ad64efdde1ffda89"
+  ],
+  "job_after_reconcile": {
+    "id": "b2ae792af8a34412ad64efdde1ffda89",
+    "status": "ready",
+    "lease_owner": null,
+    "attempt_count": 1
+  },
+  "cleanup_performed": true
+}

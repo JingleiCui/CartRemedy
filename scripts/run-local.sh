@@ -9,6 +9,7 @@ mkdir -p "$PID_DIR"
 export CARTREMEDY_DATABASE_URL="${CARTREMEDY_DATABASE_URL:-postgresql+psycopg://cartremedy:cartremedy_dev_password@127.0.0.1:55432/cartremedy}"
 export CARTREMEDY_SHOPPER_TOKEN="${CARTREMEDY_SHOPPER_TOKEN:-local-shopper-token}"
 export CARTREMEDY_MERCHANT_TOKEN="${CARTREMEDY_MERCHANT_TOKEN:-local-merchant-token}"
+export CARTREMEDY_OPERATOR_TOKEN="${CARTREMEDY_OPERATOR_TOKEN:-local-operator-token}"
 API_PORT="${CARTREMEDY_API_PORT:-20830}"
 
 cmd="${1:-help}"
@@ -28,7 +29,7 @@ case "$cmd" in
     nohup uv run --locked --python 3.12 --project "$ROOT" cartremedy worker --worker-id local-worker-1 --lease-ttl 30 > "$PID_DIR/worker.log" 2>&1 &
     echo $! > "$PID_DIR/worker.pid"
     for _ in {1..60}; do
-      if curl -fsS "http://127.0.0.1:${API_PORT}/health" >/dev/null 2>&1 &&
+      if curl -fsS "http://127.0.0.1:${API_PORT}/health/ready" >/dev/null 2>&1 &&
          kill -0 "$(cat "$PID_DIR/worker.pid")" 2>/dev/null; then
         echo "CartRemedy API and Worker are ready on port ${API_PORT}."
         exit 0
@@ -39,7 +40,7 @@ case "$cmd" in
     exit 1
     ;;
   health)
-    curl -fsS "http://127.0.0.1:${API_PORT}/health"
+    curl -fsS "http://127.0.0.1:${API_PORT}/health/ready"
     echo
     ;;
   start-ui)

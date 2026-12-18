@@ -89,6 +89,17 @@ async def execute_turn_runtime(
             storage.append_event(task.id, principal, uuid4().hex, kind, clean)
 
     started = time.monotonic()
+    # T05.1: Pin or inherit ModelProfile snapshot; reject drift with zero tool effects
+    prov_profile = getattr(provider, "profile", None)
+    if parent is not None and parent.model_profile_snapshot is not None and task.model_profile_snapshot is None:
+        task = task.model_copy(update={"model_profile_snapshot": parent.model_profile_snapshot})
+    elif prov_profile is not None and task.model_profile_snapshot is None:
+        task = task.model_copy(update={"model_profile_snapshot": prov_profile.snapshot()})
+    if prov_profile is not None and task.model_profile_snapshot is not None:
+        if task.model_profile_snapshot.get("profile_digest") != prov_profile.profile_digest:
+            result = TurnResult(status="partial", error="model_version_mismatch", budget=task.budget,
+                                answer="Model profile digest drifted from the pinned task snapshot; execution halted safely.")
+            return finish(task.model_copy(update={"status": result.status}), result), result
     structured_contract = False
     structured_inventory = False
     structured_kinds: set[str] = set()
@@ -343,7 +354,10 @@ async def execute_turn_runtime(
             prompt += ("\nRead each planned SKU's actual listing before proposing any adjustment. "
                        "For a qualifying SKU, the quantity argument is the increase, not the target stock. "
                        "Keep other SKUs unchanged and wait for host approval.")
-    ctx_window = 16384 if session.profile == "full" else 8192
+    ctx_window = (
+        prov_profile.context_window if prov_profile is not None
+        else (16384 if session.profile == "full" else 8192)
+    )
 
     compile_hook = None
     if session.profile == "full" and task.strategy_mode == "harness_v2":
@@ -368,7 +382,7 @@ async def execute_turn_runtime(
 
     progress_hook = None
     if structured_contract:
-        from .planner import derive_progress, progress_signature, refresh_inventory_subgraph
+        from .planner import derive_progress, progress_signature, refresh_domain_subgraph, refresh_inventory_subgraph
         from .task_contract import revise_inventory_plan
 
         last_signature = None
@@ -376,6 +390,7 @@ async def execute_turn_runtime(
         stagnation = 0
         revisions = 0
         refreshed = set()
+        recovery_keys: set[tuple[str, str, str]] = set()
         affected_sku = change[0] if change else None
 
         async def progress_hook(invocations, results, budget, revision):
@@ -386,7 +401,7 @@ async def execute_turn_runtime(
             batch = sha256(json.dumps([(call.name, call.arguments, result)
                                        for call, result in zip(invocations, results)],
                                       sort_keys=True).encode()).hexdigest()
-            blocked = any(result.get("status") in {"prerequisite_unmet", "guard_version_changed"}
+            blocked = any(result.get("status") in {"prerequisite_unmet", "guard_version_changed", "quote_changed", "variant_unavailable"}
                           for result in results)
             if signature != last_signature:
                 stagnation = 0
@@ -401,10 +416,13 @@ async def execute_turn_runtime(
                 stale = next((call.arguments["items"][0]["listing_id"] for call, result in zip(invocations, results)
                               if result.get("status") == "guard_version_changed"
                               and call.name == "manage_inventory" and len(call.arguments.get("items", [])) == 1), None)
-                if stale and stale not in refreshed and revisions < 2:
+                rec_key = ("inventory_version_changed", str(stale or ""), str(state.plan_revision))
+                if stale and stale not in refreshed and rec_key not in recovery_keys and revisions < 2:
                     plan, affected = refresh_inventory_subgraph(state.plan, stale)
                     if affected:
                         refreshed.add(stale)
+                        recovery_keys.add(rec_key)
+                        revisions += 1
                         affected_sku = stale
                         plan_revision = state.plan_revision + 1
                         state = state.model_copy(update={"plan": plan, "plan_revision": plan_revision,
@@ -417,6 +435,42 @@ async def execute_turn_runtime(
                         else:
                             state = storage.checkpoint(state, principal, uuid4().hex, "plan_invalidated", payload)
                         return budget, state.revision, f"Inventory changed for {stale}. Retrieve fresh listing facts before proposing another change.", None
+            # T22.9: Bounded local recovery for checkout quote/price changes, aftercare stock/policy changes, and analytics missing metrics
+            for call, result in zip(invocations, results):
+                st = result.get("status")
+                if call.name == "checkout" and st in {"guard_version_changed", "quote_changed", "price_changed"}:
+                    rec_key = ("checkout_quote_changed", "CART", str(result.get("version", state.plan_revision)))
+                    if rec_key not in recovery_keys and revisions < 2:
+                        plan, affected = refresh_domain_subgraph(
+                            state.plan, reason="checkout_quote_changed", read_action="view_cart", predicate="checkout_quote",
+                        )
+                        recovery_keys.add(rec_key)
+                        revisions += 1
+                        plan_revision = state.plan_revision + 1
+                        state = state.model_copy(update={"plan": plan, "plan_revision": plan_revision,
+                            "progress": derive_progress(plan, state.goals, state.pending_questions,
+                                                        intent_revision=state.intent_revision, plan_revision=plan_revision)})
+                        payload = {"reason": "checkout_quote_changed", "affected_steps": affected, "new_plan_revision": plan_revision}
+                        state = (queue.fenced_checkpoint(job, state, principal, uuid4().hex, "plan_invalidated", payload)
+                                 if queue is not None else storage.checkpoint(state, principal, uuid4().hex, "plan_invalidated", payload))
+                        return budget, state.revision, "Cart quote changed. Call view_cart to verify current total against budget before staging checkout; keep completed cart items.", None
+                if call.name == "aftercare" and st in {"guard_version_changed", "variant_unavailable", "policy_changed"}:
+                    target = str(call.arguments.get("order_id") or call.arguments.get("product_id") or "ORDER")
+                    rec_key = ("aftercare_state_changed", target, str(result.get("version", state.plan_revision)))
+                    if rec_key not in recovery_keys and revisions < 2:
+                        plan, affected = refresh_domain_subgraph(
+                            state.plan, reason="aftercare_state_changed", read_action="get_product", predicate="aftercare_item",
+                        )
+                        recovery_keys.add(rec_key)
+                        revisions += 1
+                        plan_revision = state.plan_revision + 1
+                        state = state.model_copy(update={"plan": plan, "plan_revision": plan_revision,
+                            "progress": derive_progress(plan, state.goals, state.pending_questions,
+                                                        intent_revision=state.intent_revision, plan_revision=plan_revision)})
+                        payload = {"reason": "aftercare_state_changed", "affected_steps": affected, "new_plan_revision": plan_revision}
+                        state = (queue.fenced_checkpoint(job, state, principal, uuid4().hex, "plan_invalidated", payload)
+                                 if queue is not None else storage.checkpoint(state, principal, uuid4().hex, "plan_invalidated", payload))
+                        return budget, state.revision, "Aftercare stock or policy changed. Re-check live variant availability via get_product; do not self-authorize a refund if disallowed.", None
             reads = [step for step in state.plan if step.action_type == "get_listings" and step.status != "skipped"]
             needs_branch = (structured_inventory and limits is not None and reads and all(step.status == "completed" for step in reads)
                             and not any(step.action_type == "manage_inventory" and step.status == "pending"
@@ -629,13 +683,30 @@ class AgentWorker:
         return job.job_id
 
     async def run_forever(self, *, poll_interval: float = 0.12, stop_event: asyncio.Event | None = None) -> None:
+        from .runtime_control import expire_overdue_ready_jobs, update_worker_heartbeat
+
         ticks = 0
-        while stop_event is None or not stop_event.is_set():
-            if ticks % 25 == 0:
-                await asyncio.to_thread(self.queue.requeue_expired_running)
-                await asyncio.to_thread(self.queue.fail_exhausted_running)
-                await asyncio.to_thread(self.queue.fail_orphaned_turns)
-            ticks += 1
-            claimed = await self.run_once()
-            if claimed is None:
-                await asyncio.sleep(poll_interval)
+        try:
+            while stop_event is None or not stop_event.is_set():
+                if ticks % 25 == 0:
+                    try:
+                        await asyncio.to_thread(update_worker_heartbeat, self.storage, self.worker_id, status="running")
+                        if getattr(self.storage, "dialect", "sqlite") == "postgresql":
+                            def _expire():
+                                with self.storage.connection(write=True) as conn:
+                                    expire_overdue_ready_jobs(conn)
+                            await asyncio.to_thread(_expire)
+                    except Exception:
+                        pass
+                    await asyncio.to_thread(self.queue.requeue_expired_running)
+                    await asyncio.to_thread(self.queue.fail_exhausted_running)
+                    await asyncio.to_thread(self.queue.fail_orphaned_turns)
+                ticks += 1
+                claimed = await self.run_once()
+                if claimed is None:
+                    await asyncio.sleep(poll_interval)
+        finally:
+            try:
+                update_worker_heartbeat(self.storage, self.worker_id, status="stopped")
+            except Exception:
+                pass

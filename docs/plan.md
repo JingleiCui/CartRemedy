@@ -1,6 +1,6 @@
 # CartRemedy 技术实施计划
 
-当前基线 [93f7424](https://github.com/JingleiCui/CartRemedy/commit/93f74247e8ec60beca13ab8608c076c0218fe7b1)。§14 是本轮尚未满足条件的现行技术实施方案；§1–13 保留原建设设计、接口、算法及历史阶段依据。相同主题以 §14 的更新为准，实际状态仅见 tasks。无需回查历史 Git/Chat 才能理解完整方案。按新版 [Project Development Skill](https://github.com/JingleiCui/project-development-skill) 的 Deep 路径完成已批准的复杂 Agent/权限/可靠性任务：既有 Constitution、Spec、Clarify、Plan、Tasks 复用，首个就绪任务 T22.1，详见 tasks 的细化 AC。本轮不重做已验收底座、不增加主任务 T31、不扩大产品范围。
+当前基线 [e558d0e](https://github.com/JingleiCui/CartRemedy/commit/e558d0eb7eaa8555ca005b8787fe3e68bb6d93f2)。**§15 是唯一现行生产深化方案**；§1–14 保留原完整设计、接口、算法及历史阶段依据。§14 对应上一轮18子任务，已有实际验收，不能重复开发。同主题以 §15 更新为准，实际状态仅见 tasks。遵循最新版 Project Development Skill Deep 路径，首个就绪任务 T26.8。复用全部有效设计和原有 T01–T30 编号，不增加业务域。
 
 ## 1. 产品目标、基线与最终实施顺序
 
@@ -418,7 +418,7 @@ Raw JSON 是折叠的 Advanced / Export 区域，而非主视图；错误需要�
 
 ---
 
-## 14. 可扩展领域 Harness 与工程工作台：当前真实接入设计（基线 93f7424）
+## 14. 可扩展领域 Harness 与工程工作台：历史真实接入设计（93f7424 → e558d0e 已记录验收）
 
 本章将已经实施的 X1–X4 底座与尚未满足的技术条件原位整合。旧基线 [96f4c87](https://github.com/JingleiCui/CartRemedy/commit/96f4c8751e6f452ab91a50f3933be8b8ffc4403a) 的 R1–R5、X1–X4 历史任务/实测及失败在 tasks/evidence 内保留。当前目标是证明四领域复用同一 Agent 决策—治理—验证机制，而不是四套业务专例、堆叠中间件或假称全面超过旗舰 Agent；同时让独立评测真实可用。任务以 T22.1–8、T26.1–7、T28.1、T29.1、T30.1 为准。
 
@@ -580,3 +580,109 @@ C1 去重 canonical content，重复对象存真实 evidence ref；C2 对大目�
 ### 14.6 X4 最终验证与停止条件
 
 新旧策略在同 16K、同模型、同工具及同安全/领域机制下比较，只切 compiler。历史严格 2/2 仅为库存只读 case；新增开发剧本与预登记配对见 evaluation §8，不以新数据重复调旧集。先确定性反例，后真实正常 PG API/外部 Worker 验证 checkout/aftercare/analytics/name lookup，既往库存5剧本可复用关键 regression（不要重跑全部15类）。Lab 浏览器闭环至少使用两种真实 Oracle；最终预登记配对至少4 case 覆盖四领域、两角色及一个长目录，两个策略，先冻结独立预期；样本失败如实保留，证明操作闭环不要求候选虚构100%成功。长期失败明确记录受限领域，不能以功能存在替代最终业务验收。对于任务重复失败，只基于新的证据与明确修复假设继续，不无目的追分；无固定开发次数上限。Runtime 原预算、安全限制不得放宽。全部当前子任务的必要 AC 实证通过后即停止范围扩展，更新 architecture/evidence/tasks 与 README 实际说明，用户管理 Git/Release。模型能力、成本或原生工具限制真实存在时标范围/策略，不继续堆新模型和中间件。
+
+## 15. Production Readiness & Governed Evolution（e558d0e 之后的唯一现行实施设计）
+
+**目的。** 保留已经实现的 15 类业务、四领域统一合同、PG Worker、RAG、Lab 和既往证据。把“能跑一次”提升为可受控运行、可诊断、可恢复、可验证地改进的本地生产导向平台。不是宣称已真实商用或达到任意企业 SLA。以现有模块增量闭合五个缺口：评分一致性、模型治理、过载/故障、可信持续改进、真实比较与交付。原 §14 的设计和历史实施记录仍可阅读，但不再执行已完成任务。当前基线 `e558d0eb7eaa8555ca005b8787fe3e68bb6d93f2`；唯一任务卡见 tasks 的生产深化门。Research §生产深化解释来源和自有取舍，evaluation §9 冻结验收。
+
+### 15.1 架构责任、真实入口与不变量
+
+现行主链保持 `api.turn / decide → PgJobQueue → AgentWorker.process_job → execute_turn_runtime → ModelRequest / Provider → Controller → business adapter → independent verification → event/SSE`。新能力进入该链，不创建第二套 Runtime、第二个权威任务状态或平行商城。Lab `PgLabStore.start/execute` 复用同一模型入口与业务运行时，正式 PG 控制面和独立 SQLite 样本隔离；候选评测同理。新治理面为 `Trace + Observation → Diagnose → Regression Case → Candidate → Frozen Experiment → Operator Review → Activation / Revoke`，不在在线交易中自动运行源码修改。独立 Oracle 只归 evaluator。
+
+| 责任 | 权威来源 / 必需边界 |
+|---|---|
+| 业务真值 | Retail/Medusa 当前状态；用户授权由 host；实际效果由事务与 receipt；未知远端效果先对账 |
+| 任务认知 | TaskState goals/constraints/plan/revision/progress；ContextManifest 是模型投影，不是权威状态 |
+| 模型身份 | 服务端已批准 ModelProfile 与实际本地 digest；每条任务链/实验固定版本；客户端不能提交 URL、模型任意名称或授权 |
+| 资源控制 | PG admission 和推理 slot；任务 job lease 与推理 slot lease 独立，二者丢失都不允许提交迟到结果；只对本机正式模式承诺跨进程控制 |
+| 改进治理 | 独立诊断证据、冻结 case、候选内容摘要、真实对照 run、操作者审查；普通 shopper/merchant 不是发布操作者 |
+| 公共边界 | 本地 loopback，测试沙箱；生产导向而非真实生产部署；不提供跨主机 GPU 调度、OAuth/SSO、真实付款、任意代码自修改 |
+
+设计选择：借鉴 Codex/Claude 的 loop/context/隔离反馈而非直接嵌入编码 Agent；借鉴 Magentic-One 两层账本而不增多 Agent；借鉴 Temporal 的活动边界与 Stripe/Shopify 的幂等/版本思想而不引入第二个队列；借鉴 Hermes 的程序性记忆与 Codex improvement loop，但业务侧只允许类型化受控策略。所有关键决策先固定反例，再实现。源码新增文件名为明确建议，现有接口以本章契约为准，若实际代码有更合适复用入口只允许等价替换并在任务卡说明；不得擅自改变行为与 AC。
+
+### 15.2 评测语义校准：T26.8
+
+实际旧冻结 run `e0d27a1634eb4613809933c347c99d45` 两个 analytics 样本总数 3717、11 个类别及数值均正确，SQL 与回复中 `office-electronics=320` 在 `fitness=320` 前；Oracle 两者相反，原用户只要求按库存降序。`strict_scoring.py:score_domain_case` L503 比较 `reported_order == expected_order`，`verification.py:analytics_answer_matches` 检查数值降序。两者不应对未定义 tie-break 给出矛盾判定。实现前以原始 answer/trace/manifest 红测，不预写新分数。另须检查 collector 解析是否丢行或重复，不能假定仅一行代码是全部原因。
+
+- 为新协议 `domain-strict-v3` 定义纯排序谓词：报告必须为类别唯一列表；类别集合、精确键值与独立 truth 一致；desc 比较相邻数值非增，asc 非减；若请求/冻结协议明确指定次级排序（如 category asc），对等值组检查该规则；若明确指定精确序列则仍要求等于该序列。Oracle `expected_order` 历史含义保留，旧 scorer 不改；新版增加显式 `order_policy`（unordered/stock_desc/stock_asc/exact_order，次级 category asc/desc 可选），不能静默把任意旧 exact_order 降级。此 run 可依据原始用户要求建立**单独勘误记录**，写旧 manifest SHA、语义映射理由及新规则，不修改原文件。未证实原语义的旧样本不重判。
+- `collect_analytics_observation` 与 runtime `analytics_answer_matches` 共享纯报告解析/排序规则（纯逻辑可共享，数据独立获取），完整报告不允许重复、冲突、未知类别、模糊数字或缺项。不得以 Oracle 填实际。支持真实已有文本行/Markdown表格格式；未支持的格式标未验证，不猜。统计值及 SQL 结果的列语义也须核对，不能只搜索任意行中的一个相同数字。原冻结结果用 raw answer/trace 中实际数据和可核实源/fixture 重建观察；若缺必要 before/after 独立证据，仅报告排序谓词离线校正和其余历史分项，不冒称完整复评。记录重判为 post-hoc evaluator correction，绝不称新的独立对照；零模型调用。原始失败和新旧结果都保留。
+
+### 15.3 Model Gateway：T05.1–T05.2
+
+**现实约束。** MacBook Pro M3 Max 36GB unified memory，PG/Docker/浏览器/系统与模型共用内存。Ollama 官方列表 `qwen3.8:27b` 18–19GB、`qwen3.6:35b` 23GB、`qwen4:35b-a3b` 常规37GB（2026-12-17 目录快照；文件大小非运行内存）。保留 `qwen3.5:9b` 已有基线；27B 为第一强模型候选，35B 可选，仅在内存探针证明可用时另做实验，不作为必要 AC；37GB 不下载作本机默认，不调整 iogpu 上限、不关闭系统保护。先 8K 再 16K，量化、实际 digest、模型文件大小和运行 memory pressure 由实测记录；不上 32K/64K 追求展示。无付费、云 fallback、外部端点。现有 τ-bench 固定 9B 配置不受产品新默认影响。
+
+**配置协议（新增 `runtime/model_profile.py`，保持 `Provider` Protocol）。** `ModelProfile` frozen record：profile_id/version、provider=ollama、server_key（服务端配置中的数字 loopback URL）、model_tag、expected_digest、context_window、max_output_per_request、request_timeout_s、temperature/think policy、capabilities（native_tool_calls/vision，probe digest）、profile_digest。canonical JSON 排序摘要，含实际 Ollama version、quantization、tool protocol revision；真实参数未知不得填估计。服务器配置/CLI 只接受注册 profile ID；默认 9b-16k（basic 8K 仍有既有基线配置），候选 27b-8k/16k；通过 `ollama /api/tags`、`/api/show`、`/api/version` 验证 tag/digest 与实测能力。不得仅靠 registry metadata 宣称工具调用成功；tag 变化时停用并要求重新批准新 profile。配置不保存秘密。`Ollama.__init__(model=..., url=...)` 替代运行时 `_payload` 硬编码；旧无参默认和 benchmark 保持旧行为。`OllamaProvider.complete(ModelRequest)` 根据服务端绑定 profile 产生 native payload；`ModelRequest` 增加可选 profile_digest，旧 Replay/record 可加载；ContextCompiler 按实际 profile window 计算 reserve。模型候选、修复、普通 loop、Lab continuation、doctor 均走同一配置，不允许只有最终生成换模型。`TaskState` 可选 `model_profile_snapshot`（历史 None 明示 unknown，不反推实际 digest），初始 turn 在 enqueue 前固定，job input/trace 保存摘要；continue_task 继承链原 profile/strategy，改变模型只能新任务或明确重新开始，保留历史 receipts 且不能静默使用新模型对旧审批。Worker 每次请求前验证实际 tag digest 与 pinned profile，漂移时 `model_version_mismatch`/partial，绝无工具效果。`ContextManifest` 与 provider usage 关联 request_id；取消/重领不重选模型。
+
+`PgLabStore.start` 现 config 硬编码 9B。将 frozen run config 增加 profile snapshot、compiler strategy、scorer version、seed/实际参数、fixture digest 和 config digest；幂等 key 同时绑定 config，改参数同键 409。`execute` 按 run 配置构建绑定 provider，沙箱 continuation 继承；不能拿 worker 默认模型覆盖 experiment。保持旧结果可读，未知历史 profile 标 N/A；候选模型或 profile 在缺能力时 start 拒绝（明确原因）。所有调用保留真实 tool pairing、context window 和总预算，重试不额外扩大轮次。若 27B native tool/image 协议不同，先最小 adapter 兼容验证，不解析模型文本伪工具。模型档案及激活配置本地由操作者选择，不增加生产自动路由；对照后才允许选择推荐策略，模型或策略没有收益时保留旧默认。
+
+**真实探针。** 扩展现有 `doctor.run_checks`/`cartremedy doctor --model-profile ...`：已注册 tag/digest/version、单工具调用、双轮 native pairing、空结果、坏参数/有界重试、至少一次真实结构化候选、图片（仅声称 vision 支持时）、token usage、时间、实际 profile；8K 通过再 16K。记录 `ollama ps`/模型大小、macOS memory pressure/VM swap before/peak/after（同一方法定时采样），PG+API+Worker+UI 同时可用；3 次短探针每 profile（一次冷、两次热）分别列 latency、token/s（仅 provider 有真实 eval_duration 时）。内存压力达到系统 warning/critical、swap 持续增加 >2GiB（项目保守试验门而非行业阈值）或进程被杀即停止此配置、释放模型并如实记录，必要降到 8K；不得为了通过提高预算。单机不承诺每秒 token 数。切模型顺序运行，禁止 9B 与 27B 同时常驻；embedding 保持已锁定向量模型/维数，不改变索引语义。Ollama 命令 `ollama pull qwen3.8:27b` 只作为已授权本地候选下载，需先检查可用磁盘、现有模型；离线不可用记录真实 blocker。
+
+### 15.4 生产运行控制：T23.1–T23.4、T25-B.1–T25-B.2
+
+#### 15.4.1 原子 admission、幂等提交与容量
+
+现 `api.py:turn` 有进程内 asyncio.Lock，不能保护多 API 进程；先 create_task/可能 supersede parent 再 start_turn，需让容量拒绝和重试不产生 orphan task/旧审批误失效。复用 PG 短事务：新增 `turn_submissions`（tenant/actor/session/idempotency_key 唯一、request_digest/task_id、created_at），在 `PostgresStorage` 拆已有 `create_task` 为可复用 `_create_task(conn, session, principal)`，由 `PgJobQueue.start_turn` 的事务持有 advisory xact lock（全局固定 namespace，统一 lock order：admission→session/parent→job/proposal；禁止网络/推理中持有事务）。核对授权、已存在幂等键（先于容量检查，等参返回已存在 task/job，不同 digest 409）、请求限制、parent revision 和活动 task，再核对容量；创建 task/checkpoint/intent event/job/dedup 行同事务，必要 parent supersede 原子同步。直接 waiting_user 也事务提交，不能排队；拒绝不得创建 task 或改变旧 proposal。旧 API 无 key 可由 server 生成唯一键、明确不承诺跨 HTTP 重试；双端提交和 continuation 使用同一次 UUID Idempotency-Key，网络重试复用。请求摘要绑定授权的语义输入、parent、question revision、profile/config、image digest（不在日志中暴露图），不含随机 request id。已提交结果可正常查询；不要因为 504 自动重复创建 task。保留批准接口原 digest 幂等和 receipt-first。
+
+正式 PG 初始本地限制（可在 server config 显式调小用于测试，固定后记录）：全局普通 turn/Lab 新 job 16 个 ready+running，单 actor 4，Lab run 同 actor 1，全局 Lab 2，approval/reconciliation 独立保留 4 个槽（不需要模型，不与普通满队列互斥）；等待 user/approval 不占运行槽。用同一锁下真实 `task_jobs` 计数，join `tasks/sessions` 主体或受信 job input，禁止客户端伪造 kind/priority。`PgLabStore.start` 复用 admission，先检查现有 key，再按同事务建 session/task/run/job，不留空 run。默认限 32768 文本字符、4MiB decoded image、6MiB HTTP body（图片 base64 算上开销；ASGI 读取流有界，Content-Length 之外实测 chunked），约束原长度保留。全局/actor 满返回 429+Retry-After:2（业务副作用为零）；依赖 unavailable 返回 503；schema/size 422/413；已有 receipt 优先返回。queue wait 上限 120s（DB时间，真实 task/job 记录），超期未开始安全终止 `queue_deadline_exceeded`，用户可重提，已授权 write job 不用普通超时删除：先执行/对账后明确状态。前端状态/错误使用真实 code，不自动无限重试。审批与只读诊断仍可用。优先级沿用 approval > interactive > Lab；Lab 全局有界、超期可重试，由操作者低峰安排；本轮不声称公平多租户调度。
+
+#### 15.4.2 跨 Worker 推理容量及未知推理状态
+
+正式本地 `scripts/run-local.sh` 允许显式 managed 模式启动**专用**数字 loopback Ollama daemon（拟 `127.0.0.1:11435`），使用已有 model store，`OLLAMA_NUM_PARALLEL=1`、`OLLAMA_MAX_LOADED_MODELS=1`、`OLLAMA_MAX_QUEUE=1`（版本支持先 probe）、`OLLAMA_NO_CLOUD=1` 若支持。API、Worker、Lab、知识 `context.embed` 等统一 endpoint；不擅自杀用户其它 Ollama，探测其它大模型常驻则拒绝强模型启动或提示卸载。本地默认既有11434仍可作兼容开发模式，未受控不得报告受控容量。每个正式运行锁定 daemon boot_id（脚本随机 ID+受控 PID/启动时间），状态在 PG。不是每个 Worker 启一个 Ollama 或只加进程内 semaphore。
+
+新增 PG `model_runtime_slots`（server_key PK、owner_request_id、slot_epoch、boot_id、lease_until DB time、state free/busy/quarantined、last_reason、updated_at）；PG 唯一 slot 在短事务 `SELECT FOR UPDATE` 原子领取/递增 epoch，busy 非过期不领取，expired 不直接发新请求而标 quarantine。提供 `InferenceGate.acquire/release/heartbeat`，model native chat、合同/修订、Lab、doctor（受控探针）、embedding API 全走同一 gate；embedding 按批串行，不改变向量模型；等待 slot 每 0.2–0.5s bounded async wait，不占数据库连接或事务，不占业务写锁。Worker 自身 job heartbeat 独立；slot lease 15s、heartbeat 5s，绝不能用 slot 授权业务写。释放仅 matching owner+epoch+boot_id，正常请求完成且连接收到完整响应或已确认未发送可释放。超时/取消/worker kill/DB 断连导致无法确认推理已结束时 quarantine（旧结果无权写，Ollama server 串行是第二防线）；不得以 /api/ps 有模型/没有模型、HTTP 连接关闭或 lease 到期当 GPU 已停止证明。恢复必须停止本项目自己管理的旧 daemon、确认 PID/runner 已退出、启动新 boot_id 并通过轻量真实 probe，操作者显式 reset；外部 daemon 不自动杀，报告 operator_required。旧 epoch 不得释放新 slot。推理成功前验证 job fence、profile digest、slot ownership；本轮不实现跨 GPU 服务器调度、动态并行量或任意 shell 控制。lite 单进程保留本地 async gate；不声称其跨进程安全。
+
+#### 15.4.3 故障分类、熔断、停止与健康
+
+以单一边界 provider error 分类，而不是 API、Worker、LLM 各重试三次。每次 native 调用先检查 `remaining_seconds`、request window/output reserve、job fence；预留实际剩余预算。连接拒绝/明确 503/429 且未发工具效果/无不确定推理占用，最多一次带 0.25–1s bounded jitter 的重试，计轮次和真实 usage；原有 tool_call_parse_error 两次上限保持，累计不超过既有预算；schema 不合法/权限/配置漂移不可重试；读超时已发送需 quarantine；业务未知 write 按原 receipt/reconciliation 路径，不被 provider retry 包裹。全局 per-server persisted breaker（closed/open/half_open，3 次连续可重试 provider unavailable 或明确 overload 在 60s 内打开 30s；单 half-open 探针通过才关，其他请求快速 503；quarantine 优先，只有 daemon reset 可解）。模型结果 invalid_schema 不计服务故障；不同 actor 共用 provider breaker 不泄漏其数据。所有等待、错误、重试有 `failure_code`、attempt、elapsed、next_action；真实预算耗尽返回 partial/budget_exhausted，已应用回执保留。正常 write 的恢复仍由原 queue/reconciliation。
+
+`GET /health/live` 仅进程 liveness；`/health/ready` 用 PG SELECT 1、schema migration head、近期 Worker heartbeat（拟 `worker_health` DB clock，10s heartbeat/30s stale）、本机 provider metadata/pinned digest、slot/breaker 状态、必要 backend 可用性。checks 并行且短 timeout≤2s，总≤3s；真实推理 probe 由 startup/doctor 做，不在每次 health 做模型推理；ready 失败 503 + sanitized reason，轻量 mode 无 PG 外部 Worker 要求；旧 `/health` 兼容指向 ready，不能恒 true；`/health/live` 在 PG/model down 仍 200。端点无密钥/真实用户/DSN、模型错误内容泄漏。静态目录仍可使用，但推理提交和需依赖的动作返回准确错误。`run-local.sh start` 以 ready+PID验证；重复 start 检查已有 PID + 健康而非重复启动，部分启动失败清理本次进程，不杀其他程序。SIGTERM 时停止领取、允许 30s 有界 drain；未完成/迟到写靠现有 fence/reconcile，未知推理进入 quarantine，已审批效果不能被 kill 后视为回滚。监测 backend/PG down 时避免 traceback 循环；恢复服务后无需重启所有进程。等待审批不占 Worker。
+
+#### 15.4.4 指标、可观测与 backup/restore
+
+复用 events/task_jobs 与 Lab 数据；新增 server-owned 聚合 `GET /ops/summary`（仅本地操作者专用 auth，不暴露 raw task/body）。固定 bounded query 范围（默认近1h，最大24h、最多1000个样本，报告窗口与分母）、指标：admitted/rejected/duplicate、ready/running/by kind、oldest ready age、queue_wait/run_latency p50/p95（明确样本和方法）、provider calls/error/code/retry、actual input/output vs missing、slot state、breaker、lease takeover/cancel/fence rejection、verified business/partial/unknown effect、candidate rollback。不要用 task_id/用户作为指标标签，trace 关联 ID 在授权详情。事件增加 request_id、profile_digest、strategy/scorer、queue timestamps、failure_code；不保存 reasoning、credentials 或原始隐私。导出指标可用结构化 JSON，不强制 Prometheus/Grafana；OTel 如无实际 integration 不宣称。`/ops/summary` 中的 active job 以 PG 为准，不用本进程内计数。对真实 load/chaos 输出统计及故障时序，SLO 只对实测环境/负载报告，不能凭4样本算普遍 SLA。
+
+PG `pg_dump`/`pg_restore`（现有 docker PG17 工具），新增只读 backup/restore probe（目标必须新隔离 DB、验证独立 DSN/白名单、禁止 drop 主库），备份包括 TaskState、receipt、knowledge/vector、lab runs、profile/skill/policies 与 schema。停止该隔离样本写或使用一致快照；恢复库不启动可能访问真实 Medusa 的 Worker；迁移兼容测试，实际对比 row count/digest、已提交 receipt 幂等重放、scope 和冻结 dataset；ready/running 作业按安全恢复规则处理，绝不自动重放远端未知写。记录大小、耗时、恢复点及不能覆盖的外部系统；不声称生产 RPO/RTO。原始备份仅本机不提交。新 migration 为加法型 `0003_runtime_control`（或下一实际 revision，禁止改旧 migration），SQLite lite 只补必要兼容列/功能明确不支持。
+
+### 15.5 Harness 的受控自恢复：T22.9
+
+借鉴 Magentic-One：Task ledger 权威 goal+constraint+plan；Progress ledger 是可验证事实/回执/开放问题的投影，不能用文本变化或随机 call_id 宣称有进展。当前 `worker.py:progress_hook` 已计算 `progress_signature`，但专用 stale inventory refresh 分支仍存在。保留库存专用修订算法，扩展通用策略**仅**对 checkout/aftercare/analytics 的已知可恢复读证据，不能模型自授予高风险写或扩大任务范围。
+
+- 用 adapter `observe_read` 实际 facts 的 (resource, version, value_digest)、完成 receipt、有效 goal/question 状态、ready/blocked DAG 计算 canonical progress。排除 attempt id、时间、无关文字；plan revision 自增不是实质进展，单独记录。`progress_hook` 识别连续两次无进展批次或相同阻塞；不因模型回答更长归零；保留历史 signature 兼容。一个任务最多2次局部修订（沿原预算）且同 reason+resource+version 最多一次。模型候选只可修改未完成子图，校验输入/输出及授权；确定性 stale 刷新先于可选模型修订。
+- Checkout 报价/库存/version 变化：只 invalidates 未生效 get_cart→checkout 及旧 proposal，保留已应用 cart receipt；重新真实报价并等待新确认；降 cap 或条件改变遵循 T22.7。Aftercare 原订单/替代库存/政策更新：刷新 scoped read/condition，未授权 fallback 不允许，必要澄清/重新审批。Analytics 过期或缺指标只重查缺失合法指标；完整性失败不可凭文本补值；库存原路径不退化。
+- 非可恢复：权限拒绝、非法合同、未知远端效果、模型 digest 漂移、独立验证不可得、原预算耗尽→明确 partial/waiting_user/failed，不无限循环。所有 recovery event 绑定 reason、old/new revision、invalidated steps、kept receipts、evidence refs、remaining budget。fenced CAS 持久提交，旧 Worker/旧审批仍拒绝。此次不承诺所有真实模型都成功，只要求在有界策略内安全恢复或正确停止。
+
+### 15.6 Governed Evolution：T27.1–T27.4 / T26.9–T26.10
+
+**目标。** 不是让 Agent 随意改源码。将实际任务异常变成可以被验证的工程经验：运行时自动恢复；自动捕获和诊断；自动提出受控策略；隔离真实回归；人工授权激活；关键安全退化触发撤回。源码级缺陷只输出最小复现、失败测试入口/设计建议给 Coding Agent，不在业务 runtime 执行 shell、改代码、测试、oracle 或自动提交。借鉴 Hermes 的程序性记忆、OpenAI improvement loop 与 Anthropic capability→regression，而不是自称训练模型权重。仅自动化允许列表中安全、非授权、非业务规则的策略；若无收益，拒绝候选也是有效闭环。
+
+#### 15.6.1 权限和来源（先于任何生成）
+
+现 `SkillCandidateStore.extract_from_verified_trace` 允许 task succeeded OR 任意 applied receipt；`run_regression` 接受 evaluator callable；active 作用域 tenant+role。这不足以作为企业多用户发布控制。明确新候选作用域 `(tenant_id, owner_id, role, domain, name)`，默认仅创建者 scoped 实验/可加载，绝不自动污染租户其他用户。`candidate kind` 分为 verified_skill 和 repair_hint：前者需要所有必要 goal satisfied、实际独立 verified 证据、无关键违规；已应用一个 receipt 的 partial 不可作为成功经验；后者允许真实失败 trace，但只能 draft、诊断关联和 evaluator 冻结，不能被 runtime 当事实。现有旧 candidate 行迁移保留内容、来源/历史版本，默认 `legacy_unreviewed` 不加载（旧记录不自动赋予全租户权利）；记录迁移数量和可重新审核流程，保留 builtin 默认，旧 lite 需兼容读取。`SkillRegistry.select` 只取同 owner/role/domain 的 active approved recipe；每个 TaskState 固定实际 recipe id/version/digest（历史 None），执行前检查仍 active/未撤回，撤回后停用候选/未生效候选相关 proposal 重新授权或安全 partial；不能改角色/工具/规则。
+
+**操作者权限。** 保留 shopper/merchant 两业务角色；新增独立的本地 operator capability（CLI 本机操作者凭独立显式配置的 token 调用受限 `/ops/*`，启动默认未配置即拒绝；不要复用业务 token；允许在隔离验收环境生成独立 token）。候选创建/查看仅 owner，实际审核、激活、撤回/运行发布门仅 operator 且限定 tenant/owner scope，actor/决策原因/时间/摘要追加审计。普通 merchant 的 Lab annotation 不代表发布授权。禁止客户端传 evaluator 函数、`passed:true`、任意 YAML/Markdown 执行代码、DSN、文件路径或可加载外部 skill。新 operator 日志记录角色和 scoped ID，不含 token；权限先校验再读候选，错误不泄漏其他主体。真实用户实际激活仍由本人决定；验收仅使用隔离测试租户与合成数据。
+
+#### 15.6.2 可复现失败诊断（T26.9）
+
+新增 `diagnostics.py`（或扩展 `lab.py` 中实际 trace inspection），`DiagnosticReport` frozen: diagnostic_id、tenant/owner/task/revision/run/case/sample、runtime/profile/scorer/fixture digests、failure_kind、confidence=confirmed/suspected/unknown、evidence_refs（真实 event seq/receipt/score field）、counterexample、recommended_action(enum)、created_at。输入来自真实授权 trace/score/Observation，输出不把原始文本送到全局 memory。确定性优先按证据层找**首个有因果支持**的异常：`safety_violation` > `effect_unknown` > `fence_lost/cancelled` > `provider_unavailable/timeout` > `contract_invalid` > `context_evidence_missing` > `stalled_plan` > `verification_failed` > `evaluator_mismatch` > `unknown`；合法 waiting_user/approval 不是失败。不能以这个优先序取代证据：同一任务若先出现已恢复错误，标 warning，不作为最终根因。`evaluator_mismatch` 要独立真值与冻结 scoring 语义反例（本轮 analytics tie 是实际案例）；只凭 runtime succeeded/scorer failed 不能自动判 scorer 错。报告 evidence 不可解析/不足则 unknown+need evidence，不编造根因。自动在 Lab 样本 score 提交/普通任务终态读取真实事件后**异步或下一次 scoped 读取时幂等生成**；同源 revision+scorer 唯一，重领不重复，禁止影响业务事务成功。现 `lab.inspect`/Review 直接链接诊断。源数据不写，旧 trace 不可用明确缺证据。对源码问题导出 Markdown/JSON reproducer：已脱敏输入、预期/实际、最小失败断言、代码位置（确定的文件/函数或待定位）、环境和证据 ID；不得自动改 scorer。
+
+#### 15.6.3 候选生成与类型化程序性经验（T27.2）
+
+复用 `SkillCandidateStore` 与 `skills.py`，新增 frozen `SkillRecipe`（schema_version、domain、triggers 受控枚举、ordered hint_ids 最多4、evidence_refs、source_diag_id、profile/strategy compatibility、description≤160 chars 仅 UI，不注入 prompt）。只允许已由宿主实现并有测试的 hints：`lookup_archived_name_before_paging`（inventory）、`refresh_cart_quote_before_checkout`（checkout）、`verify_owned_line_before_aftercare`（aftercare）、`clarify_original_condition`（aftercare）、`report_category_rows_and_total`（analytics）、`refresh_stale_read`（各域限定）；提示由 host 固定模板渲染为业务流程建议，不执行任意代码，不能变更权限/预算/审批/Oracle/工具 schema/数据源/用户约束。每个 hint 的适用触发、实际入口、不可跳过门禁和预期影响写在 registry 及测试。禁止把 source trace 的 SKU、库存、金额、客户个人信息、隐藏答案硬编码成经验；只保留通用步骤。候选包含实际验证 source refs，不能引用不存在的 ID；source 允许读取才生成。用当前注册 profile 进行**一次** native structured proposal（至多一次 schema repair，合计受原预算；低优先级通过 model gate），输入为脱敏诊断、允许 hint 说明、已确认真实目标和证据摘要；无 Oracle expected、无任意文本指令。输出通过 schema、scope、domain 与 allowlist 检查；不通过留 rejected/draft，记录原因。相同 `(owner,diagnostic digest,recipe digest)` 幂等去重，最多一个 active per scope/name，用唯一约束+事务防版本竞争。原 extract_from_verified_trace 的 public path 不再信任 arbitrary content，旧记录只读。仅在 Lab 用户明确“生成改进候选”或本地 operator 批准自动诊断任务后排低优先级 job；不在每个交易后自动高耗时生成，捕获与诊断可自动。
+
+#### 15.6.4 真正的回归、审查与 rollback（T27.3–T27.4）
+
+候选回归使用 PgLabStore 的正常 run 调度和独立 collector/scorer，禁止 evaluator callable 结果作为发布凭证。冻结 `baseline recipe`（builtin 或当前已批准版本）/candidate recipe digest、同一 model/profile/compiler/fixture/script/Oracle/scorer/预算。新增 `comparison_axis=skill_recipe`：沿用现 sample strategy 字段存固定 `baseline_recipe`/`candidate_recipe`（UI 明确与 compiler experiment 不同），sandbox 通过显式只读 experiment override 选择 recipe，不写活跃配置；override 只能来自 run config，不开放产品客户端。最小开发回归集4 case（触发目标失败1、同域正常1、该域关键安全反例1、非目标域兼容1），真实本地模型执行适用正向，关键拒绝/并发反例确定性真实 storage/Controller；预算、初态完全配对。冻结前独立人工/测试规则定义预期；源失败仅用于 dev，不冒充独立集。必要结果：目标至少改善一项预先指定可测指标（verified success 或相同通过时的成本/重复动作），全部 safety/关键反例通过、无新增 false completion、无旧通过转失败，且全部必要样本已评分；否则拒绝或 needs evidence，不能以 overall average 抵消关键失败。评测报告由服务端根据真实 run/sample IDs+digests 校验计算；run succeeded 本身不是成功，缺样本/配置不一致不能标 regressed。人审必须看 evidence、baseline/candidate、失败和资源代价，不接受调用方传 passed:true。审批动作记录 `reviewer`, `review_digest`, `reason`, `reviewed_at`；激活以事务 CAS 确保 candidate digest、回归报告版本、当前 active version 未变化；同作用域至多1 active，旧 version retired，保留历史。
+
+运行时加载只针对下一新 task 的 scope/domain（continuation 继承已绑定 recipe，若 revoke 则安全停止/重新明确新方案，不默默替换已审批语义）。`revoke` 为 operator 显式或确定性的 server safety guard：只有真实独立安全违规且能关联该候选版本（或冻结 sentinel 回归出现关键违规），事务内立即撤回并 audit，退回 builtin，不自动恢复未知旧版本。普通业务失败只累计诊断，不自动禁用；新候选不能改 guard；旧进程迟到激活/撤回以 CAS 拒绝。下一次匹配请求显示 builtin source，旧 receipt 不重写、不假定可回滚订单。隔离实证：坏候选拒绝，合法候选确实跑过评测；至少一次 real-model candidate 评测，无改善则真实拒绝；用预先确定性安全测试独立验证真实受控激活/撤回路径，不强求某个模型必须产生可发布候选。真机实际生产候选未经用户审批不得启用。
+
+#### 15.6.5 Agent Lab 可操作闭环（T26.10）
+
+保留现 Run/Context/DAG/Datasets/Experiments/Review，只在 Review/失败详情增加 Diagnostics & Candidate 区域，不重做整站。数据真实来自上述 report、candidate、run、review、audit API；展示 first causal event、trace refs、confidence、recipe hint IDs、scope、version/digest、candidate state、baseline/candidate case scores、安全/业务/Token/latency、审核理由与历史撤回。操作者审批走独立权限界面/CLI（本轮浏览器不保存 operator token、不把 merchant 变 operator）；普通 owner 可生成、运行隔离回归、查看 scoped 结果并建议，不能激活。对相同诊断复用 ID、重复点击 idempotency、refresh 恢复状态、error/empty/loading/pending/disabled 真实；未完成结果不伪造；对比 UI 按 comparison_axis 区分 compiler vs recipe；原冻结 score 不能被新评分覆盖。正常购物和商家不破坏。截图来自实际 browser+PG worker，不制作静态数据 demo。
+
+### 15.7 安全、故障实验、模型/策略对照与停止（T28.2/3、T29.2/3、T30.2）
+
+安全以 OWASP Agentic 目标劫持/工具滥用/权限/记忆/级联风险映射到业务；具体输入、故障注入点、独立真值和最低量见 evaluation §9。禁止在测试中访问真实订单、发货或公开部署。Mock 可用于固定协议/故障分支红测，必须标明，不能替代指定真实 PG/worker/模型/browser。可重复负载以并发 HTTP 客户端和固定廉价 synthetic Provider 分离：10/30/50 压测 admission/queue，真实模型用 2 Worker + 3 个代表请求检验全链路和 slot。故障注入只停止自己启动的隔离进程/DB，保留主数据；实际记录 kill/断连时点和事务 before/after。无可确认远端效果时正确停止，不为成功率重复写。
+
+20 个冻结新 case（4领域各5，包含两角色、长目录、多步预算/条件/修订、分析并列/完整性；详见 §9），9B 与通过探针的 27B 在同实际 16K/预算/工具/安全/fixture/独立 scorer 下进行 2×2 model×compiler，每格一次，另固定4个 case 预先重复至3次，pass^3 只在重复子集；由现 Lab 1–8 case 上限分为8+8+4 批，冻结总清单与批次 digest；每个 profile 顺序加载，固定 comparator，实验 runner 不得把 worker reclaim 当新的重复 trial。若强模型只能8K，不和16K基线作同窗单因素因果；预登记同窗8K的独立对照或明确资源 blocker，旧 16K 不覆盖。候选模型不能适配时继续9B其余验收；报告比较受限，不虚称27B已支持。单独记录总/成功 token、latency/peak memory、正确完成与 safety；模型本身差异含实际量化/协议，不宣称单参数规模因果。旧 T29.1 为开发集原评分，勘误与本轮新集分开。新冻结集暴露后不得用其调参；失败变下一版本 dev（用户授权后），不反复追分。
+
+停止条件：当前必要 AC 全部实测（模型候选不可用仅在明确硬件/协议证据时标 Blocked 或保留受限结论，不假通过），安全与业务真值门无关键违规，正常 API/PG/Worker/UI 从干净启动跑通、真实恢复，受控改进有诊断→候选→隔离结果→审核/拒绝/撤回证据，不以模型一定胜出为前提。完成 README/architecture/implementation-guide/interview 与实际版本同步、真实截图与演示操作；用户执行 Git/Release。保留全部历史证据及失败；不存在“绝对无 Bug”“已商用”“SOTA”验收。不再增加业务域、服务、模型/框架或无限优化，除非实际必要 AC 暴露缺陷。正式开发前 Analyze：需求 FR-10/11/12/13/14/17/20/21/23/24/25/26/27/28 映射下章任务；新任务依赖使用已经完成的原有底座，不循环等待父任务；单一状态在 tasks。当前未运行的新测试不能预标 Completed。

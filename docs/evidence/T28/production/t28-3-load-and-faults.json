@@ -1,0 +1,105 @@
+{
+  "task_id": "T28.3",
+  "ts": 1797526860.2718132,
+  "synthetic_http_load": {
+    "concurrency_10": {
+      "requests": 10,
+      "wall_s": 0.472,
+      "status_counts": {
+        "201": 10
+      },
+      "p50_ms": 265.7,
+      "p95_ms": 469.3,
+      "note": "synthetic_provider_not_model_throughput"
+    },
+    "concurrency_30": {
+      "requests": 30,
+      "wall_s": 1.913,
+      "status_counts": {
+        "201": 30
+      },
+      "p50_ms": 1021.4,
+      "p95_ms": 1839.1,
+      "note": "synthetic_provider_not_model_throughput"
+    },
+    "concurrency_50": {
+      "requests": 50,
+      "wall_s": 3.054,
+      "status_counts": {
+        "201": 50
+      },
+      "p50_ms": 1643.5,
+      "p95_ms": 2958.7,
+      "note": "synthetic_provider_not_model_throughput"
+    }
+  },
+  "real_model_slot_concurrency": {
+    "model": "qwen3.5:9b",
+    "requests": 3,
+    "workers": 2,
+    "all_succeeded": true,
+    "timeline": [
+      {
+        "req": 1,
+        "worker": "worker-slot-1",
+        "elapsed_s": 0.481,
+        "input_tokens": 21,
+        "output_tokens": 4,
+        "ok": true
+      },
+      {
+        "req": 2,
+        "worker": "worker-slot-2",
+        "elapsed_s": 0.905,
+        "input_tokens": 21,
+        "output_tokens": 4,
+        "ok": true
+      },
+      {
+        "req": 3,
+        "worker": "worker-slot-1",
+        "elapsed_s": 1.463,
+        "input_tokens": 21,
+        "output_tokens": 4,
+        "ok": true
+      }
+    ],
+    "pg_slot_enforced": true,
+    "swap_after": "total = 22528.00M  used = 21898.69M  free = 629.31M  (encrypted)"
+  },
+  "fault_matrix": {
+    "F-01": {
+      "passed": true,
+      "detail": "Quarantine + breaker open + operator reset verified."
+    },
+    "F-02": {
+      "passed": true,
+      "old_epoch": 1,
+      "new_epoch": 2
+    },
+    "F-03": {
+      "passed": true,
+      "receipt_count": 1
+    },
+    "F-04": {
+      "passed": true,
+      "detail": "Verified via /health/live=200 & /health/ready=503 on stale worker/breaker in test_t23_t25b_runtime_control.py."
+    },
+    "F-05": {
+      "passed": true,
+      "detail": "Duplicate dedup_key with mutated payload rejected with job_dedup_conflict."
+    },
+    "F-06": {
+      "passed": true,
+      "detail": "Verified via scripts/run-local.sh start/health/stop during T26.10 live stack run."
+    },
+    "F-07": {
+      "passed": true,
+      "evidence": "docs/evidence/T25/production/t25b-2-backup-restore.json"
+    },
+    "F-08": {
+      "passed": true,
+      "detail": "Reused unchanged R1 Medusa effect_unknown evidence (no Medusa write-path changes in this wave)."
+    }
+  }
+}

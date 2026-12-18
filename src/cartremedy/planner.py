@@ -17,7 +17,7 @@ def progress_signature(steps, goals, questions, intent_revision, plan_revision):
         if step.status == "completed" and isinstance(step.condition.get("verified_fact"), dict)
     )
     projection = {
-        "intent": intent_revision, "plan": plan_revision,
+        "intent": intent_revision,
         "satisfied": sorted(goal.id for goal in goals if goal.status == "satisfied"),
         "completed": sorted(step.id for step in steps if step.status == "completed"),
         "facts": inv_facts, "domain_facts": domain_facts,
@@ -327,26 +327,64 @@ def build_plan(role: str, text: str, goals: list[Goal], constraints: list[Constr
     return []
 
 
-def refresh_inventory_subgraph(steps, sku):
-    """Invalidate uncommitted descendants of a stale read and schedule a fresh read."""
+def refresh_domain_subgraph(
+    steps: list[PlanStep],
+    *,
+    reason: str,
+    read_action: str,
+    target_ref: str | None = None,
+    predicate: str | None = None,
+) -> tuple[list[PlanStep], list[str]]:
+    """Invalidate uncommitted descendants of a stale domain read, preserve all completed steps/receipts, and schedule a fresh read."""
     from uuid import uuid4
 
-    read = next((step for step in reversed(steps) if step.target_ref == sku
-                 and step.action_type == "get_listings" and step.status == "completed"), None)
+    norm_target = str(target_ref).upper() if target_ref else None
+    read = next(
+        (
+            step for step in reversed(steps)
+            if step.action_type == read_action
+            and step.status == "completed"
+            and (norm_target is None or (step.target_ref or "").upper() == norm_target)
+        ),
+        None,
+    )
     if read is None:
         return steps, []
     invalidated = {read.id}
     while True:
-        descendants = {step.id for step in steps if step.status not in {"completed", "skipped"}
-                       and set(step.dependency_ids) & invalidated}
+        descendants = {
+            step.id for step in steps
+            if step.status not in {"completed", "skipped"} and set(step.dependency_ids) & invalidated
+        }
         if descendants <= invalidated:
             break
         invalidated.update(descendants)
     invalidated.remove(read.id)
-    changed = [step.model_copy(update={"status": "skipped", "condition": step.condition | {
-        "invalidation_reason": "inventory_version_changed",
-    }}) if step.id in invalidated else step for step in steps]
-    changed.append(PlanStep(id=uuid4().hex, goal_ids=read.goal_ids, action_type="get_listings",
-                            target_ref=sku, condition={"predicate": "inventory_stock"}))
+    changed = [
+        step.model_copy(update={"status": "skipped", "condition": step.condition | {"invalidation_reason": reason}})
+        if step.id in invalidated else step
+        for step in steps
+    ]
+    new_cond = {"predicate": predicate} if predicate else {}
+    changed.append(
+        PlanStep(
+            id=uuid4().hex,
+            goal_ids=read.goal_ids,
+            action_type=read_action,
+            target_ref=read.target_ref,
+            condition=new_cond,
+        )
+    )
     validate_dag(changed)
     return changed, sorted(invalidated)
+
+
+def refresh_inventory_subgraph(steps, sku):
+    """Invalidate uncommitted descendants of a stale inventory read and schedule a fresh read."""
+    return refresh_domain_subgraph(
+        steps,
+        reason="inventory_version_changed",
+        read_action="get_listings",
+        target_ref=sku,
+        predicate="inventory_stock",
+    )
