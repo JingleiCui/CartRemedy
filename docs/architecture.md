@@ -1,6 +1,6 @@
 # CartRemedy — 实际系统架构
 
-本文件保留 [e558d0e](https://github.com/JingleiCui/CartRemedy/commit/e558d0eb7eaa8555ca005b8787fe3e68bb6d93f2) 的历史架构与截至 [690e224](https://github.com/JingleiCui/CartRemedy/commit/690e224906e034e0f73a174746803c8c60f980c6) 的生产深化记录。§5 独立复核最新源码/证据，列出实际实现与计划间的差距；目标设计见 [plan](plan.md)，唯一任务状态见 [tasks](tasks.md)，独立验收见 [evaluation](evaluation.md)。保留历史证据，不把拟实现能力写成完成事实。
+本文件保留 [e558d0e](https://github.com/JingleiCui/CartRemedy/commit/e558d0eb7eaa8555ca005b8787fe3e68bb6d93f2) 的历史架构与截至 [690e224](https://github.com/JingleiCui/CartRemedy/commit/690e224906e034e0f73a174746803c8c60f980c6) 的生产深化记录。§5 保留原复核；§5.2 独立复核 [d0ae669](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632) 最新源码/证据，列出实际实现与计划间的差距；目标设计见 [plan](plan.md)，唯一任务状态见 [tasks](tasks.md)，独立验收见 [evaluation](evaluation.md)。保留历史证据，不把拟实现能力写成完成事实。
 
 ## 1. 当前正式架构与调用链
 
@@ -136,3 +136,36 @@ T18 复用购物车事务和审批执行器，为 Agent 增加版本绑定的购
 MLX 本机 launcher 对权重分片、索引、模板和 tokenizer 文件计算摘要，限制本地固定 snapshot。provider 每次推理验证 launcher 身份，服务端按实际聊天模板 token 数加输出预留拒绝超窗。固定权重的 8K、16K profile 短业务均走通独立 Worker 与 PG 回执。真实 11,400 输入 tokens 的 16K 长业务触发资源门，失败保留，未写回执。
 
 双端已验证结账退款、商家改价跨端读回、比较和偏好删除、商品编辑、营销草稿及真实通知触发和取消。完整 15 场景、真实故障矩阵、模型长窗和独立冻结对照仍按任务卡验收。
+
+
+### 5.2 d0ae669 代码与证据独立复核（2026-12-18）
+
+本节是静态代码审查 + 已保存截图/日志阅读（非本机新运行），给出目前真实状态及剩余差距。上一节及历史证据保留；源码定位固定至 [d0ae669](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632)，下列 S 表示代码可直接确认，V 表示尚需 PG/浏览器实际复现，E 表示仓库已存真实证据。未确认运行后果不当作已经复现。
+
+| 范畴 | 最新事实/定位 | 上线前缺口 |
+|---|---|---|
+| 正式本机执行 | E PG 正常 API、独立 Worker、异步审批、业务回执；已有多个浏览器业务样本 | S [runtime_control.py:84–143](https://github.com/JingleiCui/CartRemedy/blob/d0ae669a959ba40def911dad2cebce9b97a68632/src/cartremedy/runtime_control.py#L84-L143) 用 STRPOS 匹配无空格 kind=approval，但 [durable.py:210–219](https://github.com/JingleiCui/CartRemedy/blob/d0ae669a959ba40def911dad2cebce9b97a68632/src/cartremedy/durable.py#L210-L219) 普通 JSON 编码有空格，[api.py:914–928](https://github.com/JingleiCui/CartRemedy/blob/d0ae669a959ba40def911dad2cebce9b97a68632/src/cartremedy/api.py#L914-L928) 真实 kind=apply_proposal。Lab [start](https://github.com/JingleiCui/CartRemedy/blob/d0ae669a959ba40def911dad2cebce9b97a68632/src/cartremedy/lab_store.py#L400-L449) 未见真实全局容量 reservation。V 审批长期等待可能被普通过期判失败；仅 job update 未同步终态，需并发/截止测试。 |
+| 面向业务写 | E 购物车 CAS/重复批准读回；S [business_api.py:204–222](https://github.com/JingleiCui/CartRemedy/blob/d0ae669a959ba40def911dad2cebce9b97a68632/src/cartremedy/business_api.py#L204-L222) structured stage 先创建 task、再 checkpoint 和 invoke，未见稳定键/同一事务；[workspace.tsx:176–193](https://github.com/JingleiCui/CartRemedy/blob/d0ae669a959ba40def911dad2cebce9b97a68632/apps/overlay/workspace.tsx#L176-L193) cart 每次生成新 key、stage 无 key | V 故障丢响应可重复提案或产生孤儿；stage/cart/subscription 与 approval/reject/revise 交错需真实反例验证，而非仅进程锁。 |
+| 状态/API 投影 | E session/task list、pending proposals 已有；S [api.py:301–373](https://github.com/JingleiCui/CartRemedy/blob/d0ae669a959ba40def911dad2cebce9b97a68632/src/cartremedy/api.py#L301-L373) tasks 按 revision、proposal 按随机 ID 排序，后者取近期限制但含历史状态，不以当前 pending id/revision/expiry 作为过滤 | V 大量历史可遮住真正待办，迟到/stale/过期需要精确解释。当前快照读取、cursor、作用域详情与历史独立查询需补。 |
+| 对话连续性与权限 | S [workspace.tsx:163–174、268–329](https://github.com/JingleiCui/CartRemedy/blob/d0ae669a959ba40def911dad2cebce9b97a68632/apps/overlay/workspace.tsx#L163-L329) 网络错误把 task/proposal 变空；自动选第一 waiting task，无显式 question/revision；提交后最多轮询120s并直接读 /lab/traces；每轮只展示当前 answer，近期任务不可操作 | V 两历史待办、无关新问题、丢响应、长任务、SSE/reload/多 tab 容易错续接或误显示终止。消费者需要用户安全投影，不等于仅隐藏 Lab nav 就限制 API。 |
+| 购物及商家旅程 | E 1440×900、1280×800截图布局清楚，无横溢记录；下单、退款、改价、提醒、批量补货及草稿样本实证。截图实际显示 Refunded 与 Applied receipt，同时 Recent tasks 中两个 partial，且退款表单仍可见。 | E 为截图显示差异，不等于实际重复退款已发生；需对同一 task 最新 DB 状态核对，区分 effect 与 goal；已退款资格、商品/变体当前价、真实历史、跨端提醒、审批筛选与键盘反馈仍需 U1–U7。多选原生列表与短表单是操作入口，不是完整工作流。 |
+| 完成判定 | S [verification.py:14–29、47–63、88–113](https://github.com/JingleiCui/CartRemedy/blob/d0ae669a959ba40def911dad2cebce9b97a68632/src/cartremedy/verification.py#L14-L113) CatalogGoal 依赖 budget 且价格集合与答复 SKU 不是逐一配对；E 单 SKU 返回真实 $43 仍 partial/unverified | 必须补 scoped exact fact 和一一对应的 verifier，严防错配而非直接设置 succeeded；真实只读 agent case 与独立评分分别验证。 |
+| 模型与资源 | E pinned MLX 27B 8K 与 16K 短 PG 补货；实际 long prefill 11,400 输入压力2停止；历史四域开发诊断 I1 通过、其余三条 infra；共享设备与 embedding/daemon 恢复已有记录 | 9B 默认合理，仍需真实 9B 同窗独立配对；27B 长窗及模型×策略矩阵 Blocked，不宣称更强模型已稳定；无远程 fallback。 |
+| 运维 | S [run-local.sh:13–42、45–91](https://github.com/JingleiCui/CartRemedy/blob/d0ae669a959ba40def911dad2cebce9b97a68632/scripts/run-local.sh#L13-L91) 固定 token 默认值（注释称 ephemeral），身份只按 ps 子串 “next/cartremedy”，失败清理扫全部 PID 文件 | V PID 重用/端口竞争/先存在 UI 可误清理无关进程：验证 run identity+进程 start time+命令/工作目录，故障只停止本次项目进程。demo-only 回环有边界，非 demo 无默认凭据；真实启动/停止验证。 |
+
+最新回归日志：[148 passed, 2 deselected, 1 warning](evidence/T30/production/t30-3-pinned-device-regression.log)，排除 local_model 和历史 T28.2 security matrix。不是全部安全路径/模型用例通过。完整 15 场景历史结果与新产品不同配置，见 evaluation §10.6 的当前差距；不可宣称新的 15/15。外部生产仍需真实账户生命周期和授权、商家/用户租户隔离、secret/TLS/PII、支付/退款/物流的对账及合规、安全扫描/容量和容灾运维；该仓库是本地生产导向平台，不是已投产多租户商城，也不需要为求职项目假装支持公网、真实交易或高可用集群。
+
+
+### 5.3 对标细化时新增的源码定位（仍是 d0ae669 静态事实，非完成记录）
+
+本次基线未发生新提交，§5.2 既有实际证据有效。research P-R01–12 是成熟产品可观察行为及工程机制，不是本仓库已经实现的功能。进一步核查发现：
+
+- `api.py` 的 TurnRequest 已有 `continue_task`、`question_id`、`question_revision`，应复用；PG `_build_state` 在无显式 parent 时仍查询同 session `ORDER BY t.revision DESC LIMIT 1`，并传 previous.constraints/questions/intent_revision 给 apply_intent_update。S：新任务的独立性不足；V：与不同预算、多个开放问题共存时是否错误继承，需 R-05。参见 T23.6/L-d。
+- `adapters/commerce.py` 的 `_checkout` 当前购物车锁按 owner，而库存和 root product 对多个消费者及变体共享。S：不同 cart owner 锁并不自动保护同一库存快照；V：并发抢末件/同族写是否在正常 Controller 的其他锁保护下安全，需 R-04；不将静态可能性写为已超卖。参见 T23.5/L-f。
+- `commerce.py::_aftercare_quote` 已执行整原行、取消/送达/时效、同族 replacement 与明确退款 fallback 的约束，`_aftercare` 按每行处理并形成聚合订单状态；当前 UI `Orders` 持久 selected object、四种动作无当前资格筛选。S：必须复用同一资格检查、保留整行语义；未见真实部分数量退款/价差结算或正式 RMA 合同，不新增、不宣称支持。参见 T12.2/L-d、L-e。
+- `merchant.py::_changes` 逐项 guardrail，可能返回 partial，`_versions` 依赖实际 SKU/root/current状态，tool registry 接受每批最多12项；`manage_promotion` discount_pct number 0.01–90。S：产品需要明确每行预览及生效子集，不应把 UI 框选结果或 aggregate receipt 当成全项成功。参见 T12.3/L-a、L-b、L-c，T12.4/L-a。
+- `events.py::subscribe` 创建 subscription UUID 并将 last_match 初始化为0；`consume` 读 business_events seq、last_match 和 notification conflict 忽略。S：初始化、重复创建、取消与消费的并发边界需精确定案；V：双 consumer/取消后事件用 R-03/S7 实测。参见 T23.5/L-e。现有提醒证据保留。
+- `business_api.py` 已有 campaign-drafts GET、merchant incidents、mock delivery/shortage host action；没有普通商家独立订单列表/详情 host route，fixture 仅前端折叠并非授权门。S：最小只读商家订单投影和明确 fixture operator 门有价值；不实现真实发货。参见 T12.3/L-d、L-e、L-f，T12.4/L-b。
+- `api.py` 用户 task/model内部状态及 raw trace/事件本身是历史工程入口，需要 scoped public projection。真实 tool decision 与公开用户业务卡分离，不需要新 agent runtime。
+
+详细合同行动见 plan §16.8 和 tasks 当前39个叶步骤；已核实/待复现状态由新 PG、browser、model evidence 更新，不因计划条目存在而变成已实现。

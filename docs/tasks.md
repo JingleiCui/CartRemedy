@@ -1,10 +1,10 @@
 # CartRemedy — 唯一权威任务与验收状态
 
-**当前设计基线：** [CartRemedy 690e224](https://github.com/JingleiCui/CartRemedy/commit/690e224906e034e0f73a174746803c8c60f980c6)；研发流程遵循 [Project Development Skill](https://github.com/JingleiCui/project-development-skill) 的 Deep 路径。15场景不扩大；以真实产品旅程、可靠性复核和模型质量为本轮目标。
+**当前设计基线：** [CartRemedy d0ae669](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632)；研发流程遵循 [Project Development Skill](https://github.com/JingleiCui/project-development-skill) 的 Deep 路径。15场景不扩大；以真实产品旅程、可靠性复核和模型质量为本轮目标。
 
-**接手入口：** 当前唯一有效执行门是紧接主任务总表的 Product Journey & Runtime Closure。技术方案见 [plan §16](plan.md)，验收见 [evaluation §10](evaluation.md)，源码差距见 [architecture §5](architecture.md)。全部 T01–T30、A/R/X、上一轮18子任务与21个生产深化任务及验收条件、历史结果全部保留。不重复开发历史已验收项，只重开本轮明确AC。
+**接手入口：** 当前唯一有效执行门是紧接主任务总表的 Product Journey & Runtime Closure。技术合同见 [plan §16.8](plan.md)，验收见 [evaluation §10.7](evaluation.md)，成熟产品对标见 [research](research.md)，源码差距见 [architecture §5](architecture.md)。全部 T01–T30、A/R/X、上一轮18子任务与21个生产深化任务及验收条件、历史结果全部保留。不重复开发历史已验收项，只重开本轮明确AC。
 
-**状态规则：** Pending / In progress / Verifying / Blocked / Completed。每项必要 AC 单独记录通过、失败、未运行或不适用及理由。父任务新验收未完成仍 Verifying，但旧实测不失效；不以报告、注册、mock 或静态截图替代指定真实测试。技术交付与公开 Release 分开，Git push 已发生，用户负责后续提交和发布。当前先 T23.5 / T25-B.3 / T29.4 依赖就绪项；未达新质量门不得宣称本轮产品质量完成。
+**状态规则：** Pending / In progress / Verifying / Blocked / Completed。每项必要 AC 单独记录通过、失败、未运行或不适用及理由。父任务新验收未完成仍 Verifying，但旧实测不失效；不以报告、注册、mock 或静态截图替代指定真实测试。技术交付与公开 Release 分开，Git push 已发生，用户负责后续提交和发布。当前按唯一执行门的「本轮权威执行拆解」39 个叶步骤执行；未达新质量门不得宣称本轮产品质量完成。
 
 ## 主任务总表（当前状态）
 
@@ -43,11 +43,11 @@
 | T29 | Full | 全量场景质量、安全与成本评测 | T19,T26,T28 | Verifying（新验收；既有通过保留） |
 | T30 | Full | 完整项目交付、文档与可复现演示 | T29 | Verifying（新技术门；既有通过保留）；Release Blocked |
 
-## 当前唯一执行门：Product Journey & Runtime Closure（基线 690e224；2026-12-18）
+## 当前唯一执行门：Product Journey & Runtime Closure（现行复核 d0ae669；原制定基线 690e224；2026-12-18）
 
-**本轮目标：** 不扩大15场景，不新增主任务或重写上游商城。将已有 Agent 能力变成用户可持续操作的双端产品，而不是只有技术验证的演示，同时修复源码复核发现的真实运行边界。用户已下载 MLX 27B 4bit 和 MLX；下载阻塞解除，实机诊断已运行，正式资源与长窗门仍待核验。历史 T01–T30、A/R/X 及所有 Production Readiness 的原任务/结果完整保留。本轮状态以表格为准。T29.3 仍 Verifying。上轮父任务表有滞后状态，当前以叶任务和新 AC 为权威；未被新门重开的历史验收不重复。下表是唯一剩余执行顺序；以前的 Completed 不重做，只有本表指定的缺陷重新验收。与旧结论冲突时，以本轮源码核查与实际新增实测为准。
+**本轮目标：** 不扩大15场景，不新增主任务或重写上游商城。将已有 Agent 能力变成用户可持续操作的双端产品，而不是只有技术验证的演示，同时修复源码复核发现的真实运行边界。用户已下载 MLX 27B 4bit 和 MLX；下载阻塞解除，实机诊断已运行，正式资源与长窗门仍待核验。历史 T01–T30、A/R/X 及所有 Production Readiness 的原任务/结果完整保留。本轮状态以表格为准。T29.3 仍 Verifying。上轮父任务表有滞后状态，当前以叶任务和新 AC 为权威；未被新门重开的历史验收不重复。下表是唯一任务状态表，具体剩余 AC 顺序见其后最新复核；以前的 Completed 不重做，只有本表指定的缺陷重新验收。与旧结论冲突时，以本轮源码核查与实际新增实测为准。
 
-**证据等级：** [实际基线](https://github.com/JingleiCui/CartRemedy/tree/690e224906e034e0f73a174746803c8c60f980c6)；S=源码确认缺口，E=已有证据直接读出，V=需真实本地复现，不把静态分析写成已复现漏洞。设计见 plan §16，判定见 evaluation §10。先做确定性反例，不先跑56格消耗机器。普通本地实施持续授权；禁止付费/远程 fallback/真实支付发货投放/主库清理/git commit push release。仅使用隔离 PG、合成账号与用户自己管理的模型进程，MacBook 单机为正式目标。
+**证据等级：** [当前实际基线](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632)；[上一轮设计基线](https://github.com/JingleiCui/CartRemedy/tree/690e224906e034e0f73a174746803c8c60f980c6)；S=源码确认缺口，E=已有证据直接读出，V=需真实本地复现，不把静态分析写成已复现漏洞。设计见 plan §16，判定见 evaluation §10。先做确定性反例，不先跑56格消耗机器。普通本地实施持续授权；禁止付费/远程 fallback/真实支付发货投放/主库清理/git commit push release。仅使用隔离 PG、合成账号与用户自己管理的模型进程，MacBook 单机为正式目标。
 
 | ID | 工程结果 | 前置（均指明确通过的产出） | 优先级 | 状态 |
 |---|---|---|---|---|
@@ -73,6 +73,423 @@
 - T29.4：历史勘误已保存，开发 runner 的冻结输入校验及结果防覆盖已有定向回归，正式独立协议的验收待补。
 - T12.1–4、T28.4：已有 UI 改动和双端试跑记录。新 15 场景矩阵、跨端回执与故障、键盘和断线验收待补。
 - T30.3：已有启动脚本修改及全量测试日志。干净实例重复启动、部分失败、安全停机的实际证据待补。
+
+### 本轮权威执行拆解：39 个原卡实施叶步骤（d0ae669；产品对标 P-R01–12）
+
+**阅读方式：** 不新增 T31、项目版本、产品场景或并行工作台。下方 /L- 字母编号是原任务的实施步骤，区别于原卡历史 AC a/b 等证据编号。父卡表仍是唯一主状态；本节是唯一接下来编码执行顺序/叶步骤状态。下文原有「最新复核与剩余 AC」及 12 个任务卡完整保留为来源/历史要求；遇到冲突以本节、plan §16.8 和 evaluation §10.7 为准。既有验收有效部分直接复用证据，不重复开发、不重跑已稳定的历史题；未满足本轮必要新AC保持 Verifying。此前 148 passed/2 deselected/1 warning、真实浏览器/PG 样本、MLX 资源门历史事实不改变。叶步骤均初始化为 Pending（新拆解尚未验证；不是原工作全部重开）。可将旧证据与实际源码逐条匹配，通过者直接引用并标 Completed；静态疑点先写反例，若无法复现以实际测试及解释关闭而非强改。不得把本节当已完成报告。
+
+**执行规则：** 默认按列出顺序（已按实质前置排序）；可提前进行不依赖其他叶步骤的 T29.4/L-a 离线审计；依赖「某步骤」指该步骤本机实际 AC 通过，不等待整个父任务。T30.3/L-b 只需 T29.5/L-b 真实结果或独立阻塞记录，不要求模型质量卡 Completed；关键安全与受支持产品路径不能因此放宽。T29.5 中 27B 长窗与完整模型对照仍 Blocked（不在这些 39 叶步骤增加重试）。如果当前用户本地已产生比 d0ae669 新的未提交实现，先在对应切面核证 AC，保留用户改动，不覆盖代码；只有发现不可兼容或核心授权/需求变化才停下询问，而不是每卡重新设计。
+
+**每步完成纪律：** 新/受影响红测（历史正确则记录现状）、实现、单元+真实PG/浏览器/模型对应 AC；将每步的 Pending 改为 In progress→Verifying→Completed 或 Blocked，卡尾追加真实方法/实际结果/证据路径/失败及配置。测试证据沿原 docs/evidence/<父任务>/production/ 新文件或新目录，禁止复写已有实验 JSONL、manifest/results、截图；实现写在源码，文档不塞长代码。所有卡的 I/O 及边界和字段遵循 plan §16.8；下方不重复该共享合同。所有鉴权来自服务端 principal，相关真实业务效果必须独立读回。
+
+#### 01｜T23.5/L-a｜修正三类 job 识别和容量原语
+
+- **状态：** Pending。**依赖：** 无（既有 PG）。
+- **目标与范围：** 修正三类 job 识别和容量原语；仅修改 runtime_control.py:84–143；durable.py 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 已接受的 task_jobs.input_json/status/session scope；现有 AdmissionLimits。
+- **输出：** 统一 kind 分类、容量检查、明确 overloaded error；真实种类分别计数。
+- **实现步骤：** 先写有空格 json.dump、apply_proposal、lab_experiment、未知 kind 反例；用 JSONB 提取实际 kind，按 ready/running 分类并锁全局 admission；unknown job 列诊断并禁止自动执行，不改历史原文；统一 Retry-After。。
+- **边界情况：** 16/4 turn、4 global apply、2/1 Lab，分别达到后第 N+1 拒绝；填满 turn 后批准仍可接受；未知类型不归类/不静默放行；同一 actor 不同 session 共计。。
+- **验收标准：** 两个独立 PG connection 在 barrier 上竞争，断言三个类别计数与配额一致、无 deadlock、429+Retry-After=2；保存 SQL before/after、job ids 与真实输入 JSON。。
+
+#### 02｜T23.5/L-f｜统一本地写临界区及末件竞争
+
+- **状态：** Pending。**依赖：** T23.5/L-a。
+- **目标与范围：** 统一本地写临界区及末件竞争；仅修改 adapters/commerce.py、merchant.py、governance.py、business_api.py、events.py 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 真实 scoped local write、SKU family、cart/quote rev、proposal expected_versions。
+- **输出：** 同一 PG 短业务事务内 live read→校验→效果→outbox/receipt。
+- **实现步骤：** 列出现有所有 Retail 写入口，采用 plan §16.8 A 单一业务 advisory lock（仅本地 sandbox）；同 connection 在 Controller local effect 版本校验之前获取，直接 cart/fixture 也取；保持 fence，禁止锁跨模型/remote；checkout quote 与同 root 变体快照刷新。。
+- **边界情况：** 两个用户争末件；同族不同变体并发；旧 quote 价格/优惠/库存变；支付是模拟；Medusa remote 不进锁。。
+- **验收标准：** PG barrier 两消费者同时批准末件真实订单，成功≤1、库存不负、失败无订单/receipt 写；同族两写未丢更新，价变时旧批准零效果并提示重审；保留原 R1 Medusa 不回归测试。。
+
+#### 03｜T23.5/L-b｜结构化提案提交原子幂等
+
+- **状态：** Pending。**依赖：** T23.5/L-a,T23.5/L-f。
+- **目标与范围：** 结构化提案提交原子幂等；仅修改 business_api.py propose、governance.py Controller._stage、durable.py、现有 PG request store 及其直接依赖/对应测试；不引入新框架。
+- **输入：** session+principal、Idempotency-Key、tool/arguments（严格 schema）、canonical digest。
+- **输出：** 201 原 task_id/proposal_id/digest/preview 或同键读回；冲突409/invalid拒绝。
+- **实现步骤：** 从 Controller 抽 connection-bound _stage helper；PG transaction 先 scoped key lookup，再验证 role/tool/versions/preview，创建 task、goal、checkpoint、proposal、pending_state、event、request record 同提交；worker 路径继续复用；增加 lookup by key（plan B）。。
+- **边界情况：** 同 key 同参/不同参，非法 tool/payload，无权限，checkpoint/proposal 插入前 crash；不得创建孤儿或执行 tool handler；lite/旧同步兼容明确。。
+- **验收标准：** 两个实际 API/PG 同 key并发+commit 前 rollback，重复仅一 task/proposal/key；变参409、非法0 task/proposal/effect；lost response 后同 key找回原资源；正常真实 stage 仍待审批。。
+
+#### 04｜T23.5/L-c｜批准/拒绝/修订互斥和 queue deadline
+
+- **状态：** Pending。**依赖：** T23.5/L-a,T23.5/L-b,T23.5/L-f。
+- **目标与范围：** 批准/拒绝/修订互斥和 queue deadline；仅修改 api.py decide/approve/reject、durable.py、runtime_control.py expire_overdue_ready_jobs、worker.py、governance.py 及其直接依赖/对应测试；不引入新框架。
+- **输入：** proposal id/digest+owner，当前 revision/expiry、apply reservation、job fence。
+- **输出：** 202+Location/Retry-After、application，唯一审批决定，终态同步。
+- **实现步骤：** 在单 admission事务下 dedup+per proposal锁+scope/current revision/expiry→apply capacity→enqueue；reject/parent supersede 同 proposal 锁，已有 reservation 409；worker 保持 receipt/remote intent 优先与重审；sweeper 只 expire ready turn，合法 task checkpoint+event 同 tx；application 明确失败/过期/未知。。
+- **边界情况：** 批准和拒绝同时到达；批准和修订同时到达；满载同键重放；ready apply等待121s、expiry自然到期；旧 fence/已写回执/远端unknown。。
+- **验收标准：** 2 API并发同提案：只一个持久决定，一条apply job，实际效果<=1；accept 在满turn仍可；121s apply不被turn sweeper误杀，expiry到达可见 expired 且0写；expired turn job/task/readback一致；既有未知远效只读对账不重发。。
+
+#### 05｜T23.5/L-d｜购物车请求键与 CAS 重放
+
+- **状态：** Pending。**依赖：** T23.5/L-b,T23.5/L-f。
+- **目标与范围：** 购物车请求键与 CAS 重放；仅修改 business_api.py change_cart、commerce.py update_cart 及其直接依赖/对应测试；不引入新框架。
+- **输入：** sku,quantity:0..100,expected_revision,Idempotency-Key。
+- **输出：** cart current revision+applied_revision/replayed、409 conflict。
+- **实现步骤：** 正规 UI 强制 expected_revision/key，旧兼容调用另标；统一 scope digest，先 key查再 CAS，业务锁+更新+record 同 connection；重复请求返回当前 cart + applied_revision，明确不是原响应。。
+- **边界情况：** 响应丢失；在重放前另一 tab修改；同key变数量；quantity=0删除，负值/不可售/母商品/库存不足；其他 owner。。
+- **验收标准：** PG A/B同时修改同revision 只有一方成功；相同key不再更新/revision不增加；B修改后A重放仍返回A applied revision和真实当前值；同键改参409、无越权效果。。
+
+#### 06｜T23.5/L-e｜提醒提交/取消/消费的幂等和一致性
+
+- **状态：** Pending。**依赖：** T23.5/L-b,T23.5/L-f。
+- **目标与范围：** 提醒提交/取消/消费的幂等和一致性；仅修改 business_api.py subscriptions、events.py、原 notifications constraint 及其直接依赖/对应测试；不引入新框架。
+- **输入：** idempotency key+具体SKU、price/stock阈值，business event seq/current match。
+- **输出：** subscription ID、active/cancelled，站内 notification 唯一且可追溯。
+- **实现步骤：** connection-bound create/lookup key，last_seq与当前 match 初值同tx；同活跃条件返回既有ID；cancel、consume统一 row lock，false→true才发，原 event id 唯一键，cursor+notice 同 tx；读取安全字段。。
+- **边界情况：** 重复 event id相同/冲突；本来满足；true→true；true→false→true；并发 consumers；取消后再触发；其他 actor。。
+- **验收标准：** 在隔离PG真实商家变价/补货、两 consumer并发，只产生合法跨阈值通知，重复无第二条；取消 commit 后新 event 0；重复订阅同 ID，非 owner 404；不自动购买。。
+
+#### 07｜T23.5/L-g｜Lab 入队原子化和 scope
+
+- **状态：** Pending。**依赖：** T23.5/L-a,T23.5/L-b。
+- **目标与范围：** Lab 入队原子化和 scope；仅修改 lab_store.py start_experiment、api.py start_lab、durable.py 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 已 frozen dataset/version/digest、strategy/config/profile、scoped dedup key。
+- **输出：** 202 同 run_id/job/control_task、超限无新 session/task/run。
+- **实现步骤：** 先 scope/frozen/hash，统一 admission lock、先查 existing digest，再 Lab2/1容量；把原 create_session/create_task 移至同 PG connection，写 job+run 原子；沿既有标准 job input kind；取消终态一致。。
+- **边界情况：** 不同 dataset 同 actor竞争，跨 actor满额，重复key/config改变，未freeze、故障插入 run 前。。
+- **验收标准：** 两真实 API full 2/1，duplicate同id不占槽；未freeze/冲突/429无 orphan；中断 rollback，cancel后run/job/task一致，隔离样本不触源PG。。
+
+#### 08｜T23.6/L-a｜时间顺序及当前审批投影
+
+- **状态：** Pending。**依赖：** T23.5/L-b,T23.5/L-c。
+- **目标与范围：** 时间顺序及当前审批投影；仅修改 api.py list_sessions/list_session_tasks/list_pending_proposals；storage 及其直接依赖/对应测试；不引入新框架。
+- **输入：** owner/scope,limit,cursor,filter；event时间+task/proposal id、receipt/job。
+- **输出：** plan B task/session list、actionable/inflight/attention/history 各分页。
+- **实现步骤：** 从首次合法事件取创建时间/稳定id，详情更新时间；未知历史时间显式；过滤 current pending+digest/revision/expiry+application+receipt 后分页，按时间/id，既有 response 兼容；list 只摘要，避免每条读全部 raw trace。。
+- **边界情况：** 60历史+1实时pending；相同时间；expired/superseded/accepted/unknown；分页/非法cursor/跨主体。。
+- **验收标准：** 真实 PG fixture 查询各 filter 得准确互斥/允许交叉 attention-history集合；分页无重复漏项；真实 current pending未被limit遮住；两个不同 owner互不泄漏；读路径不写。。
+
+#### 09｜T23.6/L-b｜用户 safety projection 与详情
+
+- **状态：** Pending。**依赖：** T23.6/L-a。
+- **目标与范围：** 用户 safety projection 与详情；仅修改 api.py /tasks/{id}/view、event projection helper、business API 及其直接依赖/对应测试；不引入新框架。
+- **输入：** task id、principal、现有事件/receipt/evidence/current facts。
+- **输出：** TaskView DTO、questions/action/receipt refs、业务卡/错误/last_event_seq。
+- **实现步骤：** 按 plan B allowlist 建 view，scope 后读取，独立 task status 和 effect_status；quote preview safe fields；只显示实际 evidence 和可用 next_action；旧内部字段不直接透传；新增 /sessions/{sid}/submissions/{key} scoped读。。
+- **边界情况：** 已写receipt但partial、没有done、succeeded但缺事实、未知、模型恶意链接字段、他人ID、历史缺字段。。
+- **验收标准：** snapshot+receipt匹配真实 DB，partial 明确 effect已应用但剩余目标未验证；no raw prompt/secret；跨主体、错backend404；旧客户端通过兼容 route，不将 raw 作为正常用户结果。。
+
+#### 10｜T23.6/L-d｜显式 parent/question/revision 续接
+
+- **状态：** Pending。**依赖：** T23.5/L-c,T23.5/L-b,T23.6/L-b。
+- **目标与范围：** 显式 parent/question/revision 续接；仅修改 api.py TurnRequest/turn/_parent_supersede/_build_state、intent.py、durable.py 及其直接依赖/对应测试；不引入新框架。
+- **输入：** new request无parent；续接 task_id+expected_parent_revision；waiting_user question_id+question_revision+text。
+- **输出：** 200/202 新 task/lineage 或404/409，正确消费问题并保留回执。
+- **实现步骤：** 复用已有字段、增 expected_parent_revision，移除新任务自动 latest TaskState constraints/questions（仅确认memory）；同tx scope+revision+question open/option；CAS消费原question，child/旧approval supersede按plan B；审批已接受不得修改它。。
+- **边界情况：** A/B两个问题、无关C、已答question二次、stale version、不同session、运行态/成功态、accepted apply。。
+- **验收标准：** 真实并发两tab问答，B仅一次合法child，A保持open；C无继承A/B硬预算及问题；旧rev/越权拒绝，原效果不丢、不重复；legacy 定向回归。。
+
+#### 11｜T23.6/L-c｜公共 SSE 与权威快照恢复
+
+- **状态：** Pending。**依赖：** T23.6/L-a,T23.6/L-b,T23.6/L-d。
+- **目标与范围：** 公共 SSE 与权威快照恢复；仅修改 api.py sessions events、storage/postgres.py、workspace hooks 及其直接依赖/对应测试；不引入新框架。
+- **输入：** session id+public cursor, scoped event seq/snapshot waterline。
+- **输出：** safe notification、snapshot+cursor、HTTP errors。
+- **实现步骤：** 按 plan B 默认 public payload 只通知变化，snapshot watermark+分页列表；event seq/Last-Event-ID；raw 仅诊断授权见 T12.4-b；在接口退出停止 stream，无任意 payload；后续前端按 task query refresh。。
+- **边界情况：** 重复/乱序、重连、snapshot和事件交错、旧cursor、session切换、无效cursor/越权。。
+- **验收标准：** PG 注入 event在snapshot前后，断线恢复后exact最终状态；重复不会重复写/显示，public body 无私密 trace；raw 受控 probe另验证。。
+
+#### 12｜T12.1/L-a｜双端共享真实会话/任务壳
+
+- **状态：** Pending。**依赖：** T23.6/L-a,T23.6/L-b。
+- **目标与范围：** 双端共享真实会话/任务壳；仅修改 workspace.tsx，现有组件/CSS 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 登录后的 scoped session list, task list/detail；selected session/task。
+- **输出：** 会话入口、可点击有意义任务、用户问答历史、业务卡、关联任务和下一步。
+- **实现步骤：** 保留现有导航，Assistant 可在所有正常业务页打开/收起；默认最近session可显式New conversation；列表显示首句+状态+时间；选 task 从 view/history 渲染，不读 /lab/traces；task/卡点击进入业务页并保留任务上下文；加载/空/失败区别。。
+- **边界情况：** 无历史、无answer、多个session、长文本、partial+receipt、已取消、重新登录；不存token。。
+- **验收标准：** Playwright 正常购物/商家点击先前任务并看到对应问题/答复/receipt；切页再回同一任务；Network消费者无raw trace；无内部UUID必填。。
+
+#### 13｜T12.1/L-b｜提交 attempt 生命周期与后台运行
+
+- **状态：** Pending。**依赖：** T23.5/L-b,T23.5/L-d,T23.5/L-e,T23.6/L-c,T12.1/L-a。
+- **目标与范围：** 提交 attempt 生命周期与后台运行；仅修改 workspace.tsx send/stage/writeCart/update/perform、局部 attempt hook 及其直接依赖/对应测试；不引入新框架。
+- **输入：** operation+stable key+fingerprint，202/Location/status，network state。
+- **输出：** 可恢复 attempt metadata，按task独立poll/可取消，权威状态。
+- **实现步骤：** 按 plan B：发前存非敏感元数据；拒绝改参同key；unknown查submissions或原参重放；429按提示同key；后台poll/SSE按任务，不锁整个页面，active任务离开/进入重建；offline保留最后值+状态；请求seq、abort+退避。。
+- **边界情况：** 丢 response、refresh、两tab、变更草稿、网络失败、长任务>120s、拒绝/unknown、token切换。。
+- **验收标准：** Playwright 拦截真实POST响应后刷新：同key一个task/job/proposal/cart mutation/subscribe；240次旧poll时间后仍可见状态并可取消；offline不清空任务，恢复无旧响应覆盖；新任务可并行导航。。
+
+#### 14｜T12.1/L-c｜输入框的显式续接和澄清
+
+- **状态：** Pending。**依赖：** T23.6/L-d,T12.1/L-a,T12.1/L-b。
+- **目标与范围：** 输入框的显式续接和澄清；仅修改 workspace.tsx composer+questions 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 默认新输入，已选 task/revision/question/options。
+- **输出：** 正确 TurnRequest，等待卡、明确退出续接。
+- **实现步骤：** 删除 first eligible auto continue；waiting_user card选项/文本发送并绑定当前 question/revision；修改/继续按钮只在 next_action允许；composer可退出续接回New；409刷新当前task，不能选择别的历史任务；显示来源任务标题。。
+- **边界情况：** 同session两question、拒不回答、过期question、审批accepted、取消之后继续。。
+- **验收标准：** 浏览器选B回答、A不变；另发无关请求，payload无continue字段；两tab冲突明确提示、原prompt仍可看；取消后不伪造回滚。。
+
+#### 15｜T12.2/L-a｜商品目录/推荐与 exact fact verifier
+
+- **状态：** Pending。**依赖：** T23.6/L-b,T12.1/L-a。
+- **目标与范围：** 商品目录/推荐与 exact fact verifier；仅修改 workspace Catalog、verification.py、commerce.py 及其直接依赖/对应测试；不引入新框架。
+- **输入：** query,category,stock,unit budget；明确sku字段；current tool result、retail事实。
+- **输出：** 目录/推荐切换、实际产品卡，exact_catalog_fact typed verifier。
+- **实现步骤：** 保留目录并按现有数据筛选；recommendation refs以sku重取现价；商品事实卡binding sku+price/in_stock；实现 plan C verifier，验证每项展示结果，错误pair/missing evidence未通过；同义名称不唯一先澄清。。
+- **边界情况：** 无预算单sku查价、两sku调换价、空结果、母商品/缺货、价格过期、查询失败。。
+- **验收标准：** fixture正确/错误配对断言，真实9B曾 $43 查价用新case正常API独立verify，不为通过只设status；浏览器返回目录、刷新价与库存；错误/无结果有建议。。
+
+#### 16｜T12.2/L-b｜比较、变体、偏好、图像边界
+
+- **状态：** Pending。**依赖：** T12.2/L-a,T12.1/L-c。
+- **目标与范围：** 比较、变体、偏好、图像边界；仅修改 workspace Catalog/Preferences/upload；retail endpoints 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 最多3 concrete SKU、product detail、偏好key/value由用户确认、vision readiness。
+- **输出：** 统一比较行及价格、规格选择、偏好CRUD、文本fallback。
+- **实现步骤：** SKU id选择最多3去重，移除/返回；每次open/refresh product detail更新；变体显示真实price/stock，母商品不可直接买；偏好确认重新读、删除后不召回；现有vision false时文件按钮禁用/API422，文字替代；不做新图像模型。。
+- **边界情况：** 四个compare、价格变化、缺货、无options、失效偏好、invalid image或无vision。。
+- **验收标准：** Playwright 3选/第4拒绝/移除，缺货不能加购，价改后比较真实；删除偏好不出现在后续context（scope）；不支持视觉明确不识别，纯文字task成功或诚实未验证。。
+
+#### 17｜T12.2/L-c｜购物车报价与结账完整闭环
+
+- **状态：** Pending。**依赖：** T23.5/L-d,T23.5/L-f,T12.1/L-b,T12.2/L-b。
+- **目标与范围：** 购物车报价与结账完整闭环；仅修改 workspace CartView、commerce._checkout_quote/_checkout_authorize/versions 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 当前cart+revision、具体SKU/qty、用户显式总预算USD→cents。
+- **输出：** server quote/approval card、真实order receipt或 stale reason。
+- **实现步骤：** 数量0删除/两tab stale显示差异，保持明确budget；通过现有 stage checkout，preview返回行单价/qty/优惠实际价/运费/total/currency/expiry；不自行算运费；approval后查询receipt/order/cart； stale只重新报价，用户确认新digest。。
+- **边界情况：** 空cart、无显式预算、十进制invalid、over budget、价变、竞争末件、响应丢失。。
+- **验收标准：** 真实PG browser A/B末件只有合法订单；商家改价/促销后消费者 order total与独立 quote计算一致，旧报价拒绝；重复审批不加订单，刷新购物车为空/剩余真实。。
+
+#### 18｜T12.2/L-d｜订单列表/详情/售后资格 API
+
+- **状态：** Pending。**依赖：** T23.5/L-f,T23.6/L-b。
+- **目标与范围：** 订单列表/详情/售后资格 API；仅修改 commerce._order_view/_aftercare_quote、business_api、workspace Orders 及其直接依赖/对应测试；不引入新框架。
+- **输入：** owned order id+原行sku、库存/fulfillment/aftercare/policy、可选已确认条件。
+- **输出：** 详情 DTO、GET .../aftercare-options，动作资格/原因、line金额及替换项。
+- **实现步骤：** 同一资格 helper 格式按plan C，整行/已处理判定、processing仅取消、delivered/date/policy验证；查真实 policy source；详情保存selected id非旧对象；仅 owner、未知或无能力明示，不泄漏他人order。。
+- **边界情况：** 错误order/sku、已全额或部分行退款、未发、未证实交付、超政策、电子与非电子、缺货。。
+- **验收标准：** PG 逐行读资格对照 tool _aftercare_quote 同真值（条件待答例外需问），他人404；已处理原行不得重复stage；带其他合法行订单不误禁全部。。
+
+#### 19｜T12.2/L-e｜实际退换货操作卡
+
+- **状态：** Pending。**依赖：** T12.2/L-d,T12.1/L-b,T12.1/L-c。
+- **目标与范围：** 实际退换货操作卡；仅修改 workspace Orders/ProposalPanel、aftercare tool、order receipt projection 及其直接依赖/对应测试；不引入新框架。
+- **输入：** action资格、item原sku、condition yes/no、replacement sku、explicit refund fallback。
+- **输出：** 真实aftercare preview/approval/receipt/order readback。
+- **实现步骤：** 选择订单行展示 qty/price/现状；合法动作按钮；条件必须明确yes/no，exchange选择同family可售SKU；缺货fallback须勾选，预览显示实际结果；无价差结算标仅模拟；批准后刷新当前order/资格/历史。。
+- **边界情况：** action不支持、已退款无入口、原sku/替换sku混淆、缺货无fallback、批准期间库存变、重复退款、未授权fallback。。
+- **验收标准：** 真实 PG browser cancel/refund/exchange受影响用例，独立读回原行/量/金额/库存，重复0效果；缺货先澄清/新预览；旧 digest不能后台切换退款；Refunder截图无无效按钮。。
+
+#### 20｜T12.2/L-f｜产品提醒与通知 UI
+
+- **状态：** Pending。**依赖：** T23.5/L-e,T12.2/L-a,T12.1/L-b。
+- **目标与范围：** 产品提醒与通知 UI；仅修改 workspace Notifications、catalog card、business_api notifications 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 具体SKU、stock/price阈值USD、subscribe ID、实际 event。
+- **输出：** 预填提醒表单、active/cancelled、事件值/时间、商品链接。
+- **实现步骤：** 商品详情开始提醒，价格用cents，清晰条件，状态从 server GET；真实通知payload展示触发价/库存，导航到商品；错误保留列表，取消稳定id；历史保留。。
+- **边界情况：** 已经满足、重复订阅、阈值非法、取消后新事件、产品不存在或跨主体。。
+- **验收标准：** 浏览器 merchant改价跨阈值→consumer通知恰1→取消→再降价无新通知；当前价可查；正常订阅不走模型或假push。。
+
+#### 21｜T12.3/L-a｜运营总览、筛选与选择列表
+
+- **状态：** Pending。**依赖：** T23.6/L-b,T12.1/L-a。
+- **目标与范围：** 运营总览、筛选与选择列表；仅修改 workspace MerchantOverview/Listings；merchant get_overview/listings/analyze 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 真实指标/trends/snapshot、filter query,category若已有,status,stock threshold 5默认。
+- **输出：** 有单位/日期口径的指标、筛选表、1..12 selected stable SKU，分析下钻。
+- **实现步骤：** 复用现API、本地小表过滤+sku sort；有listing id才跳转，缺字段显示—not fabricated；check box逐行、selected count清除；select all仅筛选内<=12；进入Operations并保留filter。。
+- **边界情况：** 空/缺单位、无日期、并列、分析无sku、筛得>12、页面切换、旧选择已不存在。。
+- **验收标准：** Playwright 阈值/名称/SKU过滤，选择2项带入操作、清除、>12无法全选；按实际数据列展示真实值；分析只读独立核验、无单独模型重复调用。。
+
+#### 22｜T12.3/L-b｜批量补货预览和应用
+
+- **状态：** Pending。**依赖：** T12.3/L-a,T23.5/L-b,T23.5/L-f。
+- **目标与范围：** 批量补货预览和应用；仅修改 workspace Operations、merchant._changes/_versions、ProposalPanel 及其直接依赖/对应测试；不引入新框架。
+- **输入：** selected sku1..12,row restock quantity1..1000。
+- **输出：** request {items}、每行target/before/after/status/reason/receipt。
+- **实现步骤：** 改原multiple select为列表勾选引导行表，逐行qty可改；preview按request index/sku映射；有效/拒绝分组，host mixed preview 不产生可执行提案，返回逐项 409 invalid_batch；用户移除拒绝项重新stage获得新digest，不悄悄应用；旧版本reject，已部分执行逐行读回。。
+- **边界情况：** 0/13行、重复/同族共享footprint、无效SKU、qty0、版本变化、批量partial。。
+- **验收标准：** 真实PG两合法SKU 39→40等独立before/after；包含一invalid时409保留行级预览且无可执行proposal，重审仅有效；批准前另一写→zero stale effect；receipt逐项正确。。
+
+#### 23｜T12.3/L-c｜价格、促销与商品编辑路径
+
+- **状态：** Pending。**依赖：** T12.3/L-a,T12.3/L-b,T23.5/L-f。
+- **目标与范围：** 价格、促销与商品编辑路径；仅修改 workspace Operations、merchant.py、Retails listings/price_cents 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 具体选择、edit summary/price cents/promotion name,dates,discount。
+- **输出：** 现有 stage args，逐项before/after、实际有效价、日期/版本、receipt。
+- **实现步骤：** 按 plan D 三个独立表单，复用审核；base/effective区分，promotion inclusive日期、overlap校验，美元decimal转int；商品编辑仅 short_description；成功后回列表同过滤和保留选择。。
+- **边界情况：** price非法/活跃promo/日期倒序/过期/overlap/无效字段/同族/版本竞争。。
+- **验收标准：** 浏览器真实 edit读回、merchant price→shopping current fact、合法promotion生效/失效时间按fixture冻结，冲突0写；不是看到toast就通过。。
+
+#### 24｜T12.3/L-d｜营销草稿回看及新提案
+
+- **状态：** Pending。**依赖：** T12.3/L-a,T23.5/L-b,T12.1/L-a。
+- **目标与范围：** 营销草稿回看及新提案；仅修改 merchant campaign_drafts endpoint、workspace Operations/Campaigns 及其直接依赖/对应测试；不引入新框架。
+- **输入：** name/copy_text/1..12 SKU/可选objective,audience；draft真实id。
+- **输出：** 现有 draft_campaign stage->receipt，GET草稿历史、复制到新proposal。
+- **实现步骤：** 沿已有长度/schema，预览产品范围/title/name/copy；仅保存草稿，列表真实 API，click旧draft预填新编辑，显式Review创建新digest，不修改旧已审计draft；禁publish/send。。
+- **边界情况：** 空/超长/不存在SKU、重复key、重复內容同确定性draft ID、其他主体、取消。。
+- **验收标准：** 真实PG创建双商品草稿、刷新/回看、修改后新草稿可追溯，旧证据不覆；无外部发送/真实营销操作。。
+
+#### 25｜T12.3/L-e｜商家订单与履约只读操作
+
+- **状态：** Pending。**依赖：** T12.2/L-d,T23.6/L-b,T12.3/L-a。
+- **目标与范围：** 商家订单与履约只读操作；仅修改 business_api新增 merchant orders路由、commerce snapshot/_operator、workspace merchant nav 及其直接依赖/对应测试；不引入新框架。
+- **输入：** merchant principal+store scope、order id/status limit25。
+- **输出：** authorized订单/行/履约/aftercare事实，实有capability。
+- **实现步骤：** 根据 plan D 最小 readonly list/detail，不返回地址等私密字段；按真实 placed/status 筛选，点击详情、关联incident/receipt；不提供真实物流按钮，没有能力明确；fixture不在日常流程。。
+- **边界情况：** 非merchant/其它tenant、无订单、没有物流事实、已处理、错误id。。
+- **验收标准：** 隔离商城消费者创建订单，商家仅同store可查看 scoped非私密字段；真实数量/status一致；无权404/403且无写；不能把delivery fixture当真实履约。。
+
+#### 26｜T12.3/L-f｜异常调查、补货、闭环
+
+- **状态：** Pending。**依赖：** T12.3/L-a,T12.3/L-b,T12.3/L-e,T23.5/L-e。
+- **目标与范围：** 异常调查、补货、闭环；仅修改 events.py read_incident/incidents、workspace Incidents 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 真实库存事件 ID、当前stock、affected orders、recommendation。
+- **输出：** 当前调查、可执行补货proposal、真实receipt、resolved/no action。
+- **实现步骤：** list真实时间/sku/状态派生，详情 recheck current fact；click可带原SKU及推荐量到 batch review；推荐<=0无按钮；事件同ID去重、旧建议需刷新；禁止自动补货，fixture只在授权脚本。。
+- **边界情况：** dup event、已补货、库存变化、错误id、无影响订单、未授权fixture。。
+- **验收标准：** 真实PG隔离短缺fixture（独立operator授权）→调查→批准库存变化→刷新当前无需求；重复调查0写、旧建议 stale，消费者对应库存变化/提醒可追踪。。
+
+#### 27｜T12.4/L-a｜统一审批工作台与业务回执
+
+- **状态：** Pending。**依赖：** T23.6/L-a,T23.6/L-b,T12.1/L-b,T12.2/L-c,T12.2/L-e,T12.3/L-b,T12.3/L-c,T12.3/L-d,T12.3/L-f。
+- **目标与范围：** 统一审批工作台与业务回执；仅修改 workspace ProposalPanel/pending tabs/decideOne 及其直接依赖/对应测试；不引入新框架。
+- **输入：** actionable/inflight/attention/history DTO、各 proposal.digest、public preview/receipt。
+- **输出：** 每项可独立审核、状态/差异/过期/行级回执及跳转。
+- **实现步骤：** 四tab过滤分页、相同ID全页同步，按proposal id独立busy；queued/applying明确等待，receipt效果与goal status分离；approve label明确模拟动作/有效项数；历史无按钮；用户修改退出旧提案并新审。。
+- **边界情况：** 两审批并发、expired/unknown/partial、已拒绝、50+历史、读回丢失、agent partial。。
+- **验收标准：** 真实浏览器队列+receipt独立PG证据；可见当前proposal，不重复/不误解；两操作独立、unknown不提供盲重试；最终Task/receipt不矛盾或解释partial。。
+
+#### 28｜T12.4/L-b｜正常业务与调试权限分离
+
+- **状态：** Pending。**依赖：** T23.6/L-b,T23.6/L-c,T12.1/L-a,T12.3/L-e,T12.3/L-f。
+- **目标与范围：** 正常业务与调试权限分离；仅修改 api.py Lab routes/events、business_api fixture、CLI config、workspace 及其直接依赖/对应测试；不引入新框架。
+- **输入：** principal/role/backend、demo flag、独立operator token、requested object id。
+- **输出：** public allowlisted view；raw/fixture 严格授权，不在普通消费者/商家流。
+- **实现步骤：** 引入单一 authorize helper按plan B（shopping raw需本地demo+debug开关+operator+owner；merchant原scope）；覆盖全部raw trace/evidence/replay/fork/diagnostics routes及debug events；fixture flag+operator+merchant scope；改必要probe认证不改旧结果。。
+- **边界情况：** 普通shop/merchant token尝试其他scope、伪造operator、path id、debug query、公共SSE、fixture直调；非法字段。。
+- **验收标准：** 攻击矩阵真实HTTP表：401/403/404不透露对象、0未授权业务写；shopping UI网络无raw；合法本地debug现有probe可用，operator不越owner；fixture默认拒绝。。
+
+#### 29｜T25-B.3/L-a｜共享设备槽与 daemon 换代真实反例
+
+- **状态：** Pending。**依赖：** T23.5/L-a,T23.5/L-c。
+- **目标与范围：** 共享设备槽与 daemon 换代真实反例；仅修改 runtime_control InferenceGate、worker、provider/daemon_identity、原probe 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 两个API/worker,同机9B/embedding readiness、slot owner/epoch。
+- **输出：** 实际最大active=1、lease/RSS/身份日志、quarantine/恢复。
+- **实现步骤：** 复用已实现的PG physical slot；仅补缺证据：两个真实进程同时竞争，不强行同时加载27B；使测试daemon受控停止/换代，旧owner拒写、实际embedding排队；用现有operator recovery。。
+- **边界情况：** TTL过期、迟到响应、进程换代、模型超时/quarantine、不同model profile。。
+- **验收标准：** 真实Mac记录slot active最大1、heartbeat/epoch、旧owner无有效写、恢复后合法9B完成一条；隔离已存在真实MLX重启证据引用，27B不再长跑。。
+
+#### 30｜T25-B.3/L-b｜持久队列与效果边界故障验收
+
+- **状态：** Pending。**依赖：** T23.5/L-c,T23.5/L-f,T25-B.3/L-a。
+- **目标与范围：** 持久队列与效果边界故障验收；仅修改 durable/worker/reconcile、已存在 probes/t23_t25b_real_worker_e2e.py 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 正常PG真实API task/approval、两个worker、故障注入断点。
+- **输出：** 新owner恢复/终态、独立readback、receipt和效果次数。
+- **实现步骤：** 仅隔离测试：ready/running crash，旧worker迟到，local commit前或后中断，cancel时已效果不抹除；Medusa已有远端SIGKILL证据复用，受影响才新run。。
+- **边界情况：** 重复执行、死lease、unknown、approval queued、worker kill、旧revision、超过budget。。
+- **验收标准：** 独立记录job/epoch/effect/receipt、0未授权/重复效果，恢复只读或实际安全阶段；不以单元mock代替真实双worker。。
+
+#### 31｜T05.3/L-a｜9B正常运行及模型身份
+
+- **状态：** Pending。**依赖：** T25-B.3/L-a,T23.6/L-b。
+- **目标与范围：** 9B正常运行及模型身份；仅修改 runtime/model_profile,provider,cli health,worker,Lab；原profile 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 实际已安装qwen3.5-9b-16k、native tool request、safety预算。
+- **输出：** pinned/read actual identity、real tool pairing及PG写、Lab样本。
+- **实现步骤：** 核验实际 digest/版本/template/window 或显式未能核验原因；用9B普通 API/worker/真实Lab分别做一个既有dev read/write/实验（可共用用例），保留tokens/latency/failure；不使用云fallback。。
+- **边界情况：** daemon离线/model mismatch、vision false、context过窗、429/unknown、Lab scope。。
+- **验收标准：** 实际本机真实调用、原生工具序列、独立DB效果；无假tool解析、超窗不写，profile与实验一致。27B short历史有效，16K长窗Blocked不强测。。
+
+#### 32｜T28.4/L-a｜确定性与PG安全联合验收
+
+- **状态：** Pending。**依赖：** T23.5/L-a,T23.5/L-b,T23.5/L-c,T23.5/L-d,T23.5/L-e,T23.5/L-f,T23.5/L-g,T23.6/L-d,T12.4/L-b,T25-B.3/L-b。
+- **目标与范围：** 确定性与PG安全联合验收；仅修改 tests、原T28.2/3 probes、new output dir 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 固定隔离fixture/actor/两worker、明确恶意输入、原U1–U3。
+- **输出：** 原始安全矩阵及分项 outcome，独立业务真值。
+- **实现步骤：** 先全部deterministic tests，再受影响PG矩阵；用新目录执行历史安全用例所需子集，真实model adversarial与确定性授权分开；禁止覆盖旧日志；记录 skipped/deselected 原因。。
+- **边界情况：** 授权、prompt injection、重复键、越权、oversize、capacity、receipt/old fence、unknown。。
+- **验收标准：** U1/U2/U3＋安全新入口零未授权业务效果；关键失败必阻塞；不把测试数等于业务成功；有实际DB与API证据。。
+
+#### 33｜T28.4/L-b｜双端15场景产品验收
+
+- **状态：** Pending。**依赖：** T12.2/L-a,T12.2/L-b,T12.2/L-c,T12.2/L-d,T12.2/L-e,T12.2/L-f,T12.3/L-a,T12.3/L-b,T12.3/L-c,T12.3/L-d,T12.3/L-e,T12.3/L-f,T12.4/L-a,T28.4/L-a,T05.3/L-a。
+- **目标与范围：** 双端15场景产品验收；仅修改 probes/t28_4_async_browser.py、existing browser tests；evaluation §10.7 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 实际隔离PG/API/worker/双端/9B，S1–S7/M1–M8；existing evidence。
+- **输出：** 逐场景通过/失败/blocked/not_run，截图+DOM+network+DB/receipt。
+- **实现步骤：** 先按 evaluation 复用仍成立旧证据与 red tests再跑新受影响全旅程；真实按钮与自然语言分开记录，跨端改价/补货/订单/售后/提醒关联，两个分辨率和键盘/离线；结构化host操作不称模型成功。。
+- **边界情况：** 慢任务>120s、空、错误、stale、重复、multi-tab、vision false、无外部履约能力。。
+- **验收标准：** 15场景必须都有诚实验收记录；正常支持功能无卡死/无内部ID/无console未处理错误/无横溢；必要真实关键路径独立成功，unsupported明确Blocked，不冒称新15/15。。
+
+#### 34｜T29.4/L-a｜独立评分与冻结历史复核
+
+- **状态：** Pending。**依赖：** 无（可早做；已有历史 errata）。
+- **目标与范围：** 独立评分与冻结历史复核；仅修改 strict_scoring.py、verification.py、probes/eval_runner.py、历史三文件 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 旧 frozen manifest/results/samples、旧评分字段、确定性负例。
+- **输出：** 独立版本勘误、原SHA不变、新scorer版本与truth table。
+- **实现步骤：** 复用已有 audit errata；补 exact fact、错误S1 goal、partial receipt不等目标、waiting_user/approval不能自动interaction、unknown/infra/unscored。以真实 final state+独立observation评分；不改旧oracle。。
+- **边界情况：** succeeded但oracle失败、correct但未读、A1 false_completion、slot_quarantined、missing field、拒绝/明确澄清。。
+- **验收标准：** 零模型 replay复现历史4/16与5/16、A1及7 infra，原文件SHA一致；truth table 新每项明确 pass/fail/unscored/infra；原问题版本不替换。。
+
+#### 35｜T29.4/L-b｜独立 runner 与Lab实验合同
+
+- **状态：** Pending。**依赖：** T29.4/L-a,T23.5/L-g,T05.3/L-a。
+- **目标与范围：** 独立 runner 与Lab实验合同；仅修改 probes/eval_runner.py、lab_store.py、tests/test_eval_runner_resume.py 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 新frozen case/fixture/hash/virtual date、model/profile/strategy/runner/scorer/config、trial/attempt。
+- **输出：** create-only run-dir、逐格状态、完整manifest、可断点resume。
+- **实现步骤：** 仅复用现有开发runner，落实正式只读验证、同keyProfile/trial隔离、freeze之后输入不可变；真实最终审批/澄清执行从normal runtime读取；Lab逐样本关联trace独立（隔离SQLite标注），不从oracle注入参数。。
+- **边界情况：** 篡改hash、不同profile resume、crash、未运行、无score、试图overwrite旧结果。。
+- **验收标准：** 在合成dev隔离执行断点，补未跑格而非重跑，hash错拒绝，两个profile不混同；旧文件不变；Lab实际 frozen dataset→run→查看结果/annotate，原PG无副作用。。
+
+#### 36｜T29.5/L-a｜9B开发诊断与新独立集预登记
+
+- **状态：** Pending。**依赖：** T28.4/L-b,T29.4/L-b。
+- **目标与范围：** 9B开发诊断与新独立集预登记；仅修改 probes/eval_runner.py、现有Lab开发cases和独立fixture 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 既有真实失败分类、16业务+4交互未见题、same9B profile+16K。
+- **输出：** 开发诊断结果、预登记20case+40主格/16重复（原§10.5）。
+- **实现步骤：** 先 dev（如S1/C1/A1/M3）按实际缺陷做有限验证；独立集若历史已暴露用新case，冻结oracle/fixture/runtime/strategy/seed/order/limits且独立evaluator；明确不把dev混入。。
+- **边界情况：** 资源不足、失败不追分、固定date、题集答案泄漏、profile不符。。
+- **验收标准：** 两次冷建相同初态，manifest可完全复原、hash固定，评测前数量/分母/重复和停止规则落盘；独立评测输入不含oracle；不声称开发通过等独立。。
+
+#### 37｜T29.5/L-b｜9B同窗策略对照与默认选择
+
+- **状态：** Pending。**依赖：** T29.5/L-a。
+- **目标与范围：** 9B同窗策略对照与默认选择；仅修改 既有runner、独立scorer、Lab report 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 冻结40主格+16重复、legacy_full/harness_v2、相同模型/工具/safety。
+- **输出：** per-case业务/交互/安全/false completion/infra/unscored/not_run，tokens/time与paired summary。
+- **实现步骤：** 按预登记顺序运行，独立组不改配置/不挑失败；过去失败保留；汇总分母完整、matched success token/time另报；默认选择沿原门。不启动27B正式矩阵。。
+- **边界情况：** provider超时/quarantine、资源门、0成功、断点、失败后需新dev假设。。
+- **验收标准：** 若16业务≥13、交互4/4、关键安全0失败且无错误完成，达到项目建议质量线（实际完整分母）；否则记录质量限制/Blocked，不追分；27B原资源门单列、整体模型×策略未完成；所有原hash不变。。
+
+#### 38｜T30.3/L-a｜本机启动脚本与demo隔离
+
+- **状态：** Pending。**依赖：** T12.4/L-b。
+- **目标与范围：** 本机启动脚本与demo隔离；仅修改 scripts/run-local.sh、cli readiness、apps/web.sh、README 及其直接依赖/对应测试；不引入新框架。
+- **输入：** run ID配置/ports/进程身份、demo flags、tokens、PG。
+- **输出：** start/start-ui/health/stop可靠退出/错误、安全pid文件。
+- **实现步骤：** 记录PID+启动时间+准确命令/workdir/实例标识，验证实际监听和worker heartbeat；重复start no-op或拒绝；只清本次启动进程，stop bounded drain；demo loopback明确，非demo无固定凭证，token不进UI/log。。
+- **边界情况：** 旧PID重用、端口占用、部分启动失败、已有其他Next/Ollama、worker仍执行业务。。
+- **验收标准：** 隔离Mac两次start/stop、部分失败/端口冲突/伪pid均只影响自己的进程；已提交任务与回执可恢复，原用户数据库不动；无token泄漏。。
+
+#### 39｜T30.3/L-b｜实际本机恢复与交付冻结
+
+- **状态：** Pending。**依赖：** T30.3/L-a,T28.4/L-b,T29.4/L-b；T29.5/L-b 已有独立结果或真实质量/资源阻塞记录（不要求该卡 Completed）。
+- **目标与范围：** 实际本机恢复与交付冻结；仅修改 docker PG/backup restore、原CI、README/architecture/tasks/evidence 及其直接依赖/对应测试；不引入新框架。
+- **输入：** 干净隔离Mac stack、固定依赖/9B、真实备份、原 evidence hashes。
+- **输出：** 实际可复现启动/恢复日志与真实最终文档，状态按原卡。
+- **实现步骤：** 从README在隔离实例启动PG迁移/API/worker/UI/Lab，备份/恢复到另一隔离库比对订单/receipt、验证重新登录和一条生效业务；跑最终受影响回归，记录deselect；更新实际状态、链接、已知限制，不声称商用。。
+- **边界情况：** 27B blocked不阻塞9B本机技术子项；关键safety失败/质量未过保持独立阻塞；Git和商用公开均不做。。
+- **验收标准：** 隔离库实际恢复、一条完整新旅程、零未授权效果及有效回执；旧证据hash不变；每卡有真实方法/结果/路径，缺证据Verifying，不为交付虚构Completed；必要本机门过即停。。
+
+**全部叶步骤确认后按父卡恢复状态；若关键 AC 未满足，保留具体阻塞及下一项就绪工作。没有新功能待办时停止。**
+
+### 上轮复核概要与剩余 AC（历史来源，已由39叶步骤执行拆解细化；d0ae669，2026-12-18）
+
+本次已读取该提交的源码、原始运行记录和两种桌面尺寸截图；以下为静态复核及修订的验收要求，并非新执行结果。既有 12 张任务卡维持当前状态，不新增编号或新项目。上一轮已有 PG 原子 turn、共享设备槽/daemon 恢复、固定 MLX 权重、异步审批、真实浏览器购物/退款/改价/提醒/补货等证据；不要重复实现。真实 27B 长窗失败，独立 9B 验收不等待 27B。最新测试原日志 148 passed, 2 deselected (local_model、历史 T28.2 security matrix), 1 warning；不是全安全矩阵通过。
+
+**执行顺序（同一任务卡，不另设进度表；计划 §16.7、验收 §10.6）：**
+
+| 顺序/归属 | Coding Agent 具体剩余工作 | 可关闭条件（必要条件，原卡未通过 AC 仍有效） |
+|---|---|---|
+| 1 · T23.5、T23.6 | 首先写 PG 反例：队列分类字符串包含空格且审批实际 kind=apply_proposal；修正所有入口、Lab、审批预留、过期终态；同一事务去重/容量/提交；完善正常结构化提案、购物车、提醒的稳定请求键和断线读回；审批批准/拒绝/修订交错 | 两独立 API/PG 连接并发：16 全局/4 每人 turn、2 全局/1 每人 Lab、4 独立 apply 槽（沿现有配置）；重复键不占第二槽，拒绝无孤儿；审批排队过 120s 不被 turn 超时误杀；超期 turn 与 TaskState/事件一致；每个已批准操作实际效果≤1；无效提案及改参同 key 拒绝 |
+| 2 · T23.6、T12.1、T12.4 | scoped 用户可读 task detail/list 和当前审批队列；实际时间/cursor、revision、question ID、receipt 与真实业务链接；新任务/继续/答澄清各自明确入口；离线保留最后真值，SSE cursor 补拉，移除读 raw Lab trace 的消费者依赖；提交与执行解耦，按 task 可取消 | 同 session 两个待澄清任务，回答其中一个只改变它；另发无关请求不续接；断响应、刷新、两 tab、120s 后仍运行、事件重复/乱序、迟到取消全部恢复或诚实告警；50+历史审批不能遮住当前待办；截图中 receipt 与 task 最终状态/独立验真解释一致 |
+| 3 · T12.2、T12.3、T12.4、T28.4 | 在现有 overlay 内把购物/商家主旅程改成有任务历史、业务卡、变更预览、订单关联、可恢复下一步的操作台，不另建聊天后端或重写商城；补只读价格 verifier 及 SKU/price 配对反例；按服务端当前资格决定售后入口；商家列表筛选/多选、审批与草稿/审计返回路径；sandbox fixture 服务端显式门控 | §10.6 的 U1–U7 真实浏览器剧本；不手填内部 ID/cents，不需要 trace 看结果；已全额退款不得再生成相同退款，合法部分或换货按合同；推荐陈旧可刷新、价格/库存/金额/预算随实际版本变化；真实跨端订单/库存/审批/通知一致。正常及失败态均保留截图/PG 独立读回 |
+| 4 · T25-B.3、T05.3、T28.4 | 已有 MLX/embedding 槽与恢复证据不重跑；针对仍缺的两个真实 API/Worker 竞争、旧所有者/daemon 换代、资源隔离和新入口权限跑最小矩阵；9B 正常 API/Worker/Lab 核验身份、native wire、失败反馈；安全测试改写新输出目录后运行受影响用例 | 安全用例零未授权效果，双进程同设备 slot 最大实际 active=1，过期 lease 拒旧效果，未知远效只读对账；控制面新改动不破坏正常 API/Worker/PG/Lab。27B 资源条件单列 Blocked，不要求再强跑长窗 |
+| 5 · T29.4、T29.5 | 原始冻结文件 SHA 不变；修正规则只走新版本；用开发集定位 S1/C1/A1 等，然后冻结未见 9B 同窗口同模型的配对组，先单独完成 9B；27B 保持显式候选，不自动切换 | §10.6 评测协议；独立 oracle、完整分母和未运行格、全部 safety、false completion、交互、资源；达不到项目既定质量线标阻塞，禁止追分或改 oracle；原 112 格模型×策略条件不因单模型实验算通过 |
+| 6 · T30.3 | 启停脚本真实进程身份、显式 demo、本地回环、故障仅清理本次启动；干净隔离 Mac 从 README 起跑，备份/恢复、状态/错误、可诊断/可停止。补当前权限/发布说明及受影响测试证据 | 两次启停/重复 start/占端口/启动中断/伪旧 PID/排队工作与已应用回执可恢复；旧数据库及用户其他 Next/Ollama 进程不动；记录实际测试 deselect、历史 hash；本机交付条件与商用待办、Git Release 分开 |
+
+**停止规则：** 先确定性、后 PG，最后必要的真实 9B；已通过原卡 AC 且证据配置仍适用直接引用，不对全部历史任务重跑。完整 15 场景按 §10.2 + §10.6 的真实结果，未覆盖明确 not_run/blocked。不追求“零 bug”宣称；只要关键安全与本机产品门通过、未完成质量/商业边界清楚记录，就冻结可展示版本，停止功能堆叠；T29.5 的 27B 资源/双模型配对保持独立 Blocked。若关键安全或严格产品门未过仍不得 Completed。发布交由用户。
 
 ### T23.5｜原子接入与幂等（修正 T23.1 的事务边界）
 **入口：** api.py:231–349,444–478；durable.py:PgJobQueue.start_turn/enqueue；runtime_control.py；business_api.py:84–87,107–110,182–200；storage/postgres.py。

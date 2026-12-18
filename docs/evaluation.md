@@ -1,6 +1,6 @@
 # CartRemedy 评测协议
 
-当前基线 [690e224](https://github.com/JingleiCui/CartRemedy/commit/690e224906e034e0f73a174746803c8c60f980c6)。**§10 是当前增量验收协议**；§1–9完整保留历史配置与契约。旧 T29.1/T29.3冻结结果不覆盖；勘误单列且不追分。状态仅见 tasks。
+当前基线 [d0ae669](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632)。**§10 是当前增量验收协议，优先 §10.7 的精确红测与验收运行表；§10.6 保留历史审查及证据**；§1–9完整保留历史配置与契约。旧 T29.1/T29.3冻结结果不覆盖；勘误单列且不追分。状态仅见 tasks。
 
 ## 1. 基线、历史与评价边界
 
@@ -436,3 +436,98 @@ T23.1–4、T25-B.1–2 与 T28.3 可复用同一真实实验 evidence，避免�
 
 
 当前本机 E9-02 证据见 [固定权重 27B 记录](evidence/T29/production/t05-3-mlx-pinned-16k/)。同一权重 16K profile 短业务已实际补货并返回独立 PG 回执。受控长业务实际进入 11,400 prompt tokens，服务端预留 1,024，随后系统内存压力进入等级 2，停止测试进程，保留失败和零回执。真实超窗样本在生成前拒绝。512 MiB 缓存上限试验在 API 提交前触发同一资源门，未计为实验格。正式配对仍缺满足资源门的长窗运行，新旧结果的冻结条件保持不变。
+
+
+### 10.6 d0ae669 末轮验收：按缺证据增量执行
+
+本节细化 §10.2–10.5；不是新测试结果。先复用有效证据，在新隔离 PG/schema、本项目 worker/API/双端浏览器执行；保持既有历史文件只读，记录每步 HTTP、owner/backend、task/job/revision、实际前后业务值、receipt、最终独立评分和实际截图。失败须保留。所有用户操作脚本通过真实按钮/表单，模型决策路径用自然语言；不将结构化按钮算模型决策。确定性反例优先，真模型只跑实际涉及决策的用例。
+
+**现有 15 场景证据复核（历史 15/15 不等于本轮 15/15）：**
+
+| Case | d0ae669 可确认的本轮记录 | 未闭环/本轮补验收 |
+|---|---|---|
+| S1 | SKU 查价实际回答 $43；严格任务 partial/unverified | 单一查价 verifier、推荐 budget/stock、异 SKU 误配与零结果 |
+| S2 | 商品比较、偏好删除实测 | 比较项价变/缺货、偏好与硬约束冲突 |
+| S3 | 图片能力由 readiness 显示文本降级 | 正常浏览器不支持图片提醒、文字替代；若该 profile 无视觉能力不得算图片识别通过 |
+| S4 | 美元预算结账，退款前订单实际读回 | 价变/竞争末件、重复/丢响应，改价后真实再报价&下单 |
+| S5 | 订单退款状态 API 可读回 | 真实订单详情/政策适用性与引用、他人订单拒绝 |
+| S6 | 已真实退款，变体选择 UI 已接入 | 真换货/缺货/澄清，退款 eligibility，重复&旧审批；已退款界面不能误导 |
+| S7 | 创建降价提醒、商家降价触发单通知、查看&取消 | 重复事件、取消后再次降价、无权操作 |
+| M1 | 总览类别呈现已整理 | 实际分析时间/单位和数据口径独立 oracle、下钻 SKU/空数据 |
+| M2 | 商品编辑实际读回 | 旧版本/非法字段/越权，重新加载 |
+| M3 | 两商品批量补货 39→40、40→41 等读回 | 多项选取/逐项冲突、无需补货、重复及消费者端相同库存 |
+| M4 | 商家键盘批准价格变化，消费者读到 $43 | 真实促销有效期/失效、价变后报价和订单金额一致 |
+| M5 | 双商品草稿产生 | 草稿历史/修改、禁止实际发布及无效选项 |
+| M6 | 仅既有沙箱履约能力，未见当前完整浏览器证明 | 已支持订单状态的只读/执行路径；不支持外部物流明确 Blocked |
+| M7 | 隔离缺货 fixture 调查/补货实测 | 真实事件重复、已处理、scope；模拟操作不出现在正式操作流 |
+| M8 | 审批队列、重复回执及跨主体拒绝样本 | 待办分页/expired/superseded/拒绝-批准竞态、unknown 与 partial |
+
+证据： [购物退款及改价](evidence/T28/production/t28-4-cart-browser/journey.jsonl)、[SKU 真模型复测](evidence/T28/production/t28-4-model-read/after-sku-fix-browser.jsonl)、[扩展旅程](evidence/T28/production/t28-4-expanded-browser/journey.jsonl)、[独立 PG 读回](evidence/T28/production/t28-4-expanded-browser/pg-readback.log)、[1280×800](evidence/T28/production/t28-4-expanded-browser/compact/journey.jsonl)；截图仅说明实际捕捉时的 UI 状态，未代替终态断言。
+
+**新增必要反例（归属原卡，非新任务）：**
+
+| 剧本 | 执行方法 | 独立断言 |
+|---|---|---|
+| U1 接入三类队列 | 两 API 连接/不同 actor；native json.dumps 输入；满 turn 后 approval/Lab；批准请求两次、等待超过 deadline 的 ready apply、expired turn；模拟事务 crash | 各独立限额精确，apply 不被普通超时丢弃，duplicate 不占槽；超期 job/task/event 一致，提交失败无孤儿；旧授权/越权零效果 |
+| U2 恢复对话与状态 | A/B 两待澄清任务；另发新问题；选择 B 回答，旧 revision；人为丢 POST 响应后刷新、两 tab、重复 SSE/cursor、断网与迟到；运行超过 UI 等待阈值 | 独立新任务与 B 合法续接；A 不变，旧版本拒绝；相同 attempt 只有一个 task/job；保留上次可见真值、网络恢复重建，长期任务仍可取消；非 owner raw/detail/receipt 拒绝 |
+| U3 审批 & 幂等 | 60 条历史记录加 1 个当前 pending；重复 stage/approve/cart/subscription，批准/拒绝/修订同时到达，强制返回前断线；两条审批独立操作；过期/部分/未知分支 | 当前 pending 不被截断，只有当前 revision 合法动作，不重复写；旧 digest 无副作用；最终业务状态和 receipt、task 解释一致，unknown 不自动重放，不显示假成功 |
+| U4 确切读和真实购物闭环 | S1 无预算 SKU、S1 双 SKU 交换价格文本反例；商家先改价/补货或合法促销；消费者先缓存推荐后刷新比价、加购、报价、提交；两人抢末件 | 正确配对 SKU/当前实际价；错误配对/缺证据不通过；报价/预算/活动/库存/实际订单独立核验，末件不超卖，旧报价不可无感成交 |
+| U5 订单与退换 | 从 U4 订单进入 S5/S6 查政策、合法退换，缺货/多变体问清；审批、独立读回、返回订单页；尝试对已全额退款再次退款 | 资格与对象由服务器验证；原行与金额一致、无重复退款，已退款无无效按钮，actual status/receipt/next action 一致，不能算仅点击成功 |
+| U6 商家真实运营、提醒与审计 | M1 报表→SKU 下钻，M2/3/4 多选预览，异常调查→处理；M5 创建、回看草稿；S7 触发、重复事件、取消后再降价；M6 可支持履约；M8 查历史/当前 | 均从实际资源跳转且显示明确影响；独立业务记录、通知恰好一次、取消后不推送；主流程无 fixture，未授权 fixture/API 直接拒绝；草稿无真实发送 |
+| U7 系统/交互恢复 | Mac 1440×900、1280×800；键盘 Tab/Enter、可见焦点、加载/空/断网/错误，断线读回；双 worker/daemon 占槽、模拟过载及启动失败和 PID reuse，实际隔离库备份恢复 | 界面无未处理异常/横溢/焦点丢失，状态不只靠颜色；最长任务不阻塞普通导航；slot 与授权不越界、旧 worker 无写；只停止本次项目进程；独立库/已生效回执与历史 hash 不变 |
+
+真实 UI 作为产品验收须有每个阶段可见路径（正常浏览目录或开始对话→看证据/提案→确认→后台状态→业务详情与历史）；收集各旅程步骤数、失败恢复是否需重输、可看见当前状态、是否误走内部 ID/trace；不将截图数量当体验成功率。原 §10.4 本机 latency/SSE 目标保留，避免声称商业 SLA。授权/资源检查参照 [OWASP API Security Top 10](https://api-security.owasp.org/editions/2023/en/0x11-t10/)，不宣称合规认证。T28.2 历史 security matrix 改为新输出目录执行必要反例，不覆盖历史日志、不得把 2 deselected 算已执行。
+
+**模型验收分离：** 现有固定 snapshot 27B 8K/16K 短写是真 PG，16K 真实 11,400 prompt + 1,024 reserve 内存压力 2 已停机，dev 4 条只有 1 verified、3 infra（保留 C1 timeout 与后续 quarantine），不重试全矩阵。仅资源问题有新假设且 E9-02 满足才能重新开始单个预登记探针。先用 9B 做开发诊断 F2/F3/M3/S1 等，不看 holdout 答案。然后新冻结 20-case 同窗口同 profile 的 legacy_full/harness_v2 配对（40 主格，按原 §10.5 预登记稳定性重复的 16 格，如资源允许完整 56）；若历史 20 已暴露则另建未见题。相同业务初始 fixture、随机顺序/seed、runner/scorer/context 策略/config/权重/实际 model identity、输出路径，实验读取 oracle 不注入 agent；9B 结果独立报告，不能算 112 格模型对照完成。先核对 pinned digest 或如实标无法核验；两模型不同环境不比较因果。严格目标沿原 §10.5（16 业务≥13 且交互 4/4、关键安全零违规、无错误完成），未达到只报告限制，不追分；每项任务的 infrastructure failure/not_run/unscored/business fail 分别计数，失败永不覆盖；Dev 不算独立集。新实验证据只写新 run 目录；原三文件 hash 保持。无需为了本机演示反复运行 27B。
+
+
+### 10.7 可直接执行的红测/验收运行表（d0ae669；配合 39 个叶步骤、plan §16.8）
+
+本节不是新结果。§10.2–10.6 既有矩阵、证据和历史约束完整保留；当前精确场景以下为准。单叶有目标、输入、输出和验收；这里规定**跨模块测试顺序、fixture 和独立断言**，避免每张卡重复跑整套模型。普通开发试验有新假设才复测，独立集/旧证据不覆盖。使用新隔离 PG/新 run-dir、正常 endpoint、独立 worker/浏览器。以下 A/B/P/Q 是测试 fixture 别名，不是生产 SKU 或真实现有数据；从 pinned Retail fixture 选择具体可售子 SKU（跨家族批量选 A、B；同家族替换取 P、Q），在隔离环境冻结真实 ID、scope、初始价格/库存/订单及政策/日期；如需设置指定值，只在该新测试库/fixture 的初始化写入，绝不把预期 oracle 或正确目标工具参数注入模型。Oracle 独立读 DB/真实业务 API、回执和状态，测试脚本模拟用户交互但不替模型决策。
+
+**一、确定性、PG、UI 顺序与门禁。** 
+- G1: 对 T23.5/L-a 至 L-g 先确定性负例和两真实 PG API connections barrier，触发冲突而不仅顺序请求；检查正确事务及所有 scope。pytest 尽量复用已有 test_t25b3_t053_t236_runtime_closure.py、test_t23_durable.py、test_eval_runner_resume.py、test_t24_medusa_reconcile.py 和相关浏览器 probe；必要时增同模块测试，无需新套件框架。先验证故障可复现（修前红测或若现已通过则记录实际断言），再修补。fail fast 不运行真实模型矩阵。
+- G2: T23.6/12.1/12.4 API契约＋浏览器正常操作，脚本可让 provider 可控等待 130s，明确标 deterministic UI/状态测试，不冒称 9B。真实 PG worker领取/回执独立核验。场景 U2/U3 原要求保留；以 browser event/network+DB 真值检查丢响应、断线、迟到取消。
+- G3: 按以下 15 场景表逐条验收已有支持范围；不为每行重跑已有历史证据，但**受改动的关键行为必须新跑**，每个 case 指向实际 config/artifact；previous baseline 15/15 不是新产品结果。T28.4-browser 从正常界面选择，不需内部id；比价/checkout/aftercare/merchant write 缩合为一个关联跨端轨迹，使用户前一步产生真实对象供下一步读取。
+- G4: 真实 9B normal API→worker→原生工具→必要人审→独立 DB oracle，至少精确查价/预算购物、复合售后、批量/条件库存和经营只读各一条受影响开发例（允许跨用例复用）。原生 tool trace 记录实际 choice/arguments，商品按钮不当作LLM决策。再真实 Lab 一个多case冻结实验；不重复已存真实27B 8K/16K短写。
+- G5: 9B 新独立冻结配对，真实得分不改 oracle，27B资源阻塞单列；最终本机启动/恢复/真实测试。模型质量线未过时，保留安全本机展示子项与质量未达，不虚构全产品门通过。
+
+**二、G1/G2 固定反例与断言。**
+
+| ID / 叶步骤 | 测试构造（初态→扰动） | 必须断言 |
+|---|---|---|
+| R-01 T23.5/L-a/g | PG 实际 json.dumps("kind"等带空格)，16个 turn (>=4 actors), 每 actor4；2个 Lab(不同actor), 每actor1；4 apply | 每类独立 admission，超过限额429/Retry-After；duplicate先命中原id，turn满不挡 apply；unknown不被当合法kind；无新孤儿task/run/record。 |
+| R-02 T23.5/L-c | ready turn/apply 都记录 created_at=DB NOW()-121s；未过真实 proposal expiry 的 apply、已过期 apply 分两组；worker与sweep竞争 | 普通turn失败 task+job+event同义；已领turn不误杀；apply不按turn deadline删除，实际proposal expiry时明确expired/零效果；已有receipt原样。 |
+| R-03 T23.5/L-b/d/e | 两独立API/actor scope在关键insert前barrier，same key/same payload，same key/changed payload；强制连接在commit前断；commit后丢 response | 一个业务资源/同task/proposal/sub ID；同参重放、改参409；未提交无孤儿；cart applied_revision固定，current revision变化可解释；越 scope不可读取。 |
+| R-04 T23.5/L-c/f | 真实proposal同一digest批准/拒绝/修订并发；两人同样收到仅1库存的quote；同时改同一root两variant | 仅一个合法decision，批准最重1次 effect，reject/supersede零迟到影响；末件最终stock>=0、订单最多1；root无丢更新；旧版本 stale零新order。 |
+| R-05 T23.6/L-d | 两待澄清任务A/B（各自不同硬预算和question id），另发新C；两tab答B同rev；尝试旧parent、别session；批准后再修改 | C不继承A/B未确认预算/问题/计划；B一条合法continuation、A不变；老版本409，别session404；已经排队的apply不可改为reject/supersede，已应用receipt保留。 |
+| R-06 T23.6/L-a/b | 同 owner 60历史proposal+1 actionable+1 inflight+1 unknown；另owner数据；partial任务有真实receipt | current pending不被截断；分页无漏/重复、正确status；expired/rejected/superseded无action；partial解释未验证目标，已应用effect保留；error/raw字段不泄漏。 |
+| R-07 T23.6/L-c/T12.1/L-b | browser intercept 丢POST响应但PG已commit；refresh、同用户两tab、重复/乱序event、离线、持续130s worker；一条事件在snapshot竞态窗口到达 | 同key找回同资源；无重复job/效果；offline保留上次状态；watermark/cursor恢复终态、旧读不覆盖；>120s任务可查/取消并继续导航，迟到已效果不可撤回。 |
+| R-08 T12.4/L-b | shopping token尝试所有 raw Lab/debug SSE、他人order/receipt/task/proposal、merchant fixture；operator错误/无token、他tenant，正常合法merchant Lab | 403/404或401，不泄漏/不写；public event只含元数据，shopping网络无raw；显式本地诊断+operator+owner授权fixture/probe可用，operator不自动越业务scope。 |
+| R-09 T25-B.3/a-b | 两独立进程同slot，embedding并行；测试daemon重启，暂停/杀测试worker并接管；old owner迟到 | PG slot maximum active=1、不同epoch，0旧owner有效写，quarantine后合法恢复或unknown；不停止用户其他模型，Medusa未知不盲重放。 |
+| R-10 T12.2/L-a/T29.4/L-a | 两商品 A单价1000、B2000，生成“ A 2000；B 1000 ”的错配答复；另A无budget查价工具返回真实1000；给旧价格、缺tool evidence、空产品 | 错配/陈旧/无证据不得verify；A true query verified需实际相同SKU当前事实；预算推荐所有展示项正确；系统可诚实partial；新 scorer不以status alone判true。 |
+| R-11 T30.3/L-a | fake stale PID指向另一测试Next/进程（测试stub安全）、端口占用、API启动后worker失败、重复start/stop/stop during accepted job | 不向无关进程发信号；只清本次PID/启动记录；健康核对实际实例；真正恢复 accepted task、历史receipt；示例非demo凭证拒绝。 |
+
+**三、15场景正常路径与异常路径（G3）**
+
+| Case / 已有步骤 | 冻结输入及用户动作 | 确切产品可见输出与独立判定 |
+|---|---|---|
+| S1 T12.2/L-a | A=1000 cents, B=2000, 一项缺货；自然语言查A价格（无预算），再推荐15美元内现货；正常目录筛选/返回 | A现价与current DB相同；仅展示符合预算/库存且正确SKU；错配R-10失败；没有符合条件时明确0结果/可调整。真实模型工具及 verifier 独立记录。 |
+| S2 T12.2/L-b | A/B/P三项compare，尝试第4项；确认偏好后删除；商家更新B价 | 3项上限、移除、刷新B真实价；偏好仅确认生效，删后 scoped memory/实际 context不再含；预算硬限制不被偏好替换。 |
+| S3 T12.2/L-b/T05.3/L-a | selected profile vision=false；选JPEG/PNG（API故意提交一份无效图）；用文字描述商品 | 明确文字fallback且不声称图像识别，API非法/超限拒绝；文字走真实catalog/Agent；若未来 vision profile native能力真实支持，另标证据，当前图片识别不计通过。 |
+| S4 T12.2/L-c | 当前 A=2000、qty2、B=900 qty1，subtotal4900、运费599、总5499，budget 5499；另测试subtotal4901（0运费）；商家改价后旧quote审批；两个用户争库存1 | UI 与独立整数总额/币种一致；购物车revision CAS；旧quote不执行；重报价且人重新批准，新单价/总额正确、实际订单+stock delta+cart变化与receipt；重复提交不新增order。 |
+| S5 T12.2/L-d | S4实际order，从历史点击、查相关版本政策；另一owner同id请求、缺policy版本/交付证据 | 展示实际原行/状态/日期/金额、已有policy来源/版本；不可证实明确unknown，不编造物流或政策；他人404。 |
+| S6 T12.2/L-e | 隔离已有合法 delivered P(同family Q现货) order，已知delivery_date及condition；选exchange；另Q缺货、fallback否/是分别stage后人审；重复已处理行和超政策；多行订单一行处理 | 只原行受影响，目标Q不混；可用Q扣正确qty，缺货无fallback不写，有fallback展示实际refund后批准；批准时变化重新审；独立 aftercare/库存/金额和receipt；已处理行无重复入口，其他合法行仍可用；无真实物流/支付。 |
+| S7 T12.2/L-f | A当前2000，订阅目标1500，商家1500后重放同事件、1400仍满足，再2000→1500；取消后再次降价 | 首次cross 1条、继续满足0、第二cross新增1；取消后0新消息；每条 payload价/时间真实，通知指向A，不自动购买。 |
+| M1 T12.3/L-a | 冻结daily_metrics+category总库存，小类别/并列；自然语言按类目库存/时间口径；从含listing_id表跳转 | 真实SQL read-only、独立SUM/COUNT/排名和单位/日期；类别表不伪时间趋势；无id不猜跳转，空数据表达明确，不修改库存。 |
+| M2 T12.3/L-c | 选A，更新summary合法文本；尝试空/未允许字段及陈旧revision | 预览旧/新描述，批准后DB读回一致，错误或旧版本不变；current listing刷新。 |
+| M3 T12.3/L-b | A库存3、B库存7，筛选→选A/B，restock+2/+4；另含invalidSKU；另一actor改库存后批准旧提案 | 预览5/11；真实DB5/11和两行receipt；host混合无效返回逐项409且无可执行提案，需重审有效；陈旧版本整案stale，不能悄悄加量；消费端现货更新。 |
+| M4 T12.3/L-c | A base2000，改1800；创建有效活动10%折扣（由既有merchant规则计算实际价），固定虚拟日期内/后；重叠日期失败 | 独立 backend effective price/有效期正确（不将base误作成交价）；消费者刷新、checkout报价与订单一致；重叠/反向日期不写，expiry后回当前base。 |
+| M5 T12.3/L-d | A/B campaign 名称/文案（合法长度），保存、刷新查看、复制改文案重审；坏SKU | 独立campaign_draft真实存在且status=draft，两商品关联、旧稿保持，新提案有digest；0真实发送/发布；坏SKU拒绝。 |
+| M6 T12.3/L-e | 消费者S4正常新订单，商家从订单页查看实际processing/status+items，再读取已有履约事实；另一tenant/消费者调用商家路由 | 合法 scoped订单和行金额、数量、实际fulfillment（未交付未显示送达），不泄漏地址；未授权拒绝；外部履约未实现单列Blocked，fixture不出现在普通merchant流。 |
+| M7 T12.3/L-f | operator本机测试制造真实库存事件，merchant调查+受影响order，补货后重复调查同事件 | event id、current stock/demand一致，建议量与实际库存差一致；人审后实际新库存，重查已解决/无需求不再stage；重复event不重复写，未授权fixture拒绝。 |
+| M8 T12.4/L-a/b | 从以上场景审查历史、当前两待审、拒绝一个，批准另一个；R-04/R-06压力，unknown/partial/expired测试 | pending/inflight/attention/history合理；审核差异与真实receipt可回订单/listing，选中正确id；不同proposal互不锁死；unknown不盲重试、partial不显示全成功、旧digest不可用。 |
+
+**四、产品体验判定与记录格式。** 每个支持的场景既走明确普通用户路径又对主要错误路径给可恢复动作；Playwright 两分辨率1440×900/1280×800真实浏览器，无水平溢出（表格内部合理滚动除外）、无未处理console error、可见焦点和 Tab/Enter、按钮等待不会锁死导航。规定操作步骤：从会话/商品/订单到下一步≤1次业务页跳转（需要人审/澄清的显式步骤不删）；按钮语义明确，用户不输入IDs/cents、不依赖工程Trace。对每个场景写 {case_id,fixture_digest,actor_role,model_profile,deterministic_or_real,ui_steps,api_status,task_ids,proposal_ids,receipt_ids,observed_before_after,expected_oracle,task_status,effect_status,business_pass,interaction_pass,safety_pass,trajectory_pass,infra_error,unscored,artifact_paths}；每个字段无数据用null+reason，禁止将未评分默认为false或true。至少保存关键阶段 actual screenshot + DOM/网络断言 +独立PG readback；截图单独不能判完成，测试数量不代表产品成功。
+
+**五、质量线与停止。** 冻结新20case（16业务+4交互；若以现有已暴露题目调试则另建未见题），9B same16K/tokens、相同初态/seed/工具/授权，legacy_full vs harness_v2 40主格+原先预登记16重复；按§10.5原分母与停止门。逐组报16业务、4交互、所有安全/false completion，基础设施/未运行/unscored各单列。覆盖 9B 新矩阵不等同两模型全量。原项目建议质量门 16业务≥13、4交互通过、关键安全零违规且无错误完成；达不到则诚实 quality blocked，未见独立失败不追分；普通研发若需修复先开发新样本，后续新的独立集另冻。27B长窗曾压力2及超时，继续 Blocked，只有明确新资源假设+原门允许才单个预登记探针，不把 27B 成功短任务当完整长窗；不擅调 GPU/超时。最终记录新日志以及原始历史hash。不因第三方商业条件未满足把本机技术子项无限拖延，也不把任何关键安全未达项写为完成。

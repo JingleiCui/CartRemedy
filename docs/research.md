@@ -1,8 +1,8 @@
 # CartRemedy 技术研究与源码依据
 
-当前采用决策及源码映射见文末“生产深化：从全球优秀 Agent 到 CartRemedy 的设计转译”；既有固定 Commit 和参考机制完整保留，96f4c87 等旧基线为研究历史，不要求重新研究上游。
+当前产品与机制采用决策见文末“产品与机制对标补充”（P-R01–12）；此前“生产深化：从全球优秀 Agent 到 CartRemedy 的设计转译”保留历史依据；既有固定 Commit 和参考机制完整保留，96f4c87 等旧基线为研究历史，不要求重新研究上游。
 
-本轮最新证据与源码位置见文末「最新精确设计的源码映射（基线 2ec7d25）」；旧基线保留为研究历史。
+历史证据与源码位置见「最新精确设计的源码映射（基线 2ec7d25）」；旧基线保留为研究历史。
 
 ## 当前优先研究结论（2026-12-17）
 
@@ -265,3 +265,25 @@ Pi/Oh My Pi 的 loop/hooks、OpenHands 的事件投影、OpenClaw 的能力边�
 3. **R1 Medusa**：本地记账与外部系统无法同事务，远端变更11→19后中断；恢复写0、未知归因要求人工。是正确安全停止而非完整恢复交易。来源 T24/r1-medusa-crash.json。
 4. **T29.1 Analytics**：源码定向审查发现冻结 scorer 用序列相等而产品 verifier 用数值降序；两组实际回答同为总3717和全部11类别，320的两个类别顺序相反。只提出语义勘误，必须用原始轨迹/证据离线校正，不能预报新成功率。该案例特别适合说明“评测器也需要评测”。
 5. **新阶段目标**：把上述事故处理做成可重复的 diagnostics/evolution 与 operational guard，而不是口头自我进化。待验收证据见 tasks 当前门；未完成只描述设计动机、方案与计划，不编造 R。
+
+
+## 产品与机制对标补充（2026-12-18；基线 d0ae669）
+
+本节只复核官方产品指南/工程文档可观察行为，不声称获得商业系统内部实现、性能数据、架构或合规认证。与 §前文 Harness 研究互补；不需要 Coding Agent 再做选型。采用行为和机制，不复制专有界面、文案或素材，不引入额外服务或商业 API。
+
+| 编号 / 官方资料 | 已观察成熟做法 | CartRemedy 采用 / 明确不做 | 落地 |
+|---|---|---|---|
+| P-R01 [Amazon Rufus](https://www.aboutamazon.com/news/retail/amazon-rufus-ai-assistant-personalized-shopping-features?_hsmi=2) | 对话式按预算寻找、产品价格历史、目标价通知，与商城浏览结合 | 推荐/目录可切换，当前商品卡、规格、比较、价格/到货提醒及取消；价格历史仅已有真实数据，不补造；不采用自动购买、真实付款、跨站抓取 | T12.2/L-a/b/f；S1–S4/S7 |
+| P-R02 [Shopify Sidekick](https://help.shopify.com/en/manual/ai-powered-tools/sidekick) / [指导与发布](https://help.shopify.com/en/manual/ai-powered-tools/sidekick/help-and-guidance) | 商家自然语言操作、步骤规划、后台持续执行、变更先草拟再预览审核、成组展示前后值、可回到对话继续 | 双端后台任务卡、显式目标与续接、单一审核队列、实际变更前后及逐项回执；现有 12 项上限，不照搬 Shopify 50 项/期限或 UI；不得自动发布/假称撤回 | T23.6/L-a/d，T12.1/L-a/b/c，T12.3/L-b/c，T12.4/L-a |
+| P-R03 [Shopify bulk editing](https://help.shopify.com/en/manual/shopify-admin/productivity-tools/bulk-editing) / [订单筛选](https://help.shopify.com/en/manual/fulfillment/managing-orders/viewing-orders) | 从已选择的商品及变体修改明确字段；订单有过滤与详情 | Merchant listings 过滤/勾选/带入批量表单，max 12，结构化行级差异和错误；从真实库存/订单进入处理，不手填内部 ID；不做任意表格编辑器 | T12.3/L-a/b/c/e |
+| P-R04 [Shopify returns](https://help.shopify.com/en/manual/fulfillment/managing-orders/returns) / [Medusa returns](https://docs.medusajs.com/user-guide/orders/returns) / [Medusa exchanges](https://docs.medusajs.com/user-guide/orders/exchanges) | 订单详情发起针对原行的退换货；区分退货、退款、换货及履约；条件和资格决定操作 | 沿现有 Retail 全行售后、当前资格、明确条件/替换 SKU、可见金额和回执；Medusa 仅已支持能力；不引入真实物流、RMA、部分数量退款或价差结算协议 | T23.5/L-f，T12.2/L-d/e，T12.3/L-e |
+| P-R05 [Gorgias AI Agent](https://docs.gorgias.com/en-US/how-ai-agent-uses-your-shopify-data-9404216) / [Order Management](https://docs.gorgias.com/en-US/order-management-101-81861) | 订单、商品、发货、退换、折扣来自真实店铺数据；按身份和操作能力约束，订单问题可升级处理 | 读取 owned order + 当前政策证据；无权、缺证据、未支持操作明确拒绝或人工处理，不假造客服、物流或支付成功；现有受控审批而非自动退款 | T23.6/L-b，T12.2/L-d/e，T12.4/L-b |
+| P-R06 [Shopify Flow](https://help.shopify.com/en/manual/shopify-flow/getting-started) / [条件](https://help.shopify.com/en/manual/shopify-flow/getting-started/understanding-conditions) | 事件触发→条件判断→执行；条件有真假出口 | 价格/库存事件、订阅交叉阈值、异常调查、去重和读回；库存变更仍审批；不开发通用工作流编辑器 | T23.5/L-e，T12.2/L-f，T12.3/L-f |
+| P-R07 [Azure 异步请求/回复](https://learn.microsoft.com/en-us/azure/architecture/patterns/asynchronous-request-reply) / [REST 实现](https://learn.microsoft.com/en-us/azure/architecture/best-practices/api-implementation) | 持久化接收后返回 202，Location/Retry-After，查询状态、结构化错误、取消、重复提交返回原状态 | 正式 PG 原子接入、异步审批和用户投影、SSE补拉，scope+版本；不用 Azure、不推测完成百分比 | T23.5/L-a–d，T23.6/L-a/c/d |
+| P-R08 [Stripe idempotency](https://docs.stripe.com/api/idempotent_requests) | 同键重放，同键不同参数冲突；官方区分各版本重试语义 | 固定 CartRemedy request digest、事务中先去重再容量/写入、历史应用结果与当前状态分别展示；不采用 Stripe 商业支付，也不照搬 24h 自动清理（保留本地证据） | T23.5/L-b–e，T12.1/L-b |
+| P-R09 [Temporal durable execution](https://docs.temporal.io/durable-execution) / [Activities](https://docs.temporal.io/activities) | 工作进展与步骤持久化，Worker 执行单一动作，重试幂等，区分永久与暂时失败 | 继续现有 PG lease/fence/task/receipt，事务和业务锁、确定失败与 unknown 分离；不引入 Temporal、不宣称分布式 exactly-once | T23.5/L-c/f/g，T25-B.3/L-a/b |
+| P-R10 [LangGraph interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts) | 持久化暂停、明确恢复线程、外部输入、审批及先前副作用的幂等约束 | 复用 continue_task、question_id、question_revision，CAS parent revision，等待明确用户动作，保留既有回执；不迁移 LangGraph | T23.6/L-d，T12.1/L-c |
+| P-R11 [LangSmith evaluation](https://docs.langchain.com/langsmith/evaluation-types) / [compare experiments](https://docs.langchain.com/langsmith/compare-experiment-results) | 开发/离线评估、数据集、逐样本对照、参考真值与多种 evaluator | 现有 Lab freeze/run/compare，使用完整冻结输入和独立 oracle；仅 9B 同窗对照，明确未运行与基础设施失败，27B 资源阻塞不伪造 | T29.4/L-a/b，T29.5/L-a/b |
+| P-R12 [OWASP API Security Top 10](https://api-security.owasp.org/editions/2023/en/0x11-t10/) | 对象、属性、功能授权、资源消耗限制 | 每个新对象投影校验 owner/role/tenant/backend；用户安全视图、fixture 和 operator 权限、资源队列、负载测试；非正式商业认证 | T23.5/L-a/g，T23.6/L-b，T12.4/L-b，T28.4/L-a |
+
+产品判断：Sidekick 是商家端最贴近的功能/交互对标，Rufus 是消费者端最贴近的体验对标，Gorgias/Medusa 是售后能力/边界对标。Temporal/LangGraph/Stripe/Azure/LangSmith 是机制对标，不是 CartRemedy 的直接竞品。采购、商家运营、售后及异常均以已有 S1–S7、M1–M8 为范围。借鉴成熟系统的“正确路径 + 失败路径”而不是堆叠功能。所有新验收遵循 spec 当前细化、plan §16.8、tasks 叶步骤、evaluation §10.7。

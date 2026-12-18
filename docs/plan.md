@@ -1,6 +1,6 @@
 # CartRemedy 技术实施计划
 
-当前基线 [690e224](https://github.com/JingleiCui/CartRemedy/commit/690e224906e034e0f73a174746803c8c60f980c6)。**§16 是唯一现行增量实施设计**；§1–15 保留历史完整设计、接口、算法及验收依据。按 tasks 当前任务卡推进，旧验收不重做；不新建业务域或主任务。
+当前基线 [d0ae669](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632)。**§16 是唯一现行增量实施设计；§16.8 是当前精确编码合同，§16.7 保留上一轮诊断**；§1–15 保留历史完整设计、接口、算法及验收依据。按 tasks 当前任务卡推进，旧验收不重做；不新建业务域或主任务。
 
 ## 1. 产品目标、基线与最终实施顺序
 
@@ -688,7 +688,7 @@ PG `pg_dump`/`pg_restore`（现有 docker PG17 工具），新增只读 backup/r
 停止条件：当前必要 AC 全部实测（模型候选不可用仅在明确硬件/协议证据时标 Blocked 或保留受限结论，不假通过），安全与业务真值门无关键违规，正常 API/PG/Worker/UI 从干净启动跑通、真实恢复，受控改进有诊断→候选→隔离结果→审核/拒绝/撤回证据，不以模型一定胜出为前提。完成 README/architecture/implementation-guide/interview 与实际版本同步、真实截图与演示操作；用户执行 Git/Release。保留全部历史证据及失败；不存在“绝对无 Bug”“已商用”“SOTA”验收。不再增加业务域、服务、模型/框架或无限优化，除非实际必要 AC 暴露缺陷。正式开发前 Analyze：需求 FR-10/11/12/13/14/17/20/21/23/24/25/26/27/28 映射下章任务；新任务依赖使用已经完成的原有底座，不循环等待父任务；单一状态在 tasks。当前未运行的新测试不能预标 Completed。
 
 
-## 16. Product Journey & Runtime Closure（690e224；本轮现行设计）
+## 16. Product Journey & Runtime Closure（690e224 原设计与 d0ae669 最新复核）
 
 本章覆盖与前文冲突的执行建议，不删除既有实现与验收。用户已下载 Qwen3.8 27B 4bit MLX；其完成的是安装前提，不代表产品已接入或16K业务稳定。仍使用 MacBook M3 Max 36GB、正式 PG、现有 Retail/Medusa 边界、零付费服务；没有任何真实支付、发货、投放、或公网发布授权。27B资源阻塞只影响强模型验收，不阻塞9B可运行链路。目标是**单机生产导向的可验收产品**，不以扩容基础设施掩盖运行问题。具体唯一进度见 tasks；验收见 evaluation §10。
 
@@ -729,3 +729,112 @@ PG `pg_dump`/`pg_restore`（现有 docker PG17 工具），新增只读 backup/r
 ### 16.6 真正上线门与本轮边界
 
 已有本机技术基础（PG、多Worker、回执、权限检查、Lab、故障注入）是生产导向工程，不等于互联网大厂实际投产。对公开多用户服务的上线前另需真实账户/会话 lifecycle/撤销、店铺租户和 RBAC 职责分离、隐私数据生命周期/脱敏与限流、TLS/secret管理与依赖扫描、对外商用支付/退款对账/履约/库存锁的业务合同与合规、容灾备份/SLO/监控值班/灰度回滚/容量规划/独立渗透及上线审批。当前授权仅合成交易、本地回环、单机模型；不搭公网/真实外部账号，不承诺高并发或跨机高可用。实现本轮能验证的真实反例、重启、健康、少量并发与 UX，公开文档诚实列剩余。参考 [Azure 异步请求模式](https://learn.microsoft.com/en-ca/azure/architecture/patterns/async-request-reply) 和 [OWASP API Security Top 10](https://api-security.owasp.org/editions/2023/en/0x11-t10/) 的长任务/资源与授权工程原则；非宣称已合规认证。完成本轮必要本机 AC 并记录剩余商业差距后停止扩范围。
+
+
+### 16.7 最新剩余实施约束（d0ae669；覆盖 §16 历史诊断中的冲突叙述）
+
+#### (1) 接入、审批和业务写的一致性
+
+真实 job kind 是 turn / apply_proposal / lab_experiment，禁止用 JSON 字符串匹配或将 approval 当作真实 job 值。统一 canonical 分类，优先 PG JSONB 字段提取；若迁移类型列则回填已存在 job、约束/索引及兼容旧数据，未知 kind fail closed 并告警。单一全局 admission 锁或等价严格锁顺序覆盖各 actor/tenant 与 kind 的容量，在同一短事务先查 scoped key+完整 digest，再检查正确类别、reserve、create task/event/job/key；Lab 锁不同 dataset 不代表全局容量有效。结构化 stage 和订阅同样要避免多任务、重复订阅及崩溃孤儿，优先复用已有事务、幂等记录和聚合模型，不能调用另一个独立提交事务冒充原子性。对已有已授权的 apply 不使用 turn 的 queue deadline；未领取的普通 turn 超时在同一事务标 job failed、合法更新对应未完成 TaskState 和事件，避免覆盖更新 revision；可安全取消的 Lab 对应 run 同步终态。服务端负载返回可处理的 429/503+Retry-After，既有 key 读回不被容量挡住。
+
+审批接受、拒绝、修订竞争：同一个 proposal 摘要和原任务 revision 下，唯一决定/投递在持久事务内序列化。接受只表示排队，未生效；同一请求重放读同一 application/receipt；不允许已排队的旧提案在修订后偷偷写入；如果动作已不可撤回则明确不能撤回，保留回执并告知后续修订范围。Worker 领取后再次验证 owner/role/tenant/backend、授权、版本、fence、expiry 与既有效果；已发远端请求未知只读对账。所有新入口均作用域/对象授权与 body 限制，fixture 仅显式本地 sandbox，不能只靠 UI 隐藏。购物车正常客户端必须提供 expected_revision；同键不同数量/版本拒绝，同键重放不能重复效果。若返回当前 cart 而非原响应需注明 applied revision 和 current revision，不能声称原响应重放。
+
+#### (2) 用户任务投影及前端状态机
+
+复用 session/task/proposal/receipt/event 真值。设计最小用户安全投影：列表按实际创建/更新时间+稳定 ID cursor；详情返回 user message / answer、当前 phase、可见简短进展、open question 包含 ID/原任务 revision、proposal references、receipt、可用 next actions、结果/错误及可见业务对象链接；敏感内部原始 prompt/trace/模型推理仅 Lab 有权访问。列表仅元数据，详情按需读，避免每个 task 拉全 trace；实际 SSE 按 scope 和 session 的 monotonic cursor 去重，只触发相应项权威读回，按 revision 或请求序号防旧读覆盖。首次 snapshot 与 cursor 有一致性水位；失败保留最后成功内容并显示“离线/可能过期”，不能清空列表成为无任务。断线指数有界重连，网络恢复补拉，页面切换/离开时销毁 polling；慢任务持续可查询且允许新独立任务、安全取消/续接（等待模型不锁全站）。
+
+输入框默认新任务；用户明确点某个任务的“继续/回答/修改”才传 parent task、question_id 与 expected revision（字段需增量扩展并校验，旧同步 probe 兼容而不能越权）。问题卡支持必要答案/取消，冲突 409 刷新原任务而不自动选另一待办。发送前保存非敏感 attempt key 和请求摘要及 task id，能跨刷新恢复；重发相同 payload 复用 key，用户编辑为新 attempt 须先核实旧状态，明确确定未接受再允许新请求，已知拒绝解除对应 key。结构化写、cart、订阅遵循同一模式。不得把 bearer、敏感 prompt/附件存浏览器持久存储；必要草稿由用户决定；未知旧提交提供用 key 查状态或重复原请求的路径。
+
+提案待办当前性以 task.pending_approval/revision + expiry + application + receipt 决定，先过滤当前可行动项后分页，历史 audit 独立状态筛选，时间排序；不按随机 UUID 判新旧。审批卡每个 proposal 独立 pending key 和结果锁，过期/被替换无可执行按钮；显示 queued/applying/applied/partial/rejected/expired/superseded/effect_unknown，失败明确重试条件，receipt 存在也不等同全部目标完成。任务层成功/partial 与效果层已应用是两个维度：截图中已退款绿回执而 recent task partial，应在权威 task 读回后一致展示；若真为 partial，展示已完成效果及未验证目标，而非伪造 succeeded。
+
+#### (3) 购物、商家与 Lab 最小产品重排（保留现有 Retail 视觉系统）
+
+购物用户不应感知 Harness 的内部参数。主导航继续发现/购物车/订单/提醒；Assistant 作为跨页协助入口，显示有意义的用户问题和回答历史、当前任务进展与操作卡，不以 5 个不可点击的 UUID 代替。推荐与普通商品列表明确可切换，旧推荐重查/失效提示，变体规格、当前价/可用性、数量及加购反馈；比较保留选择、按实际统一币种/价格/属性呈现；查询无结果或网络失败给明确调整/重试。结账先当前报价（行项、折扣、费用、总额、预算）、再模拟确认；缺货/价变/并发冲突显示差异且要求重新确认。订单详情含商品、金额/状态、退款/换货资格（由服务端计算而非仅 UI 判断）、适用政策证据与退款/换货结果；已全额退款且无剩余合法操作时不显示可再次退款表单，部分退款/换货用正确原订单行和剩余资格。退款去向/支付明确是模拟、不伪造真实支付回执。提醒在商品创建、在提醒页可看名称/目标价/事件和取消状态。
+
+商家首页优先真实待处理事项、库存/销售口径、时间与最近更新；类别数据不画假趋势。点击待办/分析结果进入对应商品或订单；商品列表筛选 SKU/名称/低库存，勾选多个并显示数量/已选项，批量预览每行原值/新值及冲突范围，提交后返回同一工作项。售后、履约、异常按真实已实现能力呈现，不支持外部发货的明确不可执行；营销草稿能从真实 API 回看/修改（提新案，不直接发布）；审计可按状态、对象、时间查看实际应用与结果。Lab 仍是独立工程工作台，合法 merchant/operator 按既有授权进入，普通购物不依赖 Lab raw trace。无硬塞多 Agent、第三种框架或全站重做。所有业务状态由后端 API 决定；载入/空状态/权限/错误/迟到/无网络反馈和键盘焦点均实现必要反馈。
+
+#### (4) 只读完成门、模型与运行边界
+
+CatalogGoal 现在要求 budget+in_stock，单 SKU 查价即使答对也没有 verifier；增量扩展 scoped exact fact goal（SKU 或唯一明确对象、requested fields、证据版本）。基于当前实际商品/变体状态和工具结果核验每个声称的 SKU 与对应属性；不能把答案里另一商品的价格当该 SKU 价格。消歧先问、无事实诚实 unverified、已变价重查；价格等简单确定事实可由安全 host 显示，仍保留 Agent 原生工具测试，不伪造模型输出。预算推荐须验证实际展示的每项受约束结果而不因一个正确项就通过，也不因为未展示的额外候选自动认定虚假；没有完整数据则不证明全覆盖。严格业务 scorer 与在线 verifier 的版本和作用独立记录。
+
+保持 9B 为默认；27B pinned 8K/16K 短写真实通过但长 11,400 输入已触发压力 2；历史四域 dev 只有 I1 verified，C1 timeout 后 A1/M1 隔离，不是模型业务成功率比较。当前停 27B 长窗及全量；仅在用户本机有明确新资源假设且 E9-02 门满足后再跑单个同协议探针，不擅改系统 GPU/内存、超时及预算。9B 的真实 normal API/Worker/Lab 及独立配对不被该 Blocked 条件阻塞。
+
+启停只管理可证明属于本项目本次 invocation 的 PID+start time+exact args/工作目录/独立运行标识（必要时用受控 process group 或明确子进程 PID），不凭 next 子串 kill，不清理旧 session 进程；验证监听端口归属、Worker heartbeat、健康响应的实例身份；重复启动不覆盖记录，部分失败仅回收本次启动；有工作时 bounded drain/交接，不声称取消即回滚。默认示例固定 token 只允许显式 sandbox 回环模式；非 demo 不接受默认密码/token，随机本地 token 不输出日志、不随前端 bundle 发布。正式线上身份、最小权限 RBAC、真实多租户隔离、TLS/secret/个人数据留存、真实支付/履约对账、容灾与 on-call/SLO/灰度仍为商业上线自身的验收项；本轮仅本机沙箱操作和证据，不扩为外部部署。
+
+
+### 16.8 编码契约（2026-12-18；基线 d0ae669，P-R01–12；替换本轮所有不明确的实施选项）
+
+本节为本地沙箱末轮实施的精确定案，并非已实现。§16.7 风险判断及原设计保留；冲突以本节为准。任务实施顺序是 tasks 最新叶步骤；既有源文件/类型优先，不另增框架、服务、产品域。所有字段为语义契约；已存在同义字段直接复用，只有缺失才最小增量。继续支持明确 lite/历史同步路径但不以 lite 验收正式 PG。正常页面英文现有语言一致；不重做视觉系统。
+
+#### A. 接入、容量、幂等、决策和写边界（T23.5 系列）
+
+| 实际 job kind | active = ready/running | 全局/actor 容量 | 截止 |
+|---|---|---|---|
+| turn | 独立计数 | 16/4（沿 AdmissionLimits） | 仅 ready 普通 turn >120s，DB clock，terminal task+job+event 同写 |
+| apply_proposal | 独立计数，优先级沿10 | 4 全局，不占 turn/Lab | 不用 turn queue deadline；worker 必须核验 proposal 合法性及 expiry，过期可确定失败不写；已发生远端意图走对账例外 |
+| lab_experiment | 独立计数，沿-1 | 2/1 | 不用普通 turn timeout；既有 Lab 取消/运行预算，run+job+task 终态一致 |
+
+采用 SQL JSONB 提取 input_json->>kind（实际 TEXT 时 cast；不改序列化、避免 STRPOS）；旧合法 kind 回填/校验，发现无 kind/非法数据应在 doctor/迁移中明确列出并停止相关 job 的自动执行（保留原字节与人工恢复项），不得当 turn 或忽略导致超容量。PG 单一已有 admission advisory xact lock 串行接入，先 auth、scope、语法与 key/digest 读取，再容量，再 reservation+task/session+event+job+key 同一 connection，提交后返回；副作用/LLM/远端不在该锁内。审批和 Lab 也使用此锁；Lab 现有不同 dataset/key 锁不能代替全局容量，复用 connection-bound helpers，不能另起事务。1800ms/600s 等其他既有运行预算不另改；超载映 429 + Retry-After=2，重放已存在结果在满载也允许。过期与 claim 竞争用条件 UPDATE/行锁，已 running 不被 ready sweeper 误终止；同 revision 且未存在接管任务方可 checkpoint，记录明确错误 queue_deadline_exceeded；job/task 不留悬挂；已成功/已写回执不得被覆盖。
+
+**幂等合同（PG）：** Idempotency-Key（1–128 字符，无业务 PII）用于 POST turns、POST structured proposals、PUT cart、POST subscriptions、POST lab experiments；审批本身使用 propose id+digest+decision 的稳定 identity（同键同参读旧应用状态）。正式 UI 所有提交必带 key，历史同步或 lite 客户端允许显式 legacy 路径，禁止默认绕过新正式 UI。scope=(tenant,actor,role,backend,endpoint,session/resource,key)，复用 turn_submissions 或最小扩展 request record；明确 endpoint namespace，旧记录只用于原语义，PG 约束保证唯一。canonical JSON（排序字段、明确默认值、整数、图片 hash+profile digest；不含时间、随机 ID），包含所有会改变行为的参数及 expected revision。首次可接受操作提交后持久 resource_id/applied revision/结果摘要；重复相同 digest 返回同 resource/status，重复不同 digest 409 idempotency_conflict（在所有 capacity/update 检查之前）。语法/授权/容量拒绝无接受记录，可用同键同参重试；真实失败已接受必须可查，不新建资源。cart 重放返回 current cart（兼容现有结构）外加 applied_revision 和 replayed=true，明确 current revision，不能返回虚假原状态；初次 replayed=false。stage 重放返回同 task/proposal 或最终 application（已失效不可重开）；subscribe 同 ID 不生成第二订阅。无需 TTL 自动清理，保留现行审计证据。新增 GET /sessions/{sid}/submissions/{key}?kind=turn|proposal 仅返回该 session scope 的 task/proposal reference/status；key 不存在 404；cart/订阅可同键同参重放，用户页面查 current state；绝不通过 key 跨主体收集对象。
+
+**结构化 stage：** 在现有 business_api routes 内复用 Controller schema/role/authorize/version/preview，不得直接调用工具 handler。最小重构 Controller._stage 为可接收既有 connection 的内部 helper，API 在短事务创建任务与 goal+checkpoint，确定性预览、版本锁、写 proposal、pending_state/event、request record 同提交；PG 本地-only 不含模型/远端调用，原 Controller worker 调用自己开事务保持兼容。确定 invalid/denied 不留空 task/approval，记录 request error（非成功接受）；不产生 effect、receipt 或 apply job。确定无法安全完成事务时用已有 job/receipt 路径而非假原子。
+
+**审批决定：** approve/reject/parent revision 用同一个 per-proposal xact advisory lock/TaskState CAS。正式 approve 在 admission 事务校验 active pending_approval、proposal digest + intent/task/plan revision + expiry + permission，若已 accepted 查 job(dedup=approve:proposal_id)，相同 digest 返回 application，不创建第二个任务。若新批准，检查4槽并 enqueue kind=apply_proposal，成功 commit 后 202，Location=/proposals/{id}/application，Retry-After=1。该唯一 job 是批准接收凭证（不提前复用旧 approvals.approved 表语义导致 Controller 跳步）；reject 原路径提交持久 reject 时需同锁，若已有 apply reservation 则 409 approval_accepted，不准改为 reject；已拒绝不可批准；reply lost 读同状态。若也存在 parent 修订，先锁原 proposal，已 accepted 或 in-flight 禁止 supersede，返回明确 reason 并引导查看操作状态；否则合法修订 supersede、清 pending、保留 receipt，新 task 和关联版本原子提交。Worker 在执行之前以现有任务预期版本/expiry/fence/授权重新验证；apply ready 超过120s仍在队列，若此时 proposal 自然过期必须返回 expired/0效果，不能 silently expired by turn sweep。已发 remote intent、已有 receipt 优先读回或 reconcile，禁止重写；受影响路径本地 transaction commit 正确后才有 receipt/outbox。未知结果只读+operator，UI 不允许“再试一次”产生重复写。
+
+**本地业务互斥：** CartRemedy 单共享 Retail 沙箱选择最简单可验证机制：所有本地影响共享 Retail 快照的 PG 写（checkout、aftercare、merchant inventory/pricing/listing/promo、sandbox fixture、agent cart effect、ordinary cart update）在同一个 *本地业务* pg_advisory_xact_lock('cartremedy:retail:write') 下完成 live reread→version/quote/eligibility→effect→receipt/事件；仅持有短事务，不覆盖模型/远端 Medusa/浏览器等待。按既有 fence/job/proposal/task 顺序取得控制锁后取得本地业务锁、cart 行锁，所有本地写一致；不要在持有业务锁时重新进入 admission/外部事务；若现有事务还调用 storage.connection 则移动到同 conn；数据库冲突回滚明确。该序列化是单机正确性优先，不声称商业并发容量；可复用等效现存更细锁但不可留下不同函数锁域。多变体共享 product root 读写相互保护。正式 PG 末件竞争、不同父/子 SKU 同族变更、旧 checkout/aftercare quote 全部先写红测。不改变 Medusa 非本地效果协议。
+
+**事件订阅：** 订阅创建/取消/消费用一致的 scope 和锁；已有 subscriptions.last_seq,last_match 与 notification unique key (subscription_id,event_id) 复用。新建读取当前事实与最后 seq 初始化 last_match 为当前是否满足；只对后续 false→true 生成通知，同一产品重复匹配 true→true 不发；不主动自动购买。对取消和消费竞争锁同一行（PG FOR UPDATE，明确顺序），取消 commit 后不得为后续事件新建通知，已经生成的历史通知保留；event 消费与游标/last_match/notification 原子。两个 actor 合同隔离（Retail 本身单 tenant，scope 必须拒绝其他 tenant；生产多租户另案）。若同一 actor+SKU+condition+threshold 已有 active 订阅，返回已有 ID；取消后重新创建新 ID，不复活旧键/事件。
+
+#### B. 用户任务/审批投影及状态（T23.6、T12.1、T12.4）
+
+**现状注意：** TurnRequest 已有 continue_task、question_id、question_revision（question_revision 是 clarification intent_revision）；不要重复定义。新增 expected_parent_revision 约束实际 TaskState.revision。正式 UI POST 默认新任务：三个续接字段及 expected 均为空；新任务的 hard constraints/goals/questions/previous plan 为空，已确认的长期记忆可以按现有 scoped memory 读取；禁止自动选择 ORDER BY revision 的历史 task 作为上一目标/预算/问题。历史明确兼容调用仅在已有测试路径；浏览器采用 strict。若明确 continue_task，校验同 session/actor/backend，parent revision 相等；waiting_user 必传具体 open question id 和其 intent_revision，回答选项合法；waiting_approval 仅允许明确修改且无 accepted apply、使用现有 intent revision contract；partial/budget_exhausted/cancelled 只从可安全续接的真实 parent，已执行回执不丢；running/created/succeeded 不能续接，409；两 tab 同一个 question 一次只能消费（原 parent 标 answered/superseded、child linkage+新任务同事务）；另一个澄清任务不动。对 unrelated new request 无历史硬约束和待澄清污染。条件/事实不明时保持 waiting_user，不填假的默认答案。错误 stale_parent/stale_question 409，scope 404。
+
+**用户视图：** 保留内部 GET /tasks/{id}（受控工程/历史测试）和 /lab/traces 不用于消费者 UI。增加 GET /tasks/{id}/view，GET /sessions/{sid}/tasks?limit=30&cursor=...（兼容现有列表响应），GET /sessions?limit=20&cursor=...，GET /proposals/pending?status=actionable|inflight|attention|history&limit=30&cursor=...（无 status 兼容旧返回形状；新 UI 总传 filter）。DTO 仅允许列表/task projection 字段：
+- Task list item: task_id, session_id, continues_task, created_at, updated_at, revision, status（现有枚举）, phase（queued/running/waiting_user/waiting_approval/applying/verifying/terminal/attention）, user_text(title截断80), answer_excerpt(<=200), current_action_count, effect_status(none/queued/applying/applied/partial/rejected/expired/superseded/failed/effect_unknown), error_code, can_cancel, can_continue, can_revise。
+- Detail: 同上述 + user_text / answer（现有 redacted turn_started/turn_complete），questions[{id,intent_revision,prompt,options,status}]，proposals[{id,digest,status,expires_at,summary,preview_rows,receipt_ref}]，results[{type: product|order|catalog_fact|policy|analysis|campaign_draft|incident|notification|receipt, stable_id,label, public_fields}]，next_actions，last_event_seq；只读现有业务/事件证据，不把 arbitrary raw tool payload 透传；只允许经过角色和对象 scope 验证的路由/ID，组件白名单，不渲染 LLM html/link 任意 URL；原始 prompt/tool request/internal debug/secret 不进用户 projection。
+- 任务 list 按真实 created_at DESC,id DESC（tasks 表若无时间列，从首次 turn_started/structured_goal/proposal event 回填；无事件用迁移标注 unknown，不编造时间）；详情 updated_at 取最后合法事件/状态更新时间。list cursor 包含排序 tuple，limit 1–100；超界 422、跨 scope 404；先过滤后 limit。高频读取以查询 scoped rows+必要 event summary，不 N+1 拉全 trace。Session list 返回标题（最新用户首句或“New conversation”）、updated_at/active counts；不产生大量新会话。同一 task 的 revision+session event seq 不倒退，history 沿 continues_task lineage，默认新任务分组。旧 review evidence 中 task revision 不是时间。
+- Proposal query 按实际 proposal_staged event/time,id DESC；actionable=仍等待、pending id/gate/expiry、无 accepted apply/receipt/reject；inflight=queued/applying；attention=effect_unknown/partial/failed，history=所有已终态（包含 attention 可过滤）。expiry/superseded 即使历史仍显示但无按钮；若 receipt/unknown intent 存在，先分 effect 状态，避免误称 rejected；每个结果有 reason/error_code。50+历史不得隐藏 actionable；同一 proposal 在各页面状态一致。
+- 所有业务 scope 检查走服务端 principal+session+backend；普通 shopping bearer 不能访问 raw debug Lab 路由/原始 SSE payload。现有 raw 路径不删除：merchant 同 owner 限定；本机开发者需要 shopper trace 可在显式 demo+本地诊断开关开启且同时提供 X-Operator-Token，经独立恒时验证与 shopper scope（operator 单独不获任意用户读取权限）。不把 operator token 写到前端。正常 public events 使用现有 /sessions/{sid}/events?view=public（default 可设 public，旧 probes 显式 debug）；返回安全事件通知 {seq,task_id,revision?,event_kind:"task_changed"|"proposal_changed"|"business_changed"}，禁止 payload 全量泄漏。历史工程脚本最小更新认证/参数，保留历史结果。debug access 不代表业务授权。
+
+**状态与互斥：** task.status 保持现有枚举；phase queued 由 ready job 派生而非增加新 TaskState.status。ready turn→running→waiting_user/waiting_approval/terminal，verifying 必须真实 evidence；status=succeeded 仅独立 goal verified；partial 允许真实 effect 已生效且剩余未验证，详情同时显示 effect receipt 和未满足条件。cancel 请求只在安全边界停止未执行工作，提交效果不可逆；任何 unknown 需对账。UI 不显示模拟百分比。新状态须有具体原因和下一步：queued/poll、waiting_user/answer、waiting_approval/review、running&can_cancel/cancel、partial/continue或查看效果、failed/确定拒绝才重提、effect_unknown/operator、succeeded/view business。
+
+**SSE/readback：** public event stream 使用 seq 与 Last-Event-ID；初次 snapshot+watermark：同一 PG repeatable-read 短只读事务读取当前列表与 MAX(session event seq)，或先读 watermark 再快照并补拉（只接受更大 revision，等效无遗漏）；事件仅触发相应 task/proposal/业务 query invalidation。按 token+session 分离 cursor，1次订阅，重复 seq 忽略，事件超 gap/重连先拉快照再追 cursor；heartbeat 不改结果；失败保留最后成功状态，显示 last updated + offline/reconnecting。0.5/1/2/4/8s capped backoff + jitter 成功重置；status poll 尊重 Retry-After，非活动/离开页面 abort，不用固定120s后视为完成；每个任务请求互不阻塞，状态作用域与请求序号防旧响应覆盖。普通网络恢复补拉不提交新业务动作。
+
+**UI 提交 attempt：** 生成 UUID，服务端 digest 与 attempt fingerprint；POST 前持久非敏感 {actor scope hash,session,endpoint,key,request_fingerprint,task_ref?,created_at}，可用 sessionStorage/本地仅 metadata，不存 bearer、图片、敏感 query/完整 body。用户刷新后根据 task_ref 或 submissions GET 查状态，若 404 未接收且用户能重新输入同 fingerprint 才重发同 key；网络未知保留 key，不允许修改成另一 payload 复用；新意图需显式“开始新任务”并展示旧 attempt 未确认。确定 4xx 无接受记录允许修改为新 key，429 重试同 key；同参/同 key 恢复结果一致。cart/subscribe 无 task_ref时查当前对象+同 key 重放原 payload，无法恢复 payload 时不擅自重放/推断写成功。按钮按 operation/proposal key 锁；完成或明确失败后释放，其他业务导航保持可用。
+
+#### C. 商品、购物车、售后、提醒（T12.2 系列）
+
+复用 Catalog/CartView/Orders/Preferences/Notifications 组件，workspace 的状态抽为局部 hooks/组件即可，不重写整体布局。产品卡使用 GET /retail/catalog、/{sku}；主列表 current catalog 与 Agent recommendations 两种视图，推荐保存稳定 sku ids + 来源 task/date，显示前批已变价或失效并重查详情；比较最多3个本地已选 concrete sku ids，详情每次重新获取现价/库存；可选规格显示具体 variant 与 price/stock，has_options 母商品不可直接加购；不可售禁按钮。正常 catalog 筛选以 SKU/名称 substring、category、stock、预算（单位价）本地过滤现有87项规模，不新增 ES；空、失败、重新查询不同。Model profile readiness vision=false 时 disable file input/API422，用文字路线，图片选择错误/超限明确，不另接 OCR。
+
+购物车直接 PUT /retail/cart/{sku} quantity 0..100、expected_revision 必填于新界面、Idempotency-Key；0 remove，旧 revision 409 刷新差异并由用户重新选择，拒绝自动绝对数量重写；数值美元 parse 十进制字符串转 cents，拒绝 NaN/负号/科学计数/超过2位小数，server cents 仍 integer；显示本币、行总价和当前小计；结账 max_total_cents 是用户明确的含运费总上限（无预填隐含同意）。POST stage tool=checkout args {max_total_cents} → Controller 现有 _checkout_quote，*preview 必须是完整 quote*（目前 authorize 返回空或仅校验时改为返回 quote，避免 raw args）；含行 title/SKU/qty/current unit cents/line total、shipping_cents、total_cents,currency,cart_revision、版本/有效期；promotion 使用实际生效价。比较/展示商品可做 host read，Agent 读仍真实模型调用。按现有 shipping 规则保留（subtotal>4900免运，否则599 cents），不能前端另算不同口径；日期以 backend 当前有效日期（冻结 fixture 则虚拟日期）。批准必须在业务锁内重查 quote 和预期版本；商品价/库存/优惠到期/cart revision 变化则 409 stale quote 或 apply failed stale，零订单，展示旧/现差异、重新 stage & digest；不可自动提交新订单。成功刷新 cart、order 和相关 UI，详情显示模拟、真实 receipt 与订单金额。
+
+**售后 eligibility** 增 GET /retail/orders/{order_id}/aftercare-options?product_id=<原行SKU>，仅 owner，使用同一 _aftercare_quote 条件/事实 helper，返回 order_id,product_id,order_revision,quantity,line_amount_cents,currency,policy_version,actions[{action,available,reason,requires_condition_answer}],replacement_options[{product_id,title,price_cents,in_stock,quantity_available}], existing_aftercare|null。已处理整行所有 actions disabled 并 reason already_processed；取消仅 processing；其余 delivered + 有真实 delivered_at + 现有政策时效/原状；条件未知时要求明确 yes/no，不当作 false 或 true；当用户提供条件后再 stage，Controller 最终校验。原行与替换 SKU 分离、同 family、非母商品、非原SKU。整行数量，不扩展部分 quantity/refund。缺货时只有明确勾选 fallback，预览显示最终 action=refund 且重新确认；若批准时变缺货但预览为 exchange，不在后台切换（版本失效重审）；不具备真实换货价差支付则不承诺扣/退差额，可在预览显示 replacement 与 original value，并标“仅模拟，不执行额外支付/退款”；不支持真实外部流程。Order detail 由 id+GET 持久 reload（不持 stale 对象），展示每个 item aftercare disposition 与 aggregate status，不用已处理的订单状态隐藏其他仍合法的行；有引用政策通过现有 search/retrieve_policy 真实来源展示，缺证据标 unknown、不编承诺。已有订单列表最多25条，明确范围，无泛化跨商户搜索。
+
+**Verifier** 为无预算的 “SKU X 的价格/库存” 增最小 typed exact_catalog_fact goal（SKU/id或唯一选择、requested_fields=price/in_stock，可同时请求；非显式 SKU 的多匹配先澄清）；仅购物 scope，使用 get_product 或包含*该对象*的工具结果、current retail.product，同版本核验，结构化可见事实卡绑定每个 SKU+字段+实值，模型文本明确陈述错误仍不得成功；拒绝另一个 SKU 的价格证据、未读取、过期、未知。CatalogGoal budget 推荐逐项核验**展示/声称**的商品，价格须与该 SKU 对应；未展示的候选不算失败；不能靠任意一个价格或正确 item 判整体成功。实现优先以结构化证据公开卡+独立验真，复杂不确定陈述保守 unverified，不伪造被模型确认的结构。严格 scorer 独立于在线 verifier；旧约束及历史结果不覆盖。
+
+**提醒** 产品详情链接到提醒表单预填具体 SKU；POST subscriptions {product_id,condition:"price"|"stock",max_cents:int|null}（price>0 UI，server 0 现有合法 legacy，stock 必须 null）；表显示 product title、threshold/stock、active/cancelled、最近事件；GET notifications 读 event payload 展示真实 price/in_stock、created_at（business_events 联表；若无时间 N/A），点击回商品。取消用稳定 ID，重复 cancel 返回 cancelled 或已取消而非新动作；非 owner 404。没有 push/mobile，纯站内提醒。
+
+#### D. 商家过程与共同审查（T12.3、T12.4）
+
+MerchantOverview 使用 /merchant/overview（真实 trends/date/单位，缺少注明），Analysis 只读 SELECT 返回 columns,rows,snapshot_version，表或类别条形图；仅明确 listing_id/SKU column 提供跳转到列表筛选，不从 title 模糊猜 SKU。Listings 复用 /merchant/listings；当前小 catalog 本地筛选 title/SKU/status/stock<=阈值，排序默认 SKU ASC，显式 low-stock filter 默认阈值5（UI 可改非负整数），勾选具体列表（最多12），显示选中数和可取消；操作按钮传 selected ids，保留过滤与选择返回列表；“select all”仅当前筛选结果<=12，>12 禁用并提示缩小范围，不自动分批。
+
+| 操作 | 表单与 stage args（沿唯一 registry） | 预览/边界 |
+|---|---|---|
+| M2 edit | update_listing {items:[{listing_id,changes:{short_description}}]}，沿既有支持字段 | title/SKU、旧/新描述，长度/空值/unknown field，当前 root revision；暂不开放任意字段 |
+| M3 restock | manage_inventory {items:[{listing_id,action:"restock",quantity: int 1..1000}]}，每行数量允许编辑 | current stock→target=before+qty，清楚“增加数量”，不是绝对设置；pause/activate 若既有页面需要使用既有策略与独立审核（本轮不新增控制） |
+| M4 price | manage_pricing {items:[{listing_id,new_price_cents:int>=1}]} | 每行旧 base/current effective、新 base，活跃促销影响显示；不能承诺新 base 等于消费者 effective |
+| M4 promo | manage_promotion {items:[{name,listing_ids:[...],discount_pct:number,starts:YYYY-MM-DD,ends:YYYY-MM-DD}]} | 沿现 tool schema 0.01..90%（UI 十进制最多2位），starts<=ends、backend date inclusive；已有区间 overlap 被拒，同 family/重叠 footprint 按 registry；实际生效价、日期、不显示不存在的活动 |
+| M5 campaign | draft_campaign {name,copy_text,listing_ids,[objective,audience]} | 只 draft，最多12 unique SKU，长度按 registry（name80,copy600,objective200,audience300）；GET /merchant/campaign-drafts 真实回看，Copy to new proposal 生成新草稿；不 publish |
+
+不变更工具业务策略：merchant._changes 可能返回 partial，预览按 request index+listing_ids 对齐每个 requested item，staged/rejected reason，显示 before/after/guardrail notes。对**host structured stage** 有 rejected preview 时，事务拒绝生成可执行提案并返回409 invalid_batch（允许结构化安全逐项预览），用户显式移除无效项重新提交；若已有历史待审混合包则禁止 UI 批准，拒绝/失效后重审（新 digest），不悄悄自批准；对既有 Agent partial 合同保留原合法审批规则，但明确预览只包含有效行，审批按钮写明“批准 X 项（Y 项不执行）”，有效项列表/索引必须由预览摘要锁定，执行只使用它，禁止后台执行预览拒绝项；如批准后某对象版本变更整案 stale，要求重审；意外已部分应用必须记录逐行真实 effect/readback 和 overall partial，不称回滚/全部成功。新 UI 不制造 arbitrary schema、多供应商规则。逐项 effect 的展示以 receipt.data.items 和 requested index/sku 对齐，缺失项表示 unknown/unverified，不能凭总计生成成功状态。
+
+M6/M7 新 read-only GET /merchant/orders?limit=25&status=.. 和 /merchant/orders/{id} 仅沙箱 operator 范围内 store orders（不显示完整地址/私人字段；scope 由 existing _operator；不扩多租户）。列表显示 order ref/items/status/placed_at/currency/total，详情显示实际 fulfillment/aftercare facts，仅可用已实现 capability；不提供真实发货按钮。不以 fixture 当正常履约，fixture endpoints 仅显式 CARTREMEDY_SANDBOX_FIXTURES=1 + demo loopback + X-Operator-Token（scope merchant），普通 UI 删除常规入口；测试专用脚本可使用。Incidents 读取现有 event id,product_id,created_at, current stock, affected orders,demand,recommended_restock，recommended<=0显示 Resolved/no action（派生当前事实而非伪造永久工单状态）；若实际值变化重查，绑定 incident SKU+version，不 auto-repeat。用户从 overview/列表/分析或 incident 跳回同一工作项。
+
+共用 ProposalPanel 含 explicit 操作 label、业务对象名称、前/后、费用/数量/日期/政策、expiry、impact count 及行级结果；按 proposal.id 独立 busy，用户可以导航，接受与结果分离。可行动/执行中/待处理/历史四 tabs，GET /proposals/pending status filter，详情保留 receipt/ref；没有合法操作不出现批准/拒绝；未知只查看/人工处理，编辑必通过新 proposal 或用户明确修改。业务页面/对话/审查中心对同 ID 数据一致。商家 Lab 继续现有 Run List/Trace/Context/DAG/Datasets/Experiments/Review，合法局部操作，消费者不以 Lab 作为流程依赖；不新增 Lab 页面/自动优化流程。
+
+#### E. 门禁、评测与交付
+
+先 deterministic + PG integration + browser with scripted provider（证明机制/UI，不称真实模型成功），再复用有记录的真实 9B normal API Worker/Lab 受影响用例。按 evaluation §10.7 实际角色，安全零违规、无虚假成功；UI 1440×900/1280×800，键盘/焦点/错误/加载/空态/断线/慢任务，验证用户不用手输内部ID。现有 model gate、slot、fence、RAG、Planning、memory/skill 无回归，复用旧通过证据，不重复全量旧实验。保持 27B 实际压力限制和旧数据；只有明确新假设+真实 E9-02 门通过才运行单个探针。模型/策略选择按原验收目标，不修改 oracle/阈值。新独立集 20 case（16业务+4交互），同9B、同16K预算、legacy_full/harness_v2 两组40主格+16重复（按原 §10.5 冻结，未能运行明确），不做 27B 套跑或远程。独立集不调试；发现失败开发新 case，后续独立另冻结，禁止刷分。运行证据保留原始 per-case/attempt/hash、API/worker/PG before-after、可见 UI截图/DOM 实际状态、测试日志。
+
+启动约束：在现有 run-local.sh 使用 run_id+PID start time+exact command/working dir+port ownership，项目每次调用单独记录 invocation created, health/heartbeat proof，重复启动拒绝或真 no-op，启动失败不清掉上一实例；不凭 next 子串 kill；stop bounded drain/terminate 本项目进程，不能停止用户其他进程及 docker 主库。非 demo 不使用默认 token；本机显式 demo 绑定 loopback；operator token 只服务端测试，不进浏览器 bundle；安全清理和备份恢复在新隔离 PG 实例中完成。在完整本机门过后完成 README 实际步骤，商业上线缺口仍明确，禁止 git commit/push、真实交易、公开部署。
