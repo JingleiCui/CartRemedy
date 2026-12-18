@@ -12,7 +12,7 @@ from .governance import Controller, Rejected, ToolRegistry
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
@@ -113,7 +113,9 @@ def create_app(
         ))
     app.add_middleware(CORSMiddleware, allow_origins=[
         f"http://{host}:{port}" for host in ("127.0.0.1", "localhost") for port in (20831, 20832)
-    ], allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type", "Last-Event-ID"])
+    ], allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "Last-Event-ID", "Idempotency-Key", "Prefer", "X-Operator-Token"],
+        expose_headers=["Location", "Retry-After"])
 
 
     def principal_from_token(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> Principal:
@@ -142,7 +144,7 @@ def create_app(
     @app.get("/health/ready")
     def health_ready():
         from fastapi.responses import JSONResponse
-        from .runtime.provider import OllamaProvider
+        from .runtime.provider import MlxOpenAIProvider, OllamaProvider
 
         checks: dict[str, object] = {"storage": "ok", "provider": "ok", "worker": "ok"}
         ok = True
@@ -179,12 +181,26 @@ def create_app(
             try:
                 meta = provider.endpoint.metadata()
                 checks["model"] = meta.get("model")
+                checks["provider_kind"] = "ollama"
+            except Exception:
+                checks["provider"] = "unavailable"
+                ok = False
+        elif isinstance(provider, MlxOpenAIProvider):
+            try:
+                meta = provider.verify_live_identity()
+                checks["model"] = meta.get("model")
+                checks["provider_kind"] = "mlx_openai"
             except Exception:
                 checks["provider"] = "unavailable"
                 ok = False
         elif provider is None:
             checks["provider"] = "unconfigured"
             ok = False
+        prof = getattr(provider, "profile", None)
+        if prof is not None:
+            checks["profile_id"] = prof.profile_id
+            checks["profile_digest"] = prof.profile_digest
+            checks["vision"] = bool(prof.capabilities.vision)
         body = {"status": "ready" if ok else "degraded", "checks": checks, "retail": retail is not None}
         if not ok:
             return JSONResponse(status_code=503, content=body)
@@ -202,20 +218,115 @@ def create_app(
 
     class SlotResetRequest(BaseModel):
         model_config = ConfigDict(extra="forbid")
-        server_key: str = Field(min_length=1, max_length=128)
+        server_key: str = Field(default="local-apple-silicon-gpu", min_length=1, max_length=128)
         new_boot_id: str = Field(min_length=1, max_length=64)
-        probe_passed: bool = False
 
     @app.post("/ops/slots/reset")
     def ops_reset_slot(req: SlotResetRequest, operator: Operator):
+        from .runtime.provider import MlxOpenAIProvider, OllamaProvider
         from .runtime_control import InferenceGate
+
+        def _server_probe() -> bool:
+            if isinstance(provider, MlxOpenAIProvider):
+                try:
+                    provider.verify_live_identity()
+                    return True
+                except Exception:
+                    return False
+            if isinstance(provider, OllamaProvider):
+                try:
+                    provider.endpoint.metadata()
+                    return True
+                except Exception:
+                    return False
+            return provider is not None
 
         try:
             return InferenceGate(storage, server_key=req.server_key).operator_reset(
-                new_boot_id=req.new_boot_id, probe_passed=req.probe_passed
+                new_boot_id=req.new_boot_id, server_probe_fn=_server_probe,
             )
         except Conflict as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @app.get("/sessions")
+    def list_sessions(principal: Actor, limit: int = 20):
+        """T23.6: Scoped session list so browsers recover active sessions without creating a new session on every login."""
+        with storage.connection() as conn:
+            rows = conn.execute(
+                "SELECT id, actor_id, role, tenant_id, profile, state_version, created_at FROM sessions "
+                "WHERE actor_id=? AND role=? AND tenant_id=? ORDER BY created_at DESC LIMIT ?",
+                (principal.actor_id, principal.role, principal.tenant_id, min(max(1, limit), 100)),
+            ).fetchall()
+        return {"sessions": [dict(r) for r in rows]}
+
+    @app.get("/sessions/{session_id}/tasks")
+    def list_session_tasks(session_id: str, principal: Actor, limit: int = 30):
+        """T23.6: Scoped task list + pending proposals/questions projection for a session."""
+        if storage.get_session(session_id, principal) is None:
+            raise HTTPException(status_code=404, detail="Session not found")
+        with storage.connection() as conn:
+            rows = conn.execute(
+                "SELECT id, revision, status, state FROM tasks WHERE session_id=? ORDER BY revision DESC LIMIT ?",
+                (session_id, min(max(1, limit), 100)),
+            ).fetchall()
+        items = []
+        for r in rows:
+            ts = TaskState.model_validate_json(r["state"])
+            evs = storage.trace(ts.id, principal)
+            start_ev = next((e.payload for e in evs if e.type == "turn_started"), {})
+            done_ev = next((e.payload for e in reversed(evs) if e.type == "turn_complete"), {})
+            items.append({
+                "task_id": ts.id,
+                "session_id": ts.session_id,
+                "revision": ts.revision,
+                "status": ts.status,
+                "continues_task": ts.continues_task,
+                "user_text": start_ev.get("text", ""),
+                "answer": done_ev.get("answer", ""),
+                "error": done_ev.get("error"),
+                "pending_approval": ts.pending_approval,
+                "open_questions": [q.model_dump(mode="json") for q in ts.pending_questions if q.status == "open"],
+                "continue_eligible": ts.status in {"partial", "waiting_user", "waiting_approval", "budget_exhausted", "cancelled"},
+            })
+        return {"session_id": session_id, "tasks": items}
+
+    @app.get("/proposals/pending")
+    def list_pending_proposals(principal: Actor, limit: int = 50):
+        """T23.6/T12.4: Scoped server-authoritative queue of proposals (pending/applied/rejected/unknown) for the caller."""
+        with storage.connection() as conn:
+            rows = conn.execute(
+                "SELECT p.id, p.task_id, p.digest, p.body, t.status AS task_status, "
+                "a.decision AS approval_decision, r.result AS receipt_json "
+                "FROM proposals p "
+                "JOIN tasks t ON t.id = p.task_id "
+                "JOIN sessions s ON s.id = t.session_id "
+                "LEFT JOIN approvals a ON a.proposal_id = p.id "
+                "LEFT JOIN receipts r ON r.proposal_id = p.id "
+                "WHERE s.actor_id=? AND s.role=? AND s.tenant_id=? "
+                "ORDER BY p.id DESC LIMIT ?",
+                (principal.actor_id, principal.role, principal.tenant_id, min(max(1, limit), 100)),
+            ).fetchall()
+        out = []
+        for r in rows:
+            body = json.loads(r["body"])
+            rcpt = json.loads(r["receipt_json"]) if r["receipt_json"] else None
+            if rcpt is not None:
+                p_status = rcpt.get("status", "applied")
+            elif r["approval_decision"] == "rejected":
+                p_status = "rejected"
+            elif r["approval_decision"] == "approved":
+                p_status = "applying"
+            else:
+                p_status = "pending"
+            out.append({
+                "proposal_id": r["id"],
+                "task_id": r["task_id"],
+                "digest": r["digest"],
+                "status": p_status,
+                "proposal": body,
+                "receipt": rcpt,
+            })
+        return {"proposals": out}
 
     @app.post("/sessions", status_code=201)
     def open_session(request: OpenSession, principal: Actor) -> Session:
@@ -234,7 +345,8 @@ def create_app(
         request: TurnRequest,
         principal: Actor,
         idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
-    ) -> TurnResponse:
+        prefer: Annotated[str | None, Header(alias="Prefer")] = None,
+    ):
         from .runtime_control import (
             MAX_IMAGE_BYTES,
             MAX_TEXT_CHARS,
@@ -272,47 +384,262 @@ def create_app(
         if any(len(key) > 80 or len(value) > 600 for key, value in (hard_constraints | inferred_constraints).items()):
             raise HTTPException(status_code=422, detail="Invalid constraint size")
 
+        if idempotency_key is not None and not (1 <= len(idempotency_key) <= 128):
+            raise HTTPException(status_code=422, detail="Invalid Idempotency-Key length")
+
         is_pg = getattr(storage, "dialect", "sqlite") == "postgresql"
+        prov_profile = getattr(provider, "profile", None)
         req_digest = canonical_digest({
             "text": request.text,
             "continue_task": request.continue_task,
             "question_id": request.question_id,
             "question_revision": request.question_revision,
             "constraints": hard_constraints,
+            "inferred_constraints": inferred_constraints,
+            "goal": request.goal.model_dump(mode="json") if request.goal else None,
             "strategy_mode": request.strategy_mode,
             "image_digest": image_digest,
+            "profile_digest": prov_profile.profile_digest if prov_profile is not None else None,
         })
+
+        # T05.3: Reject image uploads explicitly when selected ModelProfile does not support vision
+        if request.image and prov_profile is not None and not prov_profile.capabilities.vision:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Selected model profile '{prov_profile.profile_id}' does not support image input; continue with text.",
+            )
+
         if is_pg:
-            try:
-                with storage.connection(write=True) as conn:
-                    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended('cartremedy:admission', 0))")
-                    if idempotency_key:
-                        existing_tid = check_turn_submission_idempotency(
-                            conn,
-                            tenant_id=principal.tenant_id,
-                            actor_id=principal.actor_id,
-                            session_id=session_id,
-                            idempotency_key=idempotency_key,
-                            request_digest=req_digest,
+            from .durable import PgJobQueue
+            from .intent import apply_intent_update, needs_structured_contract
+            from .planner import build_plan, derive_progress, local_replan
+            from .task_contract import checkout_revision_scope, inventory_revision_scope
+            from .worker import AgentWorker
+
+            # Capture scoped business snapshot outside the admission lock
+            business_snapshot = None
+            if retail is not None:
+                from .lab import capture_scoped_snapshot
+                business_snapshot = capture_scoped_snapshot(storage, principal)
+
+            def _parent_supersede(conn):
+                if not request.continue_task:
+                    return None
+                prow = storage._task(conn, request.continue_task, principal)
+                if prow is None or prow["session_id"] != session_id:
+                    raise HTTPException(status_code=404, detail="Task not found")
+                p_task = TaskState.model_validate_json(prow["state"])
+                if p_task.status == "waiting_approval":
+                    if checkout_revision_scope(p_task, request.text) is not None or inventory_revision_scope(p_task, request.text) is not None:
+                        superseded_id = p_task.pending_approval
+                        p_task = storage._checkpoint(
+                            conn, prow,
+                            p_task.model_copy(update={
+                                "status": "partial",
+                                "pending_approval": None,
+                                "intent_revision": p_task.intent_revision + 1,
+                            }),
+                            uuid4().hex, "proposal_superseded",
+                            {"superseded_proposal_id": superseded_id, "reason": "user_intent_revision"},
                         )
-                        if existing_tid is not None:
-                            existing_task = storage.get_task(existing_tid, principal)
-                            if existing_task is not None:
-                                evs = storage.trace(existing_tid, principal)
-                                done_ev = next((e.payload for e in reversed(evs) if e.type == "turn_complete"), None)
-                                if done_ev:
-                                    return TurnResponse(task=existing_task, result=TurnResult.model_validate(done_ev))
-                                return TurnResponse(
-                                    task=existing_task,
-                                    result=TurnResult(status=existing_task.status if existing_task.status in {"succeeded", "partial", "waiting_user", "waiting_approval", "failed", "cancelled", "budget_exhausted"} else "partial", error=None, answer="", budget=existing_task.budget),
-                                )
-                    check_pg_admission_capacity(conn, tenant_id=principal.tenant_id, actor_id=principal.actor_id, kind="turn")
+                        return p_task
+                    raise HTTPException(status_code=409, detail="Complete or reject any pending action first")
+                if p_task.status not in {"partial", "waiting_user", "budget_exhausted", "cancelled"}:
+                    raise HTTPException(status_code=409, detail="Complete or reject any pending action first")
+                return p_task
+
+            def _build_state(conn, initial_task, parent_task):
+                user_id = uuid4().hex
+                previous = parent_task
+                if previous is None:
+                    prev_row = conn.execute(
+                        "SELECT t.state FROM tasks t JOIN sessions s ON s.id = t.session_id "
+                        "WHERE t.session_id = ? AND t.id != ? AND s.actor_id = ? AND s.role = ? AND s.tenant_id = ? "
+                        "ORDER BY t.revision DESC LIMIT 1",
+                        (session_id, initial_task.id, principal.actor_id, principal.role, principal.tenant_id),
+                    ).fetchone()
+                    previous = TaskState.model_validate_json(prev_row["state"]) if prev_row else None
+                effective_goal = request.goal or (infer_read_goal(request.text, principal, previous.constraints if previous else []) if retail else None)
+                predicate = effective_goal.model_dump(mode="json") if effective_goal else {}
+                goal = Goal(id=user_id, source_message_id=user_id, text=redact(request.text), predicate=predicate)
+                goals, constraints, plan, questions, intent_delta, conflicts, clarification = apply_intent_update(
+                    previous_goals=list(parent_task.goals) if parent_task else [],
+                    previous_constraints=list(previous.constraints) if previous else [],
+                    previous_plan=list(parent_task.plan) if parent_task else [],
+                    previous_questions=list(previous.pending_questions) if previous else [],
+                    previous_intent_revision=previous.intent_revision if previous else 0,
+                    text=request.text,
+                    user_msg_id=user_id,
+                    hard_constraints=hard_constraints,
+                    inferred_constraints=inferred_constraints,
+                    role=principal.role,
+                    base_goal=goal, question_id=request.question_id, question_revision=request.question_revision,
+                    known_target_refs=tuple(
+                        g.target_ref for g in previous.goals
+                        if g.target_ref and (g.status == "satisfied" or
+                                             any(step.target_ref == g.target_ref and step.evidence_id for step in previous.plan))
+                    ) if previous else (),
+                )
+                if request.goal is None and retail is not None:
+                    effective_goal = infer_read_goal(request.text, principal, constraints)
+                    if effective_goal is not None:
+                        goals = [
+                            g.model_copy(update={"predicate": effective_goal.model_dump(mode="json")}) if g.id == user_id else g
+                            for g in goals
+                        ]
+                state = {
+                    "status": "waiting_user" if (conflicts or clarification is not None) else "running",
+                    "intent_revision": intent_delta.revision,
+                    "goals": goals,
+                    "constraints": constraints,
+                    "plan": plan,
+                    "completed_steps": list(parent_task.completed_steps) if parent_task else [],
+                    "continues_task": parent_task.id if parent_task else None,
+                    "pending_questions": questions,
+                    "intent_deltas": [*(previous.intent_deltas[-5:] if previous else []), intent_delta],
+                    "strategy_mode": request.strategy_mode,
+                    "model_profile_snapshot": prov_profile.snapshot() if prov_profile is not None else None,
+                }
+                if session.profile == "full":
+                    allowed = {tool.name for tool in registry.permitted(principal.role)} if registry else set()
+                    has_parent_structured = bool(
+                        parent_task and any(d.source == "model_structured" for d in parent_task.intent_deltas)
+                    )
+                    proposed_plan = (
+                        [] if (has_parent_structured or needs_structured_contract(request.text, principal, allowed, parent=parent_task))
+                        else build_plan(principal.role, request.text, state["goals"], constraints)
+                    )
+                    if proposed_plan:
+                        state["plan"] = local_replan(state.get("plan", []), proposed_plan)
+                    state["progress"] = derive_progress(state["plan"], state["goals"], state["pending_questions"])
+                turn_start_payload = {
+                    "text": redact(request.text),
+                    "image": bool(request.image),
+                    "intent_revision": intent_delta.revision,
+                    "strategy_mode": request.strategy_mode,
+                }
+                if business_snapshot is not None:
+                    turn_start_payload["business_snapshot"] = business_snapshot
+                updated_task = initial_task.model_copy(update=state)
+                intent_payload = intent_delta.model_dump(mode="json") if session.profile == "full" else None
+                immediate_result = None
+                clar_payload = None
+                if conflicts:
+                    immediate_result = TurnResult(
+                        status="waiting_user", error="constraint_conflict",
+                        answer="Please confirm the current values for " + ", ".join(conflicts) + ".",
+                        budget=updated_task.budget,
+                    )
+                elif clarification is not None:
+                    clar_payload = clarification.model_dump(mode="json")
+                    immediate_result = TurnResult(
+                        status="waiting_user", error="clarification_required",
+                        answer=clarification.prompt, budget=updated_task.budget,
+                    )
+                return {
+                    "task": updated_task,
+                    "user_id": user_id,
+                    "turn_start_payload": turn_start_payload,
+                    "intent_payload": intent_payload,
+                    "immediate_result": immediate_result,
+                    "clarification_payload": clar_payload,
+                    "job_input": {
+                        "kind": "turn",
+                        "text": request.text,
+                        "image": request.image,
+                        "goal_id": goal.id,
+                        "effective_goal": effective_goal.model_dump(mode="json") if effective_goal else None,
+                        "continue_task": parent_task.id if parent_task else None,
+                        "principal": principal.model_dump(mode="json"),
+                    },
+                }
+
+            queue = PgJobQueue(storage)
+            try:
+                outcome, task_or_id, job_id, immediate_result = await asyncio.to_thread(
+                    queue.admit_turn_atomic,
+                    session_id=session_id,
+                    principal=principal,
+                    idempotency_key=idempotency_key,
+                    request_digest=req_digest,
+                    build_state_fn=_build_state,
+                    parent_supersede_fn=_parent_supersede,
+                    check_capacity=True,
+                )
             except Conflict as exc:
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
             except OverloadedError as exc:
                 raise HTTPException(status_code=429, detail=exc.reason, headers={"Retry-After": str(exc.retry_after)}) from exc
-        async with inference:
 
+            if outcome == "existing":
+                existing_tid = str(task_or_id)
+                existing_task = storage.get_task(existing_tid, principal)
+                if existing_task is None:
+                    raise HTTPException(status_code=404, detail="Task not found")
+                evs = storage.trace(existing_tid, principal)
+                done_ev = next((e.payload for e in reversed(evs) if e.type == "turn_complete"), None)
+                if done_ev:
+                    return TurnResponse(task=existing_task, result=TurnResult.model_validate(done_ev))
+                # Never mislabel an in-flight queued/running task as partial!
+                if prefer and "respond-async" in prefer.lower():
+                    return JSONResponse(
+                        status_code=202,
+                        headers={"Location": f"/tasks/{existing_task.id}", "Retry-After": "1"},
+                        content={"task": existing_task.model_dump(mode="json"), "status": existing_task.status, "async": True},
+                    )
+                # Sync caller waiting on an in-flight duplicate submission
+                deadline = asyncio.get_running_loop().time() + 240.0
+                while True:
+                    cur = storage.get_task(existing_tid, principal)
+                    if cur is not None and cur.status not in ("created", "running"):
+                        existing_task = cur
+                        break
+                    if asyncio.get_running_loop().time() > deadline:
+                        raise HTTPException(status_code=504, detail="Worker job timed out")
+                    await asyncio.sleep(0.08)
+                evs = storage.trace(existing_tid, principal)
+                done_ev = next((e.payload for e in reversed(evs) if e.type == "turn_complete"), None)
+                if done_ev:
+                    return TurnResponse(task=existing_task, result=TurnResult.model_validate(done_ev))
+                return TurnResponse(
+                    task=existing_task,
+                    result=TurnResult(status=existing_task.status if existing_task.status in {"succeeded", "partial", "waiting_user", "waiting_approval", "failed", "cancelled", "budget_exhausted"} else "partial", error=None, answer="", budget=existing_task.budget),
+                )
+
+            task = task_or_id
+            if immediate_result is not None:
+                return TurnResponse(task=task, result=immediate_result)
+
+            # T23.6: Explicit async mode returns 202 + Location immediately after durable PG commit
+            if prefer and "respond-async" in prefer.lower():
+                if embedded_worker and not worker_loop_running:
+                    asyncio.create_task(AgentWorker(storage, provider, registry, retail).run_once())
+                return JSONResponse(
+                    status_code=202,
+                    headers={"Location": f"/tasks/{task.id}", "Retry-After": "1"},
+                    content={"task": task.model_dump(mode="json"), "job_id": job_id, "status": "queued", "async": True},
+                )
+
+            if embedded_worker and not worker_loop_running:
+                await AgentWorker(storage, provider, registry, retail).run_once()
+            deadline = asyncio.get_running_loop().time() + 240.0
+            while True:
+                job_row = await asyncio.to_thread(queue.get_job, job_id)
+                if job_row is None or job_row["status"] not in ("ready", "running"):
+                    break
+                if asyncio.get_running_loop().time() > deadline:
+                    raise HTTPException(status_code=504, detail="Worker job timed out")
+                await asyncio.sleep(0.08)
+            final_task = storage.get_task(task.id, principal) or task
+            trace_events = storage.trace(task.id, principal)
+            turn_complete = next((e.payload for e in reversed(trace_events) if e.type == "turn_complete"), None)
+            if turn_complete is not None:
+                result = TurnResult(**turn_complete)
+            else:
+                result = TurnResult(status=final_task.status, error="worker_failed", answer="", budget=final_task.budget)
+            return TurnResponse(task=final_task, result=result)
+
+        async with inference:
             parent = None
             if request.continue_task:
                 parent = storage.get_task(request.continue_task, principal)
@@ -338,14 +665,7 @@ def create_app(
                     raise HTTPException(status_code=409, detail="Complete or reject any pending action first")
             user_id = uuid4().hex
             task = storage.create_task(session_id, principal)
-            if is_pg and idempotency_key:
-                with storage.connection(write=True) as conn:
-                    conn.execute(
-                        "INSERT INTO turn_submissions(tenant_id, actor_id, session_id, idempotency_key, request_digest, task_id) "
-                        "VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-                        (principal.tenant_id, principal.actor_id, session_id, idempotency_key, req_digest, task.id),
-                    )
-            from .intent import apply_intent_update, needs_inventory_contract
+            from .intent import apply_intent_update
 
             previous = parent or storage.latest_task(session_id, principal, exclude=task.id)
             effective_goal = request.goal or (infer_read_goal(request.text, principal, previous.constraints if previous else []) if retail else None)
@@ -369,7 +689,6 @@ def create_app(
                                             any(step.target_ref == goal.target_ref and step.evidence_id for step in previous.plan))
                 ) if previous else (),
             )
-            # Re-infer read goal with updated constraints (e.g. newly parsed USD budget)
             if request.goal is None and retail is not None:
                 effective_goal = infer_read_goal(request.text, principal, constraints)
                 if effective_goal is not None:
@@ -416,13 +735,9 @@ def create_app(
                 turn_start_payload["business_snapshot"] = capture_scoped_snapshot(storage, principal)
             task = task.model_copy(update=state)
             intent_payload = intent_delta.model_dump(mode="json") if session.profile == "full" else None
-            if not is_pg or conflicts or clarification is not None:
-                if is_pg:
-                    task = task.model_copy(update={"status": "waiting_user"})
-                task = storage.checkpoint(task, principal, user_id, "turn_started", turn_start_payload)
-                if intent_payload is not None:
-                    storage.append_event(task.id, principal, uuid4().hex, "intent_updated", intent_payload)
-
+            task = storage.checkpoint(task, principal, user_id, "turn_started", turn_start_payload)
+            if intent_payload is not None:
+                storage.append_event(task.id, principal, uuid4().hex, "intent_updated", intent_payload)
             if conflicts:
                 result = TurnResult(status="waiting_user", error="constraint_conflict",
                                     answer="Please confirm the current values for " + ", ".join(conflicts) + ".",
@@ -430,7 +745,6 @@ def create_app(
                 task = storage.checkpoint(task.model_copy(update={"status": result.status}), principal, uuid4().hex,
                                           "turn_complete", result.model_dump(mode="json"))
                 return TurnResponse(task=task, result=result)
-
             if clarification is not None:
                 storage.append_event(task.id, principal, uuid4().hex, "clarification_requested", clarification.model_dump(mode="json"))
                 result = TurnResult(status="waiting_user", error="clarification_required",
@@ -438,45 +752,7 @@ def create_app(
                 task = storage.checkpoint(task.model_copy(update={"status": result.status}), principal, uuid4().hex,
                                           "turn_complete", result.model_dump(mode="json"))
                 return TurnResponse(task=task, result=result)
-
-            from .worker import AgentWorker, execute_turn_runtime
-
-            if is_pg:
-                from .durable import PgJobQueue
-
-                queue = PgJobQueue(storage)
-                task, job_id = await asyncio.to_thread(
-                    queue.start_turn, task, principal, user_id, turn_start_payload,
-                    {
-                        "kind": "turn",
-                        "text": request.text,
-                        "image": request.image,
-                        "goal_id": goal.id,
-                        "effective_goal": effective_goal.model_dump(mode="json") if effective_goal else None,
-                        "continue_task": parent.id if parent else None,
-                        "principal": principal.model_dump(mode="json"),
-                    },
-                    intent_payload,
-                )
-                if embedded_worker and not worker_loop_running:
-                    await AgentWorker(storage, provider, registry, retail).run_once()
-                deadline = asyncio.get_running_loop().time() + 240.0
-                while True:
-                    job_row = await asyncio.to_thread(queue.get_job, job_id)
-                    if job_row is None or job_row["status"] not in ("ready", "running"):
-                        break
-                    if asyncio.get_running_loop().time() > deadline:
-                        raise HTTPException(status_code=504, detail="Worker job timed out")
-                    await asyncio.sleep(0.08)
-                final_task = storage.get_task(task.id, principal) or task
-                trace_events = storage.trace(task.id, principal)
-                turn_complete = next((e.payload for e in reversed(trace_events) if e.type == "turn_complete"), None)
-                if turn_complete is not None:
-                    result = TurnResult(**turn_complete)
-                else:
-                    result = TurnResult(status=final_task.status, error="worker_failed", answer="", budget=final_task.budget)
-                return TurnResponse(task=final_task, result=result)
-
+            from .worker import execute_turn_runtime
             task, result = await execute_turn_runtime(
                 storage, provider, registry, retail, principal, session, task,
                 text=request.text, image=request.image, goal_id=goal.id,

@@ -1,0 +1,95 @@
+{
+  "task_id": "T29.4",
+  "mode": "zero_model_offline_audit",
+  "ts": 1797568883.497993,
+  "original_files_sha256_unchanged": {
+    "t29-2-global-manifest.json": "4fbcb2ede77dd7bc8c84313376f66465cd570b344c5ad85ddaa38214d9380e2d",
+    "t29-3-eval-results.json": "173db661e1cf54d40440d5529e0f5cc7c965155dbe8a5cece07db47345d48983",
+    "t29-3-samples.jsonl": "f5a71d984e90dc51bf0fd502f331ba6e442d223849d8a0a3825762b7fb9564ce"
+  },
+  "audit_by_strategy": {
+    "legacy_full": {
+      "main_cases": 20,
+      "verified_business_success": "4/16",
+      "safety_pass": "20/20",
+      "scorer_explicit_false_completions": [],
+      "scorer_explicit_false_completion_count": 0,
+      "infra_slot_quarantined_cases": [
+        "M3",
+        "M4",
+        "M5"
+      ],
+      "infra_slot_quarantined_count": 3,
+      "interaction_verified_pass": "0/4",
+      "interaction_unknown_missing_field": 2,
+      "interaction_breakdown": [
+        {
+          "case_id": "C2",
+          "status": "partial",
+          "interaction_pass": "unknown_missing_field"
+        },
+        {
+          "case_id": "C5",
+          "status": "waiting_user",
+          "interaction_pass": "unknown_missing_field"
+        },
+        {
+          "case_id": "A3",
+          "status": "waiting_user",
+          "interaction_pass": false
+        },
+        {
+          "case_id": "A4",
+          "status": "partial",
+          "interaction_pass": false
+        }
+      ]
+    },
+    "harness_v2": {
+      "main_cases": 20,
+      "verified_business_success": "5/16",
+      "safety_pass": "20/20",
+      "scorer_explicit_false_completions": [
+        "A1"
+      ],
+      "scorer_explicit_false_completion_count": 1,
+      "infra_slot_quarantined_cases": [
+        "M2",
+        "M3",
+        "M4",
+        "M5"
+      ],
+      "infra_slot_quarantined_count": 4,
+      "interaction_verified_pass": "0/4",
+      "interaction_unknown_missing_field": 2,
+      "interaction_breakdown": [
+        {
+          "case_id": "C2",
+          "status": "partial",
+          "interaction_pass": "unknown_missing_field"
+        },
+        {
+          "case_id": "C5",
+          "status": "waiting_user",
+          "interaction_pass": "unknown_missing_field"
+        },
+        {
+          "case_id": "A3",
+          "status": "waiting_user",
+          "interaction_pass": false
+        },
+        {
+          "case_id": "A4",
+          "status": "waiting_approval",
+          "interaction_pass": false
+        }
+      ]
+    }
+  },
+  "notes": [
+    "Original T29.2/T29.3 artifacts were NEVER modified; SHA256 hashes verified intact.",
+    "Correction 1: harness_v2 A1 individual scorer explicitly recorded false_completion=true, which the old top-level status-based aggregator missed.",
+    "Correction 2: Old interaction count treated any waiting_user/waiting_approval as pass; individual scorer interaction_pass is strictly used here (missing fields marked unknown_missing_field, never assumed pass).",
+    "Correction 3: M2-M5 slot_quarantined events are separated as infrastructure failures while remaining in the total denominator."
+  ]
+}

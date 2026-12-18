@@ -5,7 +5,7 @@ import json
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import HTTPException
+from fastapi import Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from .context import Memory
@@ -21,6 +21,7 @@ class StrictRequest(BaseModel):
 
 class CartUpdate(StrictRequest):
     quantity: int = Field(ge=0, le=100, strict=True)
+    expected_revision: int | None = Field(default=None, ge=0, strict=True)
 
 
 class SubscriptionRequest(StrictRequest):
@@ -82,9 +83,30 @@ def routes(app, Actor, storage, retail, registry):
             return retail.cart(conn, principal)
 
     @app.put("/retail/cart/{sku}")
-    def change_cart(sku: str, request: CartUpdate, principal: Actor):
+    def change_cart(sku: str, request: CartUpdate, principal: Actor, idempotency_key: str | None = Header(default=None)):
         with retail_errors(), storage.connection(write=True) as conn:
-            return retail.update_cart(conn, principal, sku, request.quantity)
+            if idempotency_key and getattr(storage, "dialect", "sqlite") == "postgresql":
+                from .runtime_control import canonical_digest, check_turn_submission_idempotency
+                from .storage import Conflict
+
+                req_dig = canonical_digest({"endpoint": "put_cart", "sku": sku, "quantity": request.quantity, "expected_revision": request.expected_revision})
+                conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", (f"cart:{principal.tenant_id}:{principal.actor_id}:{idempotency_key}",))
+                try:
+                    existing = check_turn_submission_idempotency(
+                        conn, tenant_id=principal.tenant_id, actor_id=principal.actor_id,
+                        session_id=f"cart:{principal.actor_id}", idempotency_key=idempotency_key, request_digest=req_dig,
+                    )
+                except Conflict as exc:
+                    raise HTTPException(status_code=409, detail=str(exc)) from exc
+                if existing is not None:
+                    return retail.cart(conn, principal)
+                updated = retail.update_cart(conn, principal, sku, request.quantity, expected_revision=request.expected_revision)
+                conn.execute(
+                    "INSERT INTO turn_submissions(tenant_id, actor_id, session_id, idempotency_key, request_digest, task_id) VALUES(?, ?, ?, ?, ?, ?)",
+                    (principal.tenant_id, principal.actor_id, f"cart:{principal.actor_id}", idempotency_key, req_dig, f"cart-rev-{updated['revision']}"),
+                )
+                return updated
+            return retail.update_cart(conn, principal, sku, request.quantity, expected_revision=request.expected_revision)
 
     @app.get("/retail/orders")
     def orders(principal: Actor):

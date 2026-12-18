@@ -170,7 +170,8 @@ class Retail:
                  for line in cart.items]
         subtotal = sum(cents(line["price"]) * line["quantity"] for line in items)
         return {"items": items, "item_count": cart.item_count, "subtotal": subtotal / 100,
-                "subtotal_cents": subtotal, "currency": cart.currency}
+                "subtotal_cents": subtotal, "currency": cart.currency,
+                "revision": self._cart_revision(conn, principal.actor_id)}
 
     def cart(self, conn, principal):
         self._scope(principal, "shopping")
@@ -204,8 +205,12 @@ class Retail:
         except Rejected as error:
             return {"cart_state": str(error), "cart_revision": self._cart_revision(conn, principal.actor_id)}
 
-    def update_cart(self, conn, principal, product_id, quantity):
+    def update_cart(self, conn, principal, product_id, quantity, *, expected_revision: int | None = None):
         store, product = self._cart_product(conn, principal, product_id, quantity)
+        if expected_revision is not None:
+            cur_rev = self._cart_revision(conn, principal.actor_id)
+            if cur_rev != expected_revision:
+                raise Rejected("cart_revision_conflict")
         previous = conn.execute("SELECT quantity FROM cart_lines WHERE owner=? AND product_id=?",
                                 (principal.actor_id, product.product_id)).fetchone()
         if quantity != (previous["quantity"] if previous else 0):

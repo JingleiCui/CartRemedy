@@ -21,12 +21,14 @@ def main():
     serve.add_argument("--port", type=int, default=20830)
     serve.add_argument("--external-worker", action="store_true",
                        help="Do not start an embedded PG worker; rely on standalone `cartremedy worker` processes.")
+    serve.add_argument("--model-profile", default=os.environ.get("CARTREMEDY_MODEL_PROFILE", "qwen3.5-9b-16k"))
     worker_cmd = subcommands.add_parser("worker", help="run a standalone durable PostgreSQL Agent Worker")
     worker_cmd.add_argument("--database-url", default=None)
     worker_cmd.add_argument("--backend", choices=["retail", "medusa"], default="retail")
     worker_cmd.add_argument("--retail", type=Path, default=Path(".cache/upstream/commerce"))
     worker_cmd.add_argument("--worker-id", default=None)
     worker_cmd.add_argument("--lease-ttl", type=int, default=30)
+    worker_cmd.add_argument("--model-profile", default=os.environ.get("CARTREMEDY_MODEL_PROFILE", "qwen3.5-9b-16k"))
     replay = subcommands.add_parser("replay", help="replay one stored trace offline")
     replay.add_argument("trace_id")
     replay.add_argument("--database", type=Path, default=Path(".cache/cartremedy/state.db"))
@@ -45,12 +47,12 @@ def main():
         return serve_api(
             args.database, args.port, args.retail,
             storage_mode=args.storage, database_url=args.database_url, backend=args.backend,
-            external_worker=args.external_worker,
+            external_worker=args.external_worker, model_profile=args.model_profile,
         )
     if args.command == "worker":
         return run_worker(
             args.retail, database_url=args.database_url, backend=args.backend,
-            worker_id=args.worker_id, lease_ttl=args.lease_ttl,
+            worker_id=args.worker_id, lease_ttl=args.lease_ttl, model_profile=args.model_profile,
         )
     try:
         for record in run_checks():
@@ -61,13 +63,14 @@ def main():
     return 0 if record["passed"] else 1
 
 
-def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=None, backend="retail", external_worker=False):
+def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=None, backend="retail", external_worker=False, model_profile="qwen3.5-9b-16k"):
     import uvicorn
 
     from .adapters.commerce import Retail
     from .api import create_app
     from .durable import reconcile_and_recover, redact_dsn
-    from .runtime.provider import OllamaProvider
+    from .runtime.model_profile import DEFAULT_MODEL_PROFILES
+    from .runtime.provider import build_provider
     from .runtime.state import Principal
     from .storage import Storage
     from .storage.postgres import DEFAULT_PG_URL, PostgresStorage
@@ -78,10 +81,10 @@ def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=
         print("Set distinct CARTREMEDY_SHOPPER_TOKEN and CARTREMEDY_MERCHANT_TOKEN values.", file=sys.stderr)
         return 2
     try:
-        Ollama().metadata()
-    except ProviderError as exc:
-        print(f"Local Ollama preflight failed: {exc.code}", file=sys.stderr)
-        return 1
+        prof = DEFAULT_MODEL_PROFILES.resolve(model_profile)
+    except ValueError as exc:
+        print(f"Invalid --model-profile: {exc}", file=sys.stderr)
+        return 2
     identities = {
         shopper: Principal(actor_id="demo-user", role="shopping", tenant_id="acme-retail"),
         merchant: Principal(actor_id="demo-operator", role="merchant", tenant_id="acme-retail"),
@@ -96,6 +99,15 @@ def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=
             return 1
     else:
         storage = Storage(path)
+    prov = build_provider(prof, storage=storage, worker_id=f"api-{backend}")
+    try:
+        if prof.provider == "mlx_openai":
+            prov.verify_live_identity()
+        else:
+            prov.endpoint.metadata()
+    except ProviderError as exc:
+        print(f"Local {prof.provider} preflight failed ({prof.profile_id}): {exc.code}", file=sys.stderr)
+        return 1
     reconcile_and_recover(storage)
     use_embedded = (not external_worker) and (os.environ.get("CARTREMEDY_EXTERNAL_WORKER", "") != "1")
 
@@ -110,7 +122,7 @@ def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=
             return 2
         adapter = MedusaAdapter(medusa_url, publishable_key=pub_key, admin_token=admin_tok)
         app = create_app(
-            storage, identities, provider=OllamaProvider(storage=storage, worker_id="api-medusa"), registry=adapter.registry(),
+            storage, identities, provider=prov, registry=adapter.registry(),
             retail=None, embedded_worker=use_embedded,
         )
     else:
@@ -118,21 +130,27 @@ def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=
             print("Prepare the pinned Retail checkout with bash probes/retail.sh.", file=sys.stderr)
             return 2
         app = create_app(
-            storage, identities, provider=OllamaProvider(storage=storage, worker_id="api-retail"), retail=Retail(retail_path),
+            storage, identities, provider=prov, retail=Retail(retail_path),
             embedded_worker=use_embedded,
         )
     uvicorn.run(app, host="127.0.0.1", port=port)
     return 0
 
 
-def run_worker(retail_path, *, database_url=None, backend="retail", worker_id=None, lease_ttl=30):
+def run_worker(retail_path, *, database_url=None, backend="retail", worker_id=None, lease_ttl=30, model_profile="qwen3.5-9b-16k"):
     import asyncio
     from .adapters.commerce import Retail
     from .durable import reconcile_and_recover, redact_dsn
-    from .runtime.provider import OllamaProvider
+    from .runtime.model_profile import DEFAULT_MODEL_PROFILES
+    from .runtime.provider import build_provider
     from .storage.postgres import DEFAULT_PG_URL, PostgresStorage
     from .worker import AgentWorker
 
+    try:
+        prof = DEFAULT_MODEL_PROFILES.resolve(model_profile)
+    except ValueError as exc:
+        print(f"Invalid --model-profile: {exc}", file=sys.stderr)
+        return 2
     url = database_url or os.environ.get("CARTREMEDY_DATABASE_URL", DEFAULT_PG_URL)
     try:
         storage = PostgresStorage(url)
@@ -152,16 +170,18 @@ def run_worker(retail_path, *, database_url=None, backend="retail", worker_id=No
     else:
         retail = Retail(retail_path)
         registry = retail.registry(storage)
+    wid = worker_id or f"worker-{os.getpid()}"
+    prov = build_provider(prof, storage=storage, worker_id=wid)
     worker = AgentWorker(
         storage,
-        OllamaProvider(storage=storage, worker_id=worker_id or f"worker-{os.getpid()}"),
+        prov,
         registry,
         retail,
-        worker_id=worker_id,
+        worker_id=wid,
         lease_ttl=lease_ttl,
     )
     print(json.dumps({"event": "worker_started", "worker_id": worker.worker_id, "pid": os.getpid(),
-                      "backend": backend, "dsn": redact_dsn(url)}), flush=True)
+                      "backend": backend, "model_profile": prof.profile_id, "dsn": redact_dsn(url)}), flush=True)
     try:
         asyncio.run(worker.run_forever())
     except KeyboardInterrupt:

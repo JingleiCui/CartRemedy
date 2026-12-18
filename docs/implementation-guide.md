@@ -60,3 +60,13 @@ Trace 记录每轮请求、工具 schema、结果、状态、usage、版本和�
 | 跨领域有界自恢复 | `planner.py:progress_signature/refresh_domain_subgraph`、`worker.py:progress_hook` | 相同事实换 `plan_revision` 不算进展；局部修订 ≤2 次，已完成 receipt 永不丢弃 | `tests/test_t22_9_bounded_recovery.py` |
 | 根因诊断与受治理进化 | `diagnostics.py`、`skill_candidates.py`、`lab_store.py`（`comparison_axis="skill_recipe"`）、`apps/overlay/workspace.tsx` | 零模型确定性因果优先级诊断；白名单 `ALLOWED_HOST_HINTS` 宿主渲染（拒自由 prompt/SKU/SQL）；禁止 `passed=True` 伪造回归；仅独立 `X-Operator-Token` 可 CAS 激活，安全违约自动撤回回退 `builtin` | `docs/evidence/T27/production/t27-2-3-4-governed-evolution.json`、`docs/evidence/T26/production/t26-10-lab-governance-1440x900.png` |
 | 隔离备份与评测校准 | `strict_scoring.py`（`domain-strict-v3`）、`probes/t29_2_3_eval_protocol.py` | 原 T29.1 manifest/结果永不覆盖（独立离线勘误）；20-case 冻结集 9B 56 样本 `pass^3` 完整保留失败与分母 | `docs/evidence/T26/production/t26-8-evaluator-correction.json`、`docs/evidence/T29/production/t29-3-eval-results.json` |
+
+
+## 690e224 学习纠偏（待实施，不当成已完成）
+
+当前源码中的关键概念与实际差距：
+- **原子性不是有事务就足够。** api.py 的 admission lock 事务结束后才创建 task/key/job，跨进程竞态仍需真实反例；正确做法是单一短事务内完成选择和所有持久写。既有回执effect事务仍有效。
+- **模型profile摘要不是权重证明。** MLX adapter短探针支持 native calls，但 CLI 默认仍构造OllamaProvider、MLX实际长窗/原生多轮未验证；实际 server profile、model identity、template 和上下文必须锁。MLX无slot heartbeat、不同端口分槽的风险应在同物理device治理。实际实现后学习用完整真实trace说明每个步骤。
+- **异步不等于已完成。** queue存在但HTTP最长等待240秒；UI须用稳定提交ID、SSE/GET权威状态和幂等，取消/继续/状态恢复；收到receipt仍独立核验。解释为何unknown不该显示为rejected。
+- **严格评测要读最终 independent observation。** 原9B 56次实际执行并不均通过：4/16 vs5/16；A1被个体score标false_completion但汇总漏计，waiting_user并非必然交互通过，七个主格slot_quarantined需设施失败分类。原记录保留，修订见 evaluation §10.1。
+- 本轮增量设计见 plan §16，实际学习应以新代码和新 evidence 为准；未在Mac运行的反例不能写作本人已解决故事。SQLite只用于显式lite/隔离Lab，正式PG。

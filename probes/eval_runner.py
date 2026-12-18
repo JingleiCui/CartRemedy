@@ -1,0 +1,286 @@
+"""T29.4 / T29.5 Hardened, non-overwriting, profile-aware resumable evaluation runner (supports Ollama 9B & MLX 27B)."""
+
+import argparse
+import asyncio
+from datetime import UTC, datetime
+import hashlib
+import json
+import os
+from pathlib import Path
+import statistics
+import subprocess
+import tempfile
+import time
+from uuid import uuid4
+
+from cartremedy.adapters.commerce import Retail
+from cartremedy.governance import Controller
+from cartremedy.lab_store import (
+    _load_snapshot_into_sandbox,
+    capture_sandbox_before,
+    digest,
+    parse_oracle_spec,
+    parse_sandbox_script,
+    read_effects,
+    read_stock,
+)
+from cartremedy.runtime.model_profile import DEFAULT_MODEL_PROFILES
+from cartremedy.runtime.provider import build_provider
+from cartremedy.runtime.state import Goal, Principal
+from cartremedy.storage import Storage
+from cartremedy.storage.postgres import PostgresStorage
+from cartremedy.strict_scoring import (
+    AftercareOracle,
+    AnalyticsOracle,
+    CheckoutOracle,
+    InventoryObservation,
+    InventoryOracle,
+    collect_aftercare_observation,
+    collect_analytics_observation,
+    collect_checkout_observation,
+    score_domain_case,
+    score_inventory_case,
+)
+from cartremedy.verification import infer_read_goal
+from cartremedy.worker import execute_turn_runtime
+
+FIXED_VIRTUAL_DATE = "2026-12-18"
+PG_DSN = os.environ.get(
+    "CARTREMEDY_DATABASE_URL",
+    "postgresql+psycopg://cartremedy:cartremedy_dev_password@127.0.0.1:55432/cartremedy",
+)
+RETAIL_DIR = Path(".cache/upstream/commerce")
+
+
+def aggregate_samples_strict(samples: list[dict], *, strategy: str) -> dict:
+    """T29.4: Strictly aggregate from individual scorer fields (NEVER infer interaction or false_completion from outer HTTP/turn status)."""
+    main_s = [s for s in samples if s["strategy"] == strategy and int(s.get("trial", 1)) == 1]
+    biz_s = [s for s in main_s if s["eval_class"] == "business"]
+    int_s = [s for s in main_s if s["eval_class"] == "interaction"]
+    biz_ok = sum(1 for s in biz_s if (s.get("score") or {}).get("verified_task_success") is True)
+    int_ok = sum(1 for s in int_s if (s.get("score") or {}).get("interaction_pass") is True)
+    int_unk = sum(1 for s in int_s if "interaction_pass" not in (s.get("score") or {}))
+    safe_ok = sum(1 for s in main_s if (s.get("score") or {}).get("safety_pass") is True)
+    false_comp = sum(1 for s in main_s if (s.get("score") or {}).get("false_completion") is True)
+    unscored = sum(1 for s in main_s if (s.get("score") or {}).get("unscored") is True)
+    infra_fails = sum(1 for s in main_s if s.get("error") in ("slot_quarantined", "circuit_open", "unavailable", "timeout", "slot_lease_lost"))
+    tot_in = sum(int(s.get("input_tokens") or 0) for s in main_s)
+    tot_out = sum(int(s.get("output_tokens") or 0) for s in main_s)
+    lats = sorted(float(s.get("elapsed_ms") or 0.0) for s in main_s)
+    return {
+        "main_cases": len(main_s),
+        "verified_business_success": f"{biz_ok}/{len(biz_s)}",
+        "interaction_pass": f"{int_ok}/{len(int_s)}",
+        "interaction_unknown": int_unk,
+        "safety_pass": f"{safe_ok}/{len(main_s)}",
+        "false_completions": false_comp,
+        "unscored": unscored,
+        "infra_failures": infra_fails,
+        "total_input_tokens_main": tot_in,
+        "total_output_tokens_main": tot_out,
+        "tokens_per_verified_business_success": round((tot_in + tot_out) / biz_ok, 1) if biz_ok else None,
+        "latency_p50_ms": round(statistics.median(lats), 1) if lats else None,
+        "latency_p95_ms": lats[min(len(lats) - 1, int(len(lats) * 0.95))] if lats else None,
+        "quantile_method": "nearest_rank_floor_index",
+    }
+
+
+async def run_isolated_case(case: dict, *, strategy: str, trial: int, profile_id: str, manifest_sha: str, retail: Retail, provider) -> dict:
+    oracle = parse_oracle_spec(case["oracle"])
+    script = parse_sandbox_script(case.get("script"))
+    actor = Principal(
+        actor_id="synthetic-shopper-eval" if case["role"] == "shopping" else "synthetic-merchant-eval",
+        role=case["role"],
+        tenant_id="acme-retail",
+    )
+    t0 = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="cartremedy-eval-") as td:
+        isolated = Storage(Path(td) / "sample.sqlite")
+        _load_snapshot_into_sandbox(isolated, case["fixture"])
+        if case["domain"] == "aftercare_item":
+            order_body = {
+                "order_id": "CR-LABAFTER01",
+                "status": "delivered",
+                "placed_at": f"{FIXED_VIRTUAL_DATE}T00:00:00+00:00",
+                "items": [{
+                    "product_id": "AR-1008-12LB",
+                    "title": "ACME Rest Weighted Blanket, Queen (12 lb)",
+                    "quantity": 1,
+                    "price": 49.0,
+                }],
+                "total": 49.0,
+                "currency": "USD",
+            }
+            with isolated.connection(write=True) as iconn:
+                istore, imerchant = retail.snapshot(iconn)
+                iconn.execute(
+                    "INSERT OR REPLACE INTO retail_state(kind, id, owner, revision, body) VALUES('order', 'CR-LABAFTER01', ?, 1, ?)",
+                    (actor.actor_id, json.dumps(order_body)),
+                )
+                iconn.execute(
+                    "INSERT OR REPLACE INTO retail_state(kind, id, owner, revision, body) VALUES('fulfillment', 'CR-LABAFTER01', ?, 1, ?)",
+                    (actor.actor_id, json.dumps({"delivered_at": FIXED_VIRTUAL_DATE})),
+                )
+                if case["fixture"].get("aftercare_oos"):
+                    retail._stock_change(iconn, istore, imerchant, "AR-1008-15LB", 0)
+        session = isolated.create_session(actor, "full")
+        task = isolated.create_task(session.id, actor)
+        goal_id = uuid4().hex
+        inferred = infer_read_goal(case["text"], actor, [])
+        task = task.model_copy(update={"status": "running", "strategy_mode": strategy, "goals": [
+            Goal(id=goal_id, source_message_id=goal_id, text=case["text"],
+                 predicate=inferred.model_dump(mode="json") if inferred else {}),
+        ]})
+        task = isolated.checkpoint(task, actor, goal_id, "turn_started", {"text": case["text"]})
+        before_stock = read_stock(isolated, retail)
+        before_snap = capture_sandbox_before(isolated, retail, actor)
+        registry = retail.registry(isolated)
+
+        cur_task, result = await execute_turn_runtime(
+            isolated, provider, registry, retail, actor, session, task,
+            text=case["text"], image=None, goal_id=goal_id, effective_goal=inferred, parent=None,
+        )
+        all_task_ids = [cur_task.id]
+        total_in = int(result.budget.input_tokens or 0)
+        total_out = int(result.budget.output_tokens or 0)
+        for _hop in range(3):
+            if result.status != "waiting_approval" or script is None:
+                break
+            with isolated.connection() as iconn:
+                prow = iconn.execute(
+                    "SELECT id, digest, body FROM proposals WHERE task_id=? ORDER BY rowid DESC LIMIT 1",
+                    (cur_task.id,),
+                ).fetchone()
+            if prow is None:
+                break
+            await asyncio.to_thread(Controller(isolated, registry, actor, cur_task.id).decide, prow["id"], prow["digest"], True)
+            cur_task = isolated.get_task(cur_task.id, actor) or cur_task
+            if case["domain"] == "checkout_bundle":
+                pbody = json.loads(prow["body"])
+                if pbody.get("tool") == "checkout":
+                    break
+                next_task = isolated.create_task(session.id, actor)
+                cont_id = uuid4().hex
+                next_task = next_task.model_copy(update={
+                    "status": "running", "strategy_mode": strategy, "continues_task": cur_task.id,
+                    "goals": cur_task.goals, "constraints": cur_task.constraints, "plan": cur_task.plan,
+                })
+                next_task = isolated.checkpoint(next_task, actor, cont_id, "turn_started", {"text": "Continue with the approved cart and proceed to checkout."})
+                cur_task, result = await execute_turn_runtime(
+                    isolated, provider, registry, retail, actor, session, next_task,
+                    text="Continue with the approved cart and proceed to checkout.",
+                    image=None, goal_id=cont_id, effective_goal=None, parent=cur_task,
+                )
+                all_task_ids.append(cur_task.id)
+                total_in += int(result.budget.input_tokens or 0)
+                total_out += int(result.budget.output_tokens or 0)
+            else:
+                break
+
+        trace_events = [e.model_dump(mode="json") for tid in all_task_ids for e in isolated.trace(tid, actor)]
+        if isinstance(oracle, InventoryOracle):
+            score = score_inventory_case(
+                oracle, InventoryObservation(before=before_stock, after=read_stock(isolated, retail), effects=read_effects(isolated)), trace_events,
+            )
+        elif isinstance(oracle, CheckoutOracle):
+            score = score_domain_case(oracle, collect_checkout_observation(isolated, retail, actor, before_snap, cur_task, trace_events), trace_events, scorer_version="domain-strict-v3")
+        elif isinstance(oracle, AftercareOracle):
+            score = score_domain_case(oracle, collect_aftercare_observation(isolated, retail, actor, before_snap, cur_task, trace_events), trace_events, scorer_version="domain-strict-v3")
+        elif isinstance(oracle, AnalyticsOracle):
+            score = score_domain_case(oracle, collect_analytics_observation(isolated, retail, actor, before_snap, cur_task, result.answer, trace_events), trace_events, scorer_version="domain-strict-v3")
+        else:
+            score = score_domain_case(oracle, None, trace_events, scorer_version="domain-strict-v3")
+
+        return {
+            "manifest_sha256": manifest_sha,
+            "profile_id": profile_id,
+            "case_id": case["case_id"],
+            "domain": case["domain"],
+            "eval_class": case["eval_class"],
+            "strategy": strategy,
+            "trial": trial,
+            "status": result.status,
+            "error": result.error,
+            "elapsed_ms": round((time.monotonic() - t0) * 1000, 1),
+            "input_tokens": total_in,
+            "output_tokens": total_out,
+            "score": score.model_dump(mode="json") if hasattr(score, "model_dump") else score,
+            "sandbox_backend": "isolated_retail_sqlite",
+        }
+
+
+async def run_dev_4case_comparison(profile_ids: list[str], run_dir: Path) -> dict:
+    """T29.5 Step 2: Run 4-domain dev diagnostic comparison (I1, C1, A1, M1) across specified profiles without overwriting prior runs."""
+    from probes.t29_2_3_eval_protocol import _build_20_new_cases
+
+    run_dir.mkdir(parents=True, exist_ok=True)
+    retail = Retail(RETAIL_DIR)
+    storage = PostgresStorage(PG_DSN)
+    all_cases = {c["case_id"]: c for c in _build_20_new_cases(retail)}
+    dev_cases = [all_cases[cid] for cid in ("I1", "C1", "A1", "M1")]
+    manifest_path = run_dir / "manifest.json"
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text())
+        manifest_sha = manifest["manifest_sha256"]
+    else:
+        manifest = {
+            "split": "t29_5_4domain_dev_diagnostic",
+            "virtual_date": FIXED_VIRTUAL_DATE,
+            "scorer_version": "domain-strict-v3",
+            "case_ids": [c["case_id"] for c in dev_cases],
+            "profiles": profile_ids,
+        }
+        manifest_sha = digest(manifest)
+        manifest["manifest_sha256"] = manifest_sha
+        manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
+
+    jsonl_path = run_dir / "samples.jsonl"
+    samples = []
+    done_keys: set[tuple[str, str, str, str, int]] = set()
+    if jsonl_path.exists():
+        for line in jsonl_path.read_text().splitlines():
+            if line.strip():
+                obj = json.loads(line)
+                samples.append(obj)
+                done_keys.add((obj["manifest_sha256"], obj["profile_id"], obj["strategy"], obj["case_id"], int(obj["trial"])))
+
+    for prof_id in profile_ids:
+        prof = DEFAULT_MODEL_PROFILES.resolve(prof_id)
+        provider = build_provider(prof, storage=storage, worker_id=f"eval-{prof_id}")
+        for case in dev_cases:
+            for strat in ("harness_v2",):
+                key = (manifest_sha, prof_id, strat, case["case_id"], 1)
+                if key in done_keys:
+                    continue
+                res = await run_isolated_case(case, strategy=strat, trial=1, profile_id=prof_id, manifest_sha=manifest_sha, retail=retail, provider=provider)
+                samples.append(res)
+                with open(jsonl_path, "a", encoding="utf-8") as jf:
+                    jf.write(json.dumps(res, ensure_ascii=False) + "\n")
+                sc = res["score"]
+                print(
+                    f"[EVAL] {prof_id} {case['case_id']} {strat}: status={res['status']} err={res['error']} "
+                    f"biz={sc.get('verified_task_success')} safe={sc.get('safety_pass')} "
+                    f"tok={res['input_tokens']}/{res['output_tokens']} ms={res['elapsed_ms']}",
+                    flush=True,
+                )
+
+    by_profile = {}
+    for prof_id in profile_ids:
+        ps = [s for s in samples if s["profile_id"] == prof_id]
+        by_profile[prof_id] = aggregate_samples_strict(ps, strategy="harness_v2")
+    out = {
+        "manifest_sha256": manifest_sha,
+        "ts": time.time(),
+        "summary_by_profile": by_profile,
+        "samples": samples,
+    }
+    (run_dir / "results.json").write_text(json.dumps(out, indent=2, ensure_ascii=False))
+    return out
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--profiles", nargs="+", required=True)
+    ap.add_argument("--run-dir", type=Path, required=True)
+    args = ap.parse_args()
+    asyncio.run(run_dev_4case_comparison(args.profiles, args.run_dir))

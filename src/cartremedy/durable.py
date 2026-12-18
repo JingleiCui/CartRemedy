@@ -230,6 +230,79 @@ class PgJobQueue:
             job_id = self._enqueue(conn, task.id, task.session_id, f"turn:{task.id}:0", input_data, 0, task.revision, 3)
             return task, job_id
 
+    def admit_turn_atomic(
+        self,
+        *,
+        session_id: str,
+        principal,
+        idempotency_key: str | None,
+        request_digest: str,
+        build_state_fn,
+        parent_supersede_fn=None,
+        check_capacity: bool = True,
+    ) -> tuple[str, object, str | None, object | None]:
+        """T23.5: Single atomic PG transaction for idempotency check, capacity check, parent supersede, task creation, checkpoint, job enqueue, and turn_submissions insert."""
+        from .runtime_control import check_pg_admission_capacity, check_turn_submission_idempotency
+
+        with self.storage.connection(write=True) as conn:
+            conn.execute("SELECT pg_advisory_xact_lock(hashtextextended('cartremedy:admission', 0))")
+            if idempotency_key:
+                existing_tid = check_turn_submission_idempotency(
+                    conn,
+                    tenant_id=principal.tenant_id,
+                    actor_id=principal.actor_id,
+                    session_id=session_id,
+                    idempotency_key=idempotency_key,
+                    request_digest=request_digest,
+                )
+                if existing_tid is not None:
+                    return "existing", existing_tid, None, None
+            if check_capacity:
+                check_pg_admission_capacity(conn, tenant_id=principal.tenant_id, actor_id=principal.actor_id, kind="turn")
+            parent = parent_supersede_fn(conn) if parent_supersede_fn is not None else None
+            from cartremedy.runtime.state import TaskState
+            task_id = uuid4().hex
+            initial = TaskState(id=task_id, session_id=session_id)
+            conn.execute(
+                "INSERT INTO tasks(id, session_id, revision, status, state) VALUES (?, ?, ?, ?, ?)",
+                (initial.id, session_id, initial.revision, initial.status, initial.model_dump_json()),
+            )
+            plan_bundle = build_state_fn(conn, initial, parent)
+            task = plan_bundle["task"]
+            user_id = plan_bundle["user_id"]
+            turn_start_payload = plan_bundle["turn_start_payload"]
+            intent_payload = plan_bundle.get("intent_payload")
+            immediate_result = plan_bundle.get("immediate_result")
+            clarification_payload = plan_bundle.get("clarification_payload")
+            job_input = plan_bundle.get("job_input")
+
+            row = self.storage._task(conn, task.id, principal)
+            if row is None or row["session_id"] != session_id:
+                raise Conflict("task_missing")
+            task = self.storage._checkpoint(conn, row, task, user_id, "turn_started", turn_start_payload)
+            if intent_payload is not None:
+                self.storage._append(conn, row, uuid4().hex, "intent_updated", intent_payload, allow_duplicate=False)
+            if clarification_payload is not None:
+                self.storage._append(conn, row, uuid4().hex, "clarification_requested", clarification_payload, allow_duplicate=False)
+
+            job_id = None
+            if immediate_result is not None:
+                row = self.storage._task(conn, task.id, principal)
+                task = self.storage._checkpoint(
+                    conn, row, task.model_copy(update={"status": immediate_result.status}),
+                    uuid4().hex, "turn_complete", immediate_result.model_dump(mode="json"),
+                )
+            else:
+                job_id = self._enqueue(conn, task.id, session_id, f"turn:{task.id}:0", job_input, 0, task.revision, 3)
+
+            if idempotency_key:
+                conn.execute(
+                    "INSERT INTO turn_submissions(tenant_id, actor_id, session_id, idempotency_key, request_digest, task_id) "
+                    "VALUES(?, ?, ?, ?, ?, ?)",
+                    (principal.tenant_id, principal.actor_id, session_id, idempotency_key, request_digest, task.id),
+                )
+            return "created", task, job_id, immediate_result
+
     def claim_next(self, worker_id: str, *, ttl_seconds: int = 30) -> ClaimedJob | None:
         with self.storage.connection(write=True) as conn:
             row = conn.execute(

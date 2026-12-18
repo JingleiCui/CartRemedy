@@ -1,6 +1,6 @@
 # CartRemedy 技术实施计划
 
-当前基线 [e558d0e](https://github.com/JingleiCui/CartRemedy/commit/e558d0eb7eaa8555ca005b8787fe3e68bb6d93f2)。**§15 是唯一现行生产深化方案**；§1–14 保留原完整设计、接口、算法及历史阶段依据。§14 对应上一轮18子任务，已有实际验收，不能重复开发。同主题以 §15 更新为准，实际状态仅见 tasks。遵循最新版 Project Development Skill Deep 路径，首个就绪任务 T26.8。复用全部有效设计和原有 T01–T30 编号，不增加业务域。
+当前基线 [690e224](https://github.com/JingleiCui/CartRemedy/commit/690e224906e034e0f73a174746803c8c60f980c6)。**§16 是唯一现行增量实施设计**；§1–15 保留历史完整设计、接口、算法及验收依据。按 tasks 当前任务卡推进，旧验收不重做；不新建业务域或主任务。
 
 ## 1. 产品目标、基线与最终实施顺序
 
@@ -581,7 +581,7 @@ C1 去重 canonical content，重复对象存真实 evidence ref；C2 对大目�
 
 新旧策略在同 16K、同模型、同工具及同安全/领域机制下比较，只切 compiler。历史严格 2/2 仅为库存只读 case；新增开发剧本与预登记配对见 evaluation §8，不以新数据重复调旧集。先确定性反例，后真实正常 PG API/外部 Worker 验证 checkout/aftercare/analytics/name lookup，既往库存5剧本可复用关键 regression（不要重跑全部15类）。Lab 浏览器闭环至少使用两种真实 Oracle；最终预登记配对至少4 case 覆盖四领域、两角色及一个长目录，两个策略，先冻结独立预期；样本失败如实保留，证明操作闭环不要求候选虚构100%成功。长期失败明确记录受限领域，不能以功能存在替代最终业务验收。对于任务重复失败，只基于新的证据与明确修复假设继续，不无目的追分；无固定开发次数上限。Runtime 原预算、安全限制不得放宽。全部当前子任务的必要 AC 实证通过后即停止范围扩展，更新 architecture/evidence/tasks 与 README 实际说明，用户管理 Git/Release。模型能力、成本或原生工具限制真实存在时标范围/策略，不继续堆新模型和中间件。
 
-## 15. Production Readiness & Governed Evolution（e558d0e 之后的唯一现行实施设计）
+## 15. Production Readiness & Governed Evolution（e558d0e → 690e224 历史设计）
 
 **目的。** 保留已经实现的 15 类业务、四领域统一合同、PG Worker、RAG、Lab 和既往证据。把“能跑一次”提升为可受控运行、可诊断、可恢复、可验证地改进的本地生产导向平台。不是宣称已真实商用或达到任意企业 SLA。以现有模块增量闭合五个缺口：评分一致性、模型治理、过载/故障、可信持续改进、真实比较与交付。原 §14 的设计和历史实施记录仍可阅读，但不再执行已完成任务。当前基线 `e558d0eb7eaa8555ca005b8787fe3e68bb6d93f2`；唯一任务卡见 tasks 的生产深化门。Research §生产深化解释来源和自有取舍，evaluation §9 冻结验收。
 
@@ -686,3 +686,46 @@ PG `pg_dump`/`pg_restore`（现有 docker PG17 工具），新增只读 backup/r
 20 个冻结新 case（4领域各5，包含两角色、长目录、多步预算/条件/修订、分析并列/完整性；详见 §9），9B 与通过探针的 27B 在同实际 16K/预算/工具/安全/fixture/独立 scorer 下进行 2×2 model×compiler，每格一次，另固定4个 case 预先重复至3次，pass^3 只在重复子集；由现 Lab 1–8 case 上限分为8+8+4 批，冻结总清单与批次 digest；每个 profile 顺序加载，固定 comparator，实验 runner 不得把 worker reclaim 当新的重复 trial。若强模型只能8K，不和16K基线作同窗单因素因果；预登记同窗8K的独立对照或明确资源 blocker，旧 16K 不覆盖。候选模型不能适配时继续9B其余验收；报告比较受限，不虚称27B已支持。单独记录总/成功 token、latency/peak memory、正确完成与 safety；模型本身差异含实际量化/协议，不宣称单参数规模因果。旧 T29.1 为开发集原评分，勘误与本轮新集分开。新冻结集暴露后不得用其调参；失败变下一版本 dev（用户授权后），不反复追分。
 
 停止条件：当前必要 AC 全部实测（模型候选不可用仅在明确硬件/协议证据时标 Blocked 或保留受限结论，不假通过），安全与业务真值门无关键违规，正常 API/PG/Worker/UI 从干净启动跑通、真实恢复，受控改进有诊断→候选→隔离结果→审核/拒绝/撤回证据，不以模型一定胜出为前提。完成 README/architecture/implementation-guide/interview 与实际版本同步、真实截图与演示操作；用户执行 Git/Release。保留全部历史证据及失败；不存在“绝对无 Bug”“已商用”“SOTA”验收。不再增加业务域、服务、模型/框架或无限优化，除非实际必要 AC 暴露缺陷。正式开发前 Analyze：需求 FR-10/11/12/13/14/17/20/21/23/24/25/26/27/28 映射下章任务；新任务依赖使用已经完成的原有底座，不循环等待父任务；单一状态在 tasks。当前未运行的新测试不能预标 Completed。
+
+
+## 16. Product Journey & Runtime Closure（690e224；本轮现行设计）
+
+本章覆盖与前文冲突的执行建议，不删除既有实现与验收。用户已下载 Qwen3.8 27B 4bit MLX；其完成的是安装前提，不代表产品已接入或16K业务稳定。仍使用 MacBook M3 Max 36GB、正式 PG、现有 Retail/Medusa 边界、零付费服务；没有任何真实支付、发货、投放、或公网发布授权。27B资源阻塞只影响强模型验收，不阻塞9B可运行链路。目标是**单机生产导向的可验收产品**，不以扩容基础设施掩盖运行问题。具体唯一进度见 tasks；验收见 evaluation §10。
+
+### 16.1 当前真实源码审查
+
+固定提交 [690e224](https://github.com/JingleiCui/CartRemedy/tree/690e224906e034e0f73a174746803c8c60f980c6)。本章中的红测是待实施验收，不是已在 Mac 上复现。原 141 passed/1 skipped/1 deselected、历史 15/15、模型探针、故障记录有效；它们不能覆盖本轮反例。架构事实及具体缺陷见 architecture §5。优先顺序由风险和依赖确定：接入事务、推理资源与模型协议 → 异步状态与前端 → evaluator及真实验收。已完成历史模块不重写。
+
+### 16.2 后端控制面的修补算法
+
+**接入事务。** 对同作用域 (tenant,role/actor,session,endpoint,key) 先查 durable key + payload hash。digest包含所有影响业务/策略的 validated fields（text, image hash, explicit和inferred constraints, goal, question/revision, parent, strategy, server-selected profile 等），canonicalize后比较；可变服务端默认值不能使旧请求因部署而变成新任务。相同key返回原任务状态。不允许同key异参、跨主key读取。事务内先锁 admission key/顺序固定，再校验 parent 权限和 revision、配额、准备并写新task、question或checkpoint/queue/outbox、idempotency reservation、失效旧proposal；单一 commit，异常回滚全部。计算密集/模型、外部API、长时间读取、响应等待一律不在写锁中。若 snapshot 采集昂贵，明确与任务初态的稳定版本绑定，在锁外准备，事务内验证版本，失败重读取而不是带过期快照入队。旧 API 同步适配可以在提交后等待，不可将 wait 置于 admission 临界区。审批采用独立预留容量，按已有 receipt-first/expiry/digest/fence 校验；不得由浏览器或模型改授权。购物车手工绝对数量 mutation 与其他 tab/Agent 并发采用 expected cart revision，冲突重新读取并要求用户确认新意图；同 key 同内容返回原结果。一切恢复沿本地 effect+receipt 原子事务及远端未知对账规则。
+
+**物理资源与 Provider。** 一台 Mac 的资源 key 是服务端配置的物理 inference device（generation/embedding），不是模型URL和Worker ID。若实际 embedding 在 Ollama，而 generation 在 MLX，仍共享调度；不能为知识检索常驻另一大模型。若存在安全的 embedding 轻量方案，由真实资源探针验证并保留原 vector(1024) 与索引兼容，否则串行/明确暂不可用，不盲改 embedding。一次调用：取得 breaker permit（按实际server）、取得 device lease→记录 request attempt→开始 heartbeat→原生HTTP→确认协议完整且当前 lease/fence 有效→记录结果→释放；超时/连接状态未知/取消后尚未确认 daemon 停止时，持久 quarantine，不能释放。heartbeat失败、过期不续活、不接纳迟到结果；持久转换先 commit 再返回异常；新主不接管未知计算。reset 强制使用真实服务器端管理身份及实际 probe record，DB当前boot与新boot不同、当前确为quarantined、epoch CAS；该 probe 不能由调用者 boolean 决定。若用户运行外部 daemon 不能证实终止，保持隔离并明确操作员介入。两种模型的 provider factory共享控制层，保留不同原生 wire protocol，不将文字伪JSON当tool调用。
+
+**显式模型选择。** 产品配置以 server registry profile id 固定（非客户端任意tag/URL），API/Worker必须实际用同一 profile snapshot；已排队/续接任务不能被新默认配置覆盖。建议 --model-profile + CARTREMEDY_MODEL_PROFILE（实际 CLI 实现为准）；同一启动实例从本机路径/daemon可信元数据取得模型身份，MLX snapshot 目录版本/文件 manifest hash、实际 mlx/MLX-LM 版本、chat template、量化、上下文行为、输出预算与协议版本都记录。目录路径可保留脱敏别名。ModelProfile 配置digest并非weight digest，expected_digest:null 不能称权重已锁。真实运行时验证 identity 及计划/候选/repair/loop/Lab实际配置；无profile的旧9B只作为声明的legacy兼容，不宣称锁定。对 MLX 以本机实际 server protocol/帮助、模板与 tokenizer 为准转换 function.arguments（必要 JSON string）、assistant.tool_calls/tool_call_id 对应、多个调用、原生结构，错误分类清楚；context reserve=实际可用窗 - 可信 tokenized prompt - reserved output，不因 8K/16K profile 标签自动成立。长输入验证实际请求或服务端行为，拒绝超窗/避免静默截断约束。profile vision=false 时拒绝图片能力且用户可清楚回到文本; 不偷偷切换模型。实际资源不足不能降低无说明的正式预算。
+
+### 16.3 异步任务和双端共享状态
+
+沿现有 REST/SSE，不创建第二套 Agent Runtime。浏览器提交 `POST /sessions/{id}/turns` 通过明确 async preference（建议 Prefer:return-async）在 durable commit 后回复 202 + Location（现有 task status endpoint）及真实 task ID,status；重复请求同 key 返回同资源；保留旧同步 contract 给已有 probes。approve async 同理，先返回接受处理/既有receipt，不把接受当执行成功。请求未明是否提交时使用原持久key查回；不能用新key“重试”。GET scoped sessions/tasks/active task projection 与相同 snapshot cursor，分页和owner/tenant/role/backend约束。projection包含：
+- 当前 session id、task id、parent/revision、user-visible messages与结构化结果、created/updated、真实queue/worker状态；不暴露模型私有推理、敏感 trace 或其它主体数据。
+- pending question ID/revision/options、pending proposal ID/digest/版本/expiry/业务preview及当前状态、已应用 receipt、独立verifier结果、continue eligibility；不从最后一条 answer 解析金额或任务状态。
+- 用户展示映射：queued→排队（接受成功不等于业务成功）；running→正在处理；waiting_user→需要确认信息并可直接填写；waiting_approval→待确认；applying→正在执行批准操作；partial→已完成部分及未完成部分；succeeded→经过独立验证完成；cancelled→已停止（仍保留已生效动作）；failed/budget_exhausted→真实原因和下一步；effect_unknown→未知效果，正在核对/人工处理，禁止 blind retry；expiry/conflict→过期须重报价/重新检查，绝不自动批准。映射层不得凭 turn HTTP status 或文本自造状态。
+- 浏览器在 session scope 保存非敏感 cursor/提交key/标识，认证凭证仅在安全会话机制或内存保管，刷新后重登在服务端恢复。SSE接收按seq单调去重、过滤当前task，监听各领域事件后重新读取对应业务/任务状态；断线指数有界重连、显示状态；snapshot cursor+events防丢；不要求 token逐字流式（允许状态级反馈），长任务可边浏览边等。取消是请求安全停止，不是回滚已批准业务；继续需要父task与 question/revision；修改已批准的不可逆效果按原模型约束/业务流程处理。
+
+### 16.4 消费者真实体验与商家真实工作流
+
+保持 Retail 上游 UI 视觉与现有布局，原商家 Agent Lab 全宽；新增必要状态与操作，不因为“后台大厂”加一堆技术名词到页面。主界面整合已有数据及确定性操作，聊天不是唯一入口；Agent用于需要意图、筛选、多条件、比较、规划与证据综合的工作。用户发起明确手工操作不额外调用模型。使用有意义的商品名、规格、货币与时间，ID只有高级详情/审计可查看。
+
+**消费者：** 登录/恢复会话 → 商品目录与自然语言需求、明确预算/偏好→推荐/全量搜索可切换，结构化商品对比/证据→选规格添加购物车，展示明细/是否成功并能继续→价格/库存/折扣实时读回→结账报价审核，不让用户写 cents、SKU；展示模拟订单及receipt→历史订单原行、真实售后政策/可选退款/换货/澄清、明确退款方式及单独确认→订单状态实际读回→提醒可管理/个性化可编辑删除。自然语言后续问题明确显示当前 task、旅程不中断，不需要重新描述此前约束。商品推荐不是替换全量目录后无法恢复；比较与详情均在当前版本验证，过期提示刷新。上传按真实模型能力显示；所有副作用经明确的手工/Agent权限合同和独立业务真值。
+
+**商家：** 进入运营总览（指标单位/口径/时间与快照）→异常/待处理清单→从报表直接定位对应SKU/订单→选择一个或多个资源，体现选中范围和变更前后、可执行/不可执行项目→生成提案，逐行风险和影响→审批/拒绝/修改（修改生成新digest、旧审批失效）→后台执行与对账→刷新库存/价格/售后/订单真实结果和receipt→审计按状态筛选、可复查已完成或未知原因。营销仅草稿，可回看；异常模拟只在明确演示入口、权限受控，不是日常运营模版；报告类别对比用表或条形图，不把类别顺序画成时间趋势。Lab 是与真实工单关联的工程工具，不是消费者购物的必经入口，已有 trace/context/dataset/experiment/review 不拆除。
+
+**共用审核与结果。** action card 使用服务端 quote/preview/effects，显示变更范围、对象名称+高级ID、数量、金额与货币、前后差异、expiry、必要限制、部分效果。多提案用可查询队列，不覆盖上一个未决项；明确按钮“确认模拟下单/确认补货”等，而不是所有业务同一个 approve。每次点击禁该提交槽直至权威结果但不禁全页面操作。拒绝、失效、执行失败、未知远端、部分成功是不同结果；unknown 不是 rejected，无receipt 不能推断拒绝。结果可导航真实业务记录。人审账号不获得任意 tool 权限；候选治理保持 operator 独立，浏览器主界面不要求输入 operator secret。正常购物证据与开发trace隔离，保留合法政策引用。键盘、焦点、表单 label、动态状态、非颜色信息与可滚动桌面窗口；只做必要语言一致性（可优先中文或原英文一致，避免双语混排），不要求本轮国际化全站。
+
+### 16.5 模型与评测优先级
+
+9B历史结果已证明能力上限值得诊断：严格成功4/16 vs5/16，不能因56次均执行就声称56/56成功。原汇总 interaction按 waiting_* 计数、false completion按外层result.status，A1真实 scorer 标记true而汇总0；7个主格 slot_quarantined 证明故障会传播。先离线校准 runner/读冻结数据、不改 oracle/历史；评价用实际最终 task+独立 observation，infra 单列。先使用新开发集定位售后 prerequisite、库存分支、多SKU预算、analytics 协议及资源问题，再冻结新独立集。27B已下载，先通过实际 native 多轮与真实资源门；不能将 27B 的6/6短探针称为完整任务通过，不能因模型更大自动换默认。见 evaluation §10.5。新版 harness 的收益与可靠性、安全、等待和内存一起选择；不增加多模型自动路由、Redis/Kubernetes或微服务，除非后续实际测量证明需要。
+
+### 16.6 真正上线门与本轮边界
+
+已有本机技术基础（PG、多Worker、回执、权限检查、Lab、故障注入）是生产导向工程，不等于互联网大厂实际投产。对公开多用户服务的上线前另需真实账户/会话 lifecycle/撤销、店铺租户和 RBAC 职责分离、隐私数据生命周期/脱敏与限流、TLS/secret管理与依赖扫描、对外商用支付/退款对账/履约/库存锁的业务合同与合规、容灾备份/SLO/监控值班/灰度回滚/容量规划/独立渗透及上线审批。当前授权仅合成交易、本地回环、单机模型；不搭公网/真实外部账号，不承诺高并发或跨机高可用。实现本轮能验证的真实反例、重启、健康、少量并发与 UX，公开文档诚实列剩余。参考 [Azure 异步请求模式](https://learn.microsoft.com/en-ca/azure/architecture/patterns/async-request-reply) 和 [OWASP API Security Top 10](https://api-security.owasp.org/editions/2023/en/0x11-t10/) 的长任务/资源与授权工程原则；非宣称已合规认证。完成本轮必要本机 AC 并记录剩余商业差距后停止扩范围。

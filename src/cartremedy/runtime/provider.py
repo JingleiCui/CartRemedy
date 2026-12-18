@@ -139,68 +139,156 @@ class OllamaProvider:
             payload["options"]["top_k"] = 20
             payload["options"]["seed"] = request.retry_attempt
 
-        gate = None
-        breaker = None
-        if self.storage is not None and getattr(self.storage, "dialect", "sqlite") == "postgresql":
-            from cartremedy.runtime_control import CircuitOpenError, InferenceGate, ProviderCircuitBreaker, SlotQuarantinedError
-            breaker = ProviderCircuitBreaker(self.storage, server_key=self.url)
-            gate = InferenceGate(self.storage, server_key=self.url, boot_id=self.boot_id)
-            try:
-                breaker.before_call(self.worker_id)
-            except CircuitOpenError as exc:
-                raise ProviderError("circuit_open") from exc
-            try:
-                lease = await gate.acquire(f"{self.worker_id}:{request.request_id}", wait_timeout_s=min(30.0, self.timeout))
-            except SlotQuarantinedError as exc:
-                raise ProviderError("slot_quarantined") from exc
-        else:
-            lease = None
+        return await _execute_with_device_gate(
+            storage=self.storage,
+            server_url=self.url,
+            worker_id=self.worker_id,
+            boot_id=self.boot_id,
+            request_id=request.request_id,
+            timeout=self.timeout,
+            max_retries=self.max_retries,
+            call_fn=lambda: self._post_once(payload, request),
+        )
 
-        stop_hb = asyncio.Event()
-        hb_task = None
-        if gate is not None and lease is not None:
-            async def _hb():
-                while not stop_hb.is_set():
-                    await asyncio.sleep(5.0)
-                    if not stop_hb.is_set():
-                        await asyncio.to_thread(gate.heartbeat, lease)
-            hb_task = asyncio.create_task(_hb())
 
-        quarantined = False
+async def _execute_with_device_gate(
+    *,
+    storage,
+    server_url: str,
+    worker_id: str,
+    boot_id: str,
+    request_id: str,
+    timeout: float,
+    max_retries: int,
+    call_fn,
+) -> ModelResponse:
+    """T25-B.3: Shared physical device slot + heartbeat + cancellation/timeout quarantine + circuit breaker for BOTH Ollama and MLX."""
+    import asyncio
+    import os
+
+    gate = None
+    breaker = None
+    lease = None
+    if storage is not None and getattr(storage, "dialect", "sqlite") == "postgresql":
+        from cartremedy.runtime_control import (
+            DEFAULT_DEVICE_SLOT_KEY,
+            CircuitOpenError,
+            InferenceGate,
+            ProviderCircuitBreaker,
+            SlotQuarantinedError,
+        )
+        device_key = os.environ.get("CARTREMEDY_DEVICE_SLOT_KEY", DEFAULT_DEVICE_SLOT_KEY)
+        breaker = ProviderCircuitBreaker(storage, server_key=server_url)
+        gate = InferenceGate(storage, server_key=device_key, boot_id=boot_id)
         try:
-            attempts = 0
-            while True:
-                try:
-                    res = await self._post_once(payload, request)
-                    if breaker is not None:
-                        await asyncio.to_thread(breaker.record_success, self.worker_id)
-                    return res
-                except ProviderError as exc:
-                    if breaker is not None:
-                        await asyncio.to_thread(breaker.record_failure, self.worker_id, exc.code)
-                    if exc.code == "timeout" and gate is not None and lease is not None:
-                        await asyncio.to_thread(gate.quarantine, lease, "timeout_uncertain")
+            breaker.before_call(worker_id)
+        except CircuitOpenError as exc:
+            raise ProviderError("circuit_open") from exc
+        try:
+            lease = await gate.acquire(f"{worker_id}:{request_id}", wait_timeout_s=min(30.0, timeout))
+        except SlotQuarantinedError as exc:
+            raise ProviderError("slot_quarantined") from exc
+
+    stop_hb = asyncio.Event()
+    lease_lost = False
+    hb_task = None
+    if gate is not None and lease is not None:
+        async def _hb():
+            nonlocal lease_lost
+            while not stop_hb.is_set():
+                await asyncio.sleep(5.0)
+                if not stop_hb.is_set():
+                    ok = await asyncio.to_thread(gate.heartbeat, lease)
+                    if not ok:
+                        lease_lost = True
+                        return
+        hb_task = asyncio.create_task(_hb())
+
+    quarantined = False
+    in_flight = False
+    try:
+        attempts = 0
+        while True:
+            in_flight = True
+            try:
+                res = await call_fn()
+                in_flight = False
+                if lease_lost:
+                    if gate is not None and lease is not None:
+                        await asyncio.to_thread(gate.quarantine, lease, "heartbeat_lost_uncertain")
                         quarantined = True
-                        raise
-                    if exc.code in ("unavailable", "http_503", "http_429") and attempts < self.max_retries:
-                        attempts += 1
-                        await asyncio.sleep(0.5)
-                        continue
+                    raise ProviderError("slot_lease_lost")
+                if breaker is not None:
+                    await asyncio.to_thread(breaker.record_success, worker_id)
+                return res
+            except ProviderError as exc:
+                in_flight = False
+                if breaker is not None:
+                    await asyncio.to_thread(breaker.record_failure, worker_id, exc.code)
+                if exc.code == "timeout" and gate is not None and lease is not None:
+                    await asyncio.to_thread(gate.quarantine, lease, "timeout_uncertain")
+                    quarantined = True
                     raise
-        finally:
-            stop_hb.set()
-            if hb_task is not None:
-                hb_task.cancel()
-                try:
-                    await hb_task
-                except asyncio.CancelledError:
-                    pass
-            if gate is not None and lease is not None and not quarantined:
-                await asyncio.to_thread(gate.release, lease)
+                if exc.code in ("unavailable", "http_503", "http_429") and attempts < max_retries:
+                    attempts += 1
+                    await asyncio.sleep(0.5)
+                    continue
+                raise
+    except asyncio.CancelledError:
+        if in_flight and gate is not None and lease is not None:
+            gate.quarantine(lease, "cancelled_in_flight_uncertain")
+            quarantined = True
+        raise
+    finally:
+        stop_hb.set()
+        if hb_task is not None:
+            hb_task.cancel()
+            try:
+                await hb_task
+            except asyncio.CancelledError:
+                pass
+        if gate is not None and lease is not None and not quarantined:
+            await asyncio.to_thread(gate.release, lease)
+
+
+def build_provider(profile=None, *, storage=None, worker_id: str = "api", boot_id: str = "default"):
+    """T05.3: Single server-owned provider factory for CLI, API, Worker, and Lab."""
+    if profile is None:
+        return OllamaProvider(storage=storage, worker_id=worker_id, boot_id=boot_id)
+    if profile.provider == "mlx_openai":
+        return MlxOpenAIProvider(profile=profile, storage=storage, worker_id=worker_id, boot_id=boot_id)
+    return OllamaProvider(profile=profile, storage=storage, worker_id=worker_id, boot_id=boot_id)
+def _serialize_openai_messages(messages: list[dict]) -> list[dict]:
+    """Ensure OpenAI-compatible wire format: assistant tool_calls carry JSON-encoded arguments and tool messages preserve tool_call_id."""
+    out = []
+    for msg in messages:
+        role = msg.get("role")
+        if role == "assistant" and msg.get("tool_calls"):
+            formatted_calls = []
+            for idx, tc in enumerate(msg["tool_calls"]):
+                fn = tc.get("function") or {}
+                args = fn.get("arguments", {})
+                arg_str = args if isinstance(args, str) else json.dumps(args, ensure_ascii=False, sort_keys=True)
+                formatted_calls.append({
+                    "id": tc.get("id") or f"call_{idx}",
+                    "type": "function",
+                    "function": {"name": fn.get("name", ""), "arguments": arg_str},
+                })
+            out.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": formatted_calls})
+        elif role == "tool":
+            item = {"role": "tool", "content": str(msg.get("content", ""))}
+            if msg.get("tool_call_id"):
+                item["tool_call_id"] = str(msg["tool_call_id"])
+            if msg.get("name"):
+                item["name"] = str(msg["name"])
+            out.append(item)
+        else:
+            out.append({"role": role, "content": msg.get("content", "")})
+    return out
 
 
 class MlxOpenAIProvider:
-    """Local loopback OpenAI-compatible provider for Apple Silicon MLX (mlx_lm.server), sharing PG InferenceGate and CircuitBreaker."""
+    """Local loopback OpenAI-compatible provider for Apple Silicon MLX (mlx_lm.server), sharing PG physical device InferenceGate and CircuitBreaker."""
 
     def __init__(self, *, profile, storage=None, worker_id="api", boot_id="mlx-default", max_retries=1):
         self.profile = profile
@@ -211,6 +299,20 @@ class MlxOpenAIProvider:
         self.url = profile.server_key.rstrip("/")
         self.context_window = profile.context_window
         self.timeout = profile.request_timeout_s
+
+    def verify_live_identity(self) -> dict:
+        """Verify local mlx_lm.server is serving the pinned model_tag."""
+        try:
+            r = httpx.get(f"{self.url}/v1/models", timeout=3.0, trust_env=False, follow_redirects=False)
+        except Exception as exc:
+            raise ProviderError("unavailable") from exc
+        if r.status_code != 200:
+            raise ProviderError(f"http_{r.status_code}")
+        data = r.json()
+        ids = [m.get("id") for m in data.get("data", []) if isinstance(m, dict)]
+        if self.profile.model_tag not in ids:
+            raise ProviderError("model_version_mismatch")
+        return {"provider": "mlx_openai", "model": self.profile.model_tag, "server": self.url, "available_models": ids}
 
     async def _post_once(self, payload: dict) -> ModelResponse:
         try:
@@ -247,58 +349,30 @@ class MlxOpenAIProvider:
         return result
 
     async def complete(self, request: ModelRequest) -> ModelResponse:
-        import asyncio
-
         if request.profile_digest and request.profile_digest != self.profile.profile_digest:
             raise ProviderError("model_version_mismatch")
         max_output = min(request.max_output, self.profile.max_output_per_request)
+        wire_messages = _serialize_openai_messages(request.messages)
+        # Enforce real context window reserve before sending to mlx_lm.server
+        ctx_win = request.context_window or self.context_window
+        est_prompt_tokens = len(json.dumps({"m": wire_messages, "t": request.tools}, ensure_ascii=False)) // 3
+        if est_prompt_tokens + max_output > int(ctx_win * 1.15):
+            raise ProviderError("context_window_exceeded")
         payload = {
             "model": self.profile.model_tag,
-            "messages": request.messages,
+            "messages": wire_messages,
             "max_tokens": max_output,
             "temperature": self.profile.temperature,
         }
         if request.tools:
             payload["tools"] = request.tools
-
-        gate = None
-        breaker = None
-        if self.storage is not None and getattr(self.storage, "dialect", "sqlite") == "postgresql":
-            from cartremedy.runtime_control import CircuitOpenError, InferenceGate, ProviderCircuitBreaker, SlotQuarantinedError
-            breaker = ProviderCircuitBreaker(self.storage, server_key=self.url)
-            gate = InferenceGate(self.storage, server_key=self.url, boot_id=self.boot_id)
-            try:
-                breaker.before_call(self.worker_id)
-            except CircuitOpenError as exc:
-                raise ProviderError("circuit_open") from exc
-            try:
-                lease = await gate.acquire(f"{self.worker_id}:{request.request_id}", wait_timeout_s=min(30.0, self.timeout))
-            except SlotQuarantinedError as exc:
-                raise ProviderError("slot_quarantined") from exc
-        else:
-            lease = None
-
-        quarantined = False
-        try:
-            attempts = 0
-            while True:
-                try:
-                    res = await self._post_once(payload)
-                    if breaker is not None:
-                        await asyncio.to_thread(breaker.record_success, self.worker_id)
-                    return res
-                except ProviderError as exc:
-                    if breaker is not None:
-                        await asyncio.to_thread(breaker.record_failure, self.worker_id, exc.code)
-                    if exc.code == "timeout" and gate is not None and lease is not None:
-                        await asyncio.to_thread(gate.quarantine, lease, "timeout_uncertain")
-                        quarantined = True
-                        raise
-                    if exc.code in ("unavailable", "http_503", "http_429") and attempts < self.max_retries:
-                        attempts += 1
-                        await asyncio.sleep(0.5)
-                        continue
-                    raise
-        finally:
-            if gate is not None and lease is not None and not quarantined:
-                await asyncio.to_thread(gate.release, lease)
+        return await _execute_with_device_gate(
+            storage=self.storage,
+            server_url=self.url,
+            worker_id=self.worker_id,
+            boot_id=self.boot_id,
+            request_id=request.request_id,
+            timeout=self.timeout,
+            max_retries=self.max_retries,
+            call_fn=lambda: self._post_once(payload),
+        )

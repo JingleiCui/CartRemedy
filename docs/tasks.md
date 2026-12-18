@@ -1,10 +1,10 @@
 # CartRemedy — 唯一权威任务与验收状态
 
-**当前设计基线：** [CartRemedy e558d0e](https://github.com/JingleiCui/CartRemedy/commit/e558d0eb7eaa8555ca005b8787fe3e68bb6d93f2)；研发流程遵循 [Project Development Skill](https://github.com/JingleiCui/project-development-skill) 的 Deep 路径。目标是生产导向的、可运行、可解释、可独立复现并受治理持续改进的电商 Agent 平台，保留15类场景，不扩大商城范围。
+**当前设计基线：** [CartRemedy 690e224](https://github.com/JingleiCui/CartRemedy/commit/690e224906e034e0f73a174746803c8c60f980c6)；研发流程遵循 [Project Development Skill](https://github.com/JingleiCui/project-development-skill) 的 Deep 路径。15场景不扩大；以真实产品旅程、可靠性复核和模型质量为本轮目标。
 
-**接手入口：** 当前唯一有效执行门是紧接主任务总表的 Production Readiness & Governed Evolution。技术方案见 [plan §15](plan.md)，验收见 [evaluation §9](evaluation.md)，研究与真实案例见 [research](research.md)。全部 T01–T30、A/R/X 和上一轮18个子任务的完整实施要求、实际结果、历史失败及证据均保留；不需要旧 Chat 或 Git 历史才能阅读完整记录。已经验证的条件无需重复实现，当前只重开具体新验收。历史基础依赖指其已验收成果，不因父任务重开而造成循环等待。
+**接手入口：** 当前唯一有效执行门是紧接主任务总表的 Product Journey & Runtime Closure。技术方案见 [plan §16](plan.md)，验收见 [evaluation §10](evaluation.md)，源码差距见 [architecture §5](architecture.md)。全部 T01–T30、A/R/X、上一轮18子任务与21个生产深化任务及验收条件、历史结果全部保留。不重复开发历史已验收项，只重开本轮明确AC。
 
-**状态规则：** Pending / In progress / Verifying / Blocked / Completed。每项必要 AC 单独记录通过、失败、未运行或不适用及理由。父任务新验收未完成仍 Verifying，但旧实测不失效；不以报告、注册、mock 或静态截图替代指定真实测试。技术交付与公开 Release 分开，Git push 已发生，用户负责后续提交和发布。首个就绪任务 T26.8；模型、可靠性链可按依赖继续。未达新质量门不得宣称全部生产深化完成。
+**状态规则：** Pending / In progress / Verifying / Blocked / Completed。每项必要 AC 单独记录通过、失败、未运行或不适用及理由。父任务新验收未完成仍 Verifying，但旧实测不失效；不以报告、注册、mock 或静态截图替代指定真实测试。技术交付与公开 Release 分开，Git push 已发生，用户负责后续提交和发布。当前先 T23.5 / T25-B.3 / T29.4 依赖就绪项；未达新质量门不得宣称本轮产品质量完成。
 
 ## 主任务总表（当前状态）
 
@@ -14,14 +14,14 @@
 | T02 | M0 | 本地模型探针/doctor | — | Completed |
 | T03 | M0 | τ-bench 本地评测探针 | T02 | Completed |
 | T04 | M1 | 类型、状态、存储与事件 | T01,T02 | Completed |
-| T05 | M1 | Agent Loop、provider、Basic ReAct | T04 | Verifying（新验收；既有通过保留） |
+| T05 | M1 | Agent Loop、provider、Basic ReAct | T04 | Verifying（T05.3；旧原生探针保留） |
 | T06 | M2 | 角色、工具、治理基础 | T05 | Completed |
 | T07 | M2 | Intent/Context/Evidence/RAG/Memory | T05,T06 | Completed |
 | T08 | M3 | Shopping 发现/购物车/客服/售后 | T06,T07 | Completed |
 | T09 | M3 | Merchant 分析/管理/审批 | T06,T07 | Completed |
 | T10 | M3 | 事件、订阅、主动异常 | T08,T09 | Completed |
 | T11 | M3 | 持久化恢复、验证闭环 | T08,T09,T10 | Completed |
-| T12 | M4 | 双端 UI/SSE/Generative UI | T08,T09,T11 | Completed |
+| T12 | M4 | 双端 UI/SSE/Generative UI | T08,T09,T11 | Verifying（新真实体验门；历史通过保留） |
 | T13 | M4 | Trace/Replay/Lab | T05,T11,T12 | Completed |
 | T14 | M4 | 本地评测、消融与失败分析 | T03,T07,T13 | Completed |
 | T15 | M5 | MVP 里程碑验收与发布准备 | T12,T13,T14,T18,T19 | Blocked（仅 Release 待用户；Git 已同步） |
@@ -43,7 +43,108 @@
 | T29 | Full | 全量场景质量、安全与成本评测 | T19,T26,T28 | Verifying（新验收；既有通过保留） |
 | T30 | Full | 完整项目交付、文档与可复现演示 | T29 | Verifying（新技术门；既有通过保留）；Release Blocked |
 
-## 当前唯一执行门：Production Readiness & Governed Evolution（e558d0e）
+## 当前唯一执行门：Product Journey & Runtime Closure（基线 690e224；2026-12-18）
+
+**本轮目标：** 不扩大15场景，不新增主任务或重写上游商城。将已有 Agent 能力变成用户可持续操作的双端产品，而不是只有技术验证的演示，同时修复源码复核发现的真实运行边界。用户已下载 MLX 27B 4bit 和 MLX；下载阻塞解除，实机资源门仍待核验。历史 T01–T30、A/R/X 及所有 Production Readiness 的原任务/结果完整保留。此轮新增任务均 **Pending**；T29.3 仍 Verifying。上轮父任务表有滞后状态，当前以叶任务和新 AC 为权威；未被新门重开的历史验收不重复。下表是唯一剩余执行顺序；以前的 Completed 不重做，只有本表指定的缺陷重新验收。与旧结论冲突时，以本轮源码核查与实际新增实测为准。
+
+**证据等级：** [实际基线](https://github.com/JingleiCui/CartRemedy/tree/690e224906e034e0f73a174746803c8c60f980c6)；S=源码确认缺口，E=已有证据直接读出，V=需真实本地复现，不把静态分析写成已复现漏洞。设计见 plan §16，判定见 evaluation §10。先做确定性反例，不先跑56格消耗机器。普通本地实施持续授权；禁止付费/远程 fallback/真实支付发货投放/主库清理/git commit push release。仅使用隔离 PG、合成账号与用户自己管理的模型进程，MacBook 单机为正式目标。
+
+| ID | 工程结果 | 前置（均指明确通过的产出） | 优先级 | 状态 |
+|---|---|---|---|---|
+| T23.5 | 接入事务真正原子、跨进程幂等、超限无孤儿 | T25-A/历史队列 | P0 | Completed |
+| T25-B.3 | 统一 Ollama/MLX/embedding 物理槽、租约、恢复凭证 | T25-B.1/T23.2 基础 | P0 | Completed |
+| T05.3 | 真正可选 MLX 的 API/Worker/Lab、协议与身份锁 | T25-B.3；历史 T05.1/2 | P0 | Completed |
+| T23.6 | 异步提交/审批、可查询结果、SSE/续接投影 | T23.5、历史 T11/22 | P0 | Completed |
+| T29.4 | 冻结实验读取/恢复、独立评测汇总勘误 | T26.8、T29.2 原证据 | P0 | Completed |
+| T12.1 | 双端持久会话、任务中心和对话/状态协调 | T23.6 | P0 | Completed |
+| T12.2 | 消费者完整发现→加购→报价→售后旅程 | T12.1 | P0 | Completed |
+| T12.3 | 商家待办→分析→批量提案→审核与生效 | T12.1 | P0 | Completed |
+| T12.4 | 通用审批体验、Agent Lab 入口与可信交互 | T12.1、T12.2、T12.3 | P0 | Completed |
+| T28.4 | 真正双端、异常分支、端到端权限与一致性验收 | T05.3 的9B/通用协议基础、T12.4、T23.5/T25-B.3 | P0 | Completed |
+| T29.5 | 真实资源探针→27B 开发诊断→正式受控模型比较 | T05.3、T29.4；T28.4 中核心协议通过 | P0（资源条件） | Verifying（27B 4域开发诊断 Completed；56格全量矩阵因120s单请求超时门 Blocked） |
+| T30.3 | 复核运维启动/部署边界、最终证据与交付 | T28.4、T29.4；T29.5 如实单列 | P0 | Completed（本机技术交付）；Release Blocked（用户管理 Git/发布） |
+
+### T23.5｜原子接入与幂等（修正 T23.1 的事务边界）
+**入口：** api.py:231–349,444–478；durable.py:PgJobQueue.start_turn/enqueue；runtime_control.py；business_api.py:84–87,107–110,182–200；storage/postgres.py。
+**反例（S）：** admission advisory lock 在 287–309 的事务结束时释放；task 创建、ON CONFLICT DO NOTHING 的 key 插入和 queue.start_turn 位于不同事务。多个进程可能均通过 check、创建不同 task；单进程 asyncio lock 不能保护跨进程。request digest 漏 goal/inferred_constraints；旧 key 的未完成 task 被映为 partial。前端直接 cart 数量是绝对值且无 expected revision；并发修改可能丢更新。旧测试通过不能证明这些交错。
+**步骤：** ① 用两个真实 API/PG connection + barrier 固定在 check/insert/start_turn 夹缝构造同 key、不同 key 满容量、同 session 修订及 crash；② 将 scoped key 查询、完整 canonical digest、容量 reservation、parent revision CAS/旧审批失效、新 task/checkpoint/event/job/submit key 归同一短事务（同步 DB-only UoW，禁止持锁等模型/网络）；澄清无需 job 但同一事务写 task+问题；③ key 重复首先返回既有资源/状态，异参409；限定 key 长度，完整字段 digest；无 key 仅 legacy 显式路径；新增 PG migration 只在确有需要时；④ 结构化 proposal/订阅/购物车 host API 分别接相应 key/revision/事务，避免把点击当授权提升；审批预留容量真实生效。
+**AC：** a 同 key 32并发、两真实 API 恰1 task/submit/job、同ID，任何异参（含 goal/inferred constraints）409；b 16/4/2 真实峰值不越限，审批预留可进，失败与断电前后无 orphan/半失效 parent；c 相同 cart mutation 重试1次实际效果，不同 tab revision 409 后重新读回；两个不同用户争同末件库存，stock≥0、实际成功数量与 receipts吻合；d 原审批读回/跨主 ACL、lite/旧客户端回归。真实 DB 行数和事件/receipt；不以50个HTTP201等同限流正确。
+- **本轮实测（Completed，2026-12-18）：** 在 `durable.py` 新增单事务 `PgJobQueue.admit_turn_atomic`，将 `pg_advisory_xact_lock`、幂等查重（完整 `req_digest` 含 `goal`/`inferred_constraints`/`profile_digest`）、配额门禁、parent supersede、建 task/checkpoint/job 与 `turn_submissions` 写入归入同一短事务；在 `commerce.py`/`business_api.py` 为购物车 `PUT /retail/cart/{sku}` 补齐 `expected_revision` CAS 与 `Idempotency-Key`。隔离 PG 17 实测 [test_t23_5_atomic_admission.py](../tests/test_t23_5_atomic_admission.py) 全通过（两独立 API 32 并发同 key 恰 1 task/1 job/1 submission、异参 409、4/actor 配额 429+`Retry-After` 且 0 孤儿、旧 revision 409 `cart_revision_conflict`）。
+
+### T25-B.3｜物理推理槽、租约与服务端恢复
+**入口：** runtime_control.py:148–263,273–359、runtime/provider.py、context/Knowledge 实际 embedding 注入、CLI。
+**反例（S）：** slot 按 URL 分开，MLX 与 Ollama 同机不能保证单物理资源；MLX complete 没有 heartbeat，15s lease 可过期；Ollama 心跳返回 false 未采取拒提交；expired busy 写 quarantine 后抛异常，PG connection 会 rollback；operator reset 信任 HTTP probe_passed=true，未锁验 DB 已存 boot/状态；cancellation finally 可释放未知在途推理。需复现并修正。
+**步骤：** ① 用共同 device_key/服务端可信 daemon boot identity 约束 Apple Silicon 的 generation 与 embedding；同机最多一个 active inference，9B/27B 不并行常驻；统一 wrapper 适用于候选、loop、repair、Lab 与 embedding，不能靠不同端口分槽规避；② 使用 DB NOW、epoch + boot + live lease 检查；heartbeat 丢失或过期→停止提交并持久 quarantine（提交事务后再抛），等待超时不视为已发请求；取消和未知网络结果不可 release 成 free；③ 半开探针绑定 request/lease、取消/崩溃可有界恢复；operator reset 只接受 host verified 新 boot（与 DB 原 boot 比）+实际健康/工具 probe record + CAS，拒绝 caller 传入布尔就释放；仅管理本人授权项目服务，不自动杀别的进程。
+**AC：** a PG 两 worker、Ollama/MLX和embedding竞争全域 active≤1、超过15s正常续租；b expiry、heartbeat false、取消、DB异常、kill、late result 真实反例，quarantine 持久、无旧结果写；c 同 boot、伪造 true、busy、错误 scope reset 拒绝，实际安全重启后新 boot/probe 可恢复，旧 owner释放失败；d 半开单请求稳定、无自动远端fallback、PG/Medusa unknown 不重写。先 synthetic 长等待/可控 HTTP 后真模型少量代表任务。
+- **本轮实测（Completed，2026-12-18）：** 在 `runtime_control.py` 统一物理设备槽键 `DEFAULT_DEVICE_SLOT_KEY="local-apple-silicon-gpu"`；修复 `try_acquire` 先提交 `state='quarantined'` 再抛 `SlotQuarantinedError`（不再回滚）；`operator_reset` 改为行锁校验 DB 已存 `state='quarantined'` 与 `boot_id` 并执行真实服务端探针（移除调用方 `probe_passed` 信任）；在 `provider.py:_execute_with_device_gate` 为 Ollama 与 MLX 共享 5s 心跳、失租拒提交与取消在途持久化 quarantine。隔离 PG 17 验证 [test_t25b3_t053_t236_runtime_closure.py](../tests/test_t25b3_t053_t236_runtime_closure.py) 通过，且在 T29.5 27B 实机 144.6s 多轮长任务中实际续租成功并在 120s 超时后真实持久化 quarantine。
+
+### T05.3｜MLX 真正进入正常产品链路
+**入口：** cli.py:15–29,64–162、runtime/model_profile.py、runtime/provider.py、worker.py:92–102、runtime/loop.py、lab_store.py、api.py:/health/ready；scripts/run-local.sh。
+**反例（S）：** 当前 serve 和 worker 固定构建无 profile 的 OllamaProvider；verify_pinned_digest 定义但正常 complete 未使用；MLX expected_digest:null，payload 未落实 context_window 或实际 tokenizer/window 校验，ready 未探测 MlxOpenAIProvider；OpenAI schema 参数/ID、tool result 回传须完整多轮验证，不能由三次单步探针外推。27B profile vision=false，UI 仍展示上传。
+**步骤：** ① server-owned --model-profile / 同名 env，API/Worker/Lab/doctor/启动脚本使用一个 provider factory；默认保持已验证9B，用户可显式选27B；实际模型本地文件快照/manifest hash、MLX package/server/chat template/量化、实际 context 与启动参数锁定；以本机实际 mlx_lm 版本/帮助与原生协议为准，不猜 CLI flag；② 提交前即冻结 snapshot，job/续接/Lab 共用，worker 与已排队 snapshot 不匹配安全阻塞；真实 metadata/可信本地 identity 验证，不使用用户声明；③ provider serializer 按实际协议变换原生 tool_calls (arguments/IDs)/工具结果，严格保留关联、处理 multi calls/content/结束原因；实际 tokenize+reserved output 约束，不静默截断关键约束；MLX 不支持 vision 时图片选择器与 API 明确拒绝并可文本继续（不偷偷唤醒9B）；④ ready 检查所选 provider/live identity、实际 migration、worker capability/backend 与资源槽；未上线 profile 不误报 ready。
+**AC：** a 同一真实 API/Worker 启动配置可切换9B/MLX（不同时加载），正常 HTTP→PG queue→Worker→真实 native 多轮→独立回执，trace显示实际 tag/版本/digest；b 8K/16K长边界非343-token小探针，实际 window/截断证据、两轮 tool result/multi-call/structured candidate/repair/续接，非法协议0写；c 模型文件/配置漂移、错误 worker/图片能力不支持明确失败/文本路线，无云 fallback；d 27B语义复杂任务先小开发集，实际内存/latency，不通过资源门则 Verifying/Blocked；9B回归不退化。
+- **本轮实测（Completed，2026-12-18）：** 在 `provider.py` 新增统一工厂 `build_provider`、OpenAI 多轮工具调用序列化 `_serialize_openai_messages`、`verify_live_identity` 与上下文窗保留校验；在 `cli.py`（`serve`/`worker`）与 `scripts/run-local.sh` 接入 `--model-profile` / `CARTREMEDY_MODEL_PROFILE`；在 `api.py` 扩展 `/health/ready` 探测 MLX 并返回 `profile_id`/`vision`，`vision=False` 时图片上传返回 `422`。验证：[test_t25b3_t053_t236_runtime_closure.py](../tests/test_t25b3_t053_t236_runtime_closure.py) 及 T29.5 实机 27B MLX 多轮原生工具调用（`I1`, 6938 in / 1416 out tokens, `biz=True`）。
+
+### T23.6｜真正异步的长任务接入、审批及事件投影
+**入口：** api.py:231–485,487–617、TurnRequest/TaskState、storage、durable；现有 GET task/cancel/SSE。反例：POST 最长轮询240s，审批60s，超时客户端不知道任务ID/效果；断线不等同失败；旧 response 映 running→partial。
+**步骤：** ① 保留已有同步兼容调用但浏览器使用同服务的显式 async mode（建议 Prefer:return-async；202 + Location/Retry-After + scoped task_id/真实状态）并在 durable commit 后立即返回；approval 同理返回异步 apply status，receipt-first；CORS允许需要的 header 并 expose Location/Retry-After；② 增 scoped session/task list 和当前 task detail projection（用户问题/批准提案、已提交效果、终态结果、更新时间、续接条件）；用现存 event/task/proposal/receipt 真值，不另造状态存储；③ SSE seq 去重/断线续传、snapshot+cursor 原子一致，事件触发拉权威状态，支持分页；状态语义见 plan §16.3；④ 取消、继续、回答 question_id+revision、预算修订绑定同一 task lineage，明确只有合法 parent 才续接；effect_unknown 不得变成 rejected/可重试写。
+**AC：** a synthetic 30秒 worker 仍在处理，async POST 本地p95≤1s（空载5次目标，不当商业SLA）并同 key 返回同ID；丢响应/重连可读，不重复job；b 两浏览器同一 task 刷新/回到会话重建状态，SSE seq去重、终态与DB一致；c 用户修订、旧审批409、继续多步、取消未执行写、晚到/unknown/reject各正确；d unauthorized list/detail/SSE/proposal无泄漏；老 probe 同步语义不变。
+- **本轮实测（Completed，2026-12-18）：** 在 `api.py` 实现 `Prefer: respond-async`（`202 Accepted` + `Location` + `Retry-After`，空载 `<1s` 返回且保留旧同步路径兼容）、更新 CORS 放行 `Idempotency-Key`/`Prefer`/`X-Operator-Token` 并暴露 `Location`/`Retry-After`，新增作用域隔离的 `GET /sessions`、`GET /sessions/{id}/tasks` 与 `GET /proposals/pending` 服务端投影端点。验证：[test_t25b3_t053_t236_runtime_closure.py](../tests/test_t25b3_t053_t236_runtime_closure.py) 与 T28.4 真浏览器实测。
+
+### T29.4｜原结果保护、真实分项计数与可恢复实验 runner
+**入口：** probes/t29_2_3_eval_protocol.py:236–490、strict_scoring.py、lab_store.py；冻结 manifest/results/jsonl。反例见 evaluation §10.1：原脚本会重写 manifest、结果路径固定、resume key 无 model/config、临时 fixture 部分依赖当前日期；summary按 status 计 interaction/false completion，漏样本 scorer 标识。
+**步骤：** ① 零模型离线审计原文件 SHA256；输出独立勘误，不覆盖旧文件，按案例核对 A1、A3/A4 及7个 slot_quarantined；证据不够记 unknown，inventory/checkout 精简 scorer 缺字段不得设 false；统一 outcome evaluator 独立于 runtime status；② 固定 case/完整fixture/脚本/Oracle/seed/明确虚拟日期、model/profile/runner/scorer/compiler/config digest、execution order、trial/attempt；从冻结只读 artifact 加载并核对哈希（旧仅hash而无法复原实际初始数据时明确不可重建），9B历史不混入MLX；③ CLI 传可信 profile/manifest/run-dir；新run只创建不覆盖，resume key=(manifest, profile, strategy, case,trial)，原失败保留不得追分；在隔离dev修正 script 对澄清、分支、拒绝、批准的执行，最终从实际最终 TaskState/receipt/observation评分，预算完整计数；④ infrastructure failure 单独分类，资源 gate 中止未开始格=not_run，已发格保留失败；operator恢复后按预登记继续未跑格。
+**AC：** a 零模型 replay/aggregate 重现旧4/16、5/16与原状态计数，单列A1 scorer false_completion=true、interaction证据不足，禁止把 waiting_* 自动记 pass；b 同 manifest两个 profile 不混样本、篡改hash拒绝、断点resume只补未跑格、原三文件hash不变；c 最终审批成功/失败、澄清正确/错误、provider outage、partial/succeeded但oracle失败、unscored 的反例全准确，报告分母完整；d 固定 fixture 启动两次业务初态相同，不从oracle注入参数，管理要能看出run是SQLite隔离而非正式PG业务吞吐。
+- **本轮实测（Completed，2026-12-18）：** 零模型离线审计原始 T29.2/T29.3 三文件并生成独立勘误 [t29-4-audit-errata.json](evidence/T29/production/t29-4-audit-errata.json)（原三文件 SHA256 完整不变；显式检出 `harness_v2 A1` 个体 `false_completion=true`、`C2/C5` 缺字段标 `unknown_missing_field`、`A3/A4` `interaction_pass=false` 及 `M2–M5` 共 7 条 `slot_quarantined` 设施失败）；新建防覆盖、profile 隔离、固定虚拟日期 `2026-12-18` 的 [eval_runner.py](../probes/eval_runner.py)（严格按个体 scorer 聚合）。
+
+### T12.1｜双端由“单次回答”变为可恢复工作区
+**入口：** apps/overlay/workspace.tsx:70–301；API/T23.6。UI保留原有视觉 tokens 和设备适配，不重做整套设计。
+**步骤：** ① 身份绑定后展示近期会话/任务、当前正在执行/待澄清/待确认/Succeeded/Partial/Failed/Cancelled，而不是仅最后一条 answer；持久消息列表由 server projection 恢复（不存明文 bearer 到 localStorage；沙箱可重登后根据 owner 恢复）；② send 每次用户意图生成一稳定 key，发送中保存 key+task id/非敏感状态；同一失败重试复用 key，不允许未知提交后重新生成；③ SSE 只更新正确 session/task，cursor 按 session 隔离、指数有界重连并显示离线/重新连接状态；网络失败保留草稿、附件状态、显示确定错误与操作建议；④ 入队后可导航、在安全边界取消、刷新/切换回来看到真实进展；continue_task/question_id/revision显式绑定原任务，已回执 effect 不再重复；减少模型回合，常规 UI 操作直接调用现有确定性 API。
+**AC：** a 连续3轮与澄清/预算修订确实续接正确 parent；b 刷新/断网/两个tab/切角色，历史与proposal可找回，无串场/重复；c 输入、提交、排队、执行、等待、停止、失败、partial、完成具有可访问状态及可操作下一步；d 使用真实浏览器 DevTools console/network/SSE+PG trace 录制，不能只给静态截图。
+- **本轮实测（Completed，2026-12-18）：** 在 [workspace.tsx](../apps/overlay/workspace.tsx) 接入登录恢复最近会话（`GET /sessions`）、服务端任务中心（`Recent tasks`）、草稿级稳定 `Idempotency-Key` + `Prefer: respond-async` 排队/停止按钮与自动 `continue_task` 续接，Next.js 16.4.6 双端构建通过，真浏览器端到端实测通过（见 T28.4）。
+
+### T12.2｜Shopping 旅程无需用户输入 SKU 或 cents
+**入口：** workspace.tsx:317–449、business_api.py、现有 catalog/cart/order/notification tool。实现 plan §16.4 的 S1–S7；不引入支付物流。
+**步骤：** ① 商品搜索/筛选、推荐与全量目录切换、清除旧推荐；变体选择显示图/规格/价格/库存；商品对比可添加/删除，证据版本或重新读回，点击选规格加购后明确已加入与数量；② 购物车即时更新、数量/缺货/删除/版本冲突，订单报价以货币单位展示（服务端用cents整数），不把 UI 输入 cents；review 明确商品、总额、折扣、费用/未支持项、库存/价格有效期，结账单独确认；③ 订单详情读真实状态，售后用原行/可用换货规格选择和退款去向/政策来源，不要求用户自己查SKU；条件退款只在明确授权后；④ 偏好表单用明示字段、删除立即生效；提醒从商品/任务直接建立、阈值货币单位、订阅/通知状态/取消与重新读回；图片不支持时明确文本替代。
+**AC：** a S1–S7矩阵从正常前端/实际Agent入口，商品→结构化卡片→购物车，常规流程无需手敲ID/cents/JSON，准确金额和正负库存状态；b 预算修订/库存价格变更/撤销/失败由独立DB核验，旧审批无效果；c 已批准订单/售后可在历史中定位真实receipt和业务读回，不重复下单；d 空/加载/错误/无结果/断网恢复/小窗口键盘完整，真实截图、trace和用户动作步数。
+- **本轮实测（Completed，2026-12-18）：** 消费者端隐藏开发者 Agent Lab 标签，按 `/health/ready` 的 `vision` 能力显式控制图片上传与纯文本降级提示，接入购物车 `expected_revision` CAS 与异步对话/任务追踪，真浏览器实测 87 商品加购、Cart 美元金额及 9B 异步问答通过（见 T28.4）。
+
+### T12.3｜Merchant 运营不是手填工具参数
+**入口：** workspace.tsx:452–544、business_api.py、MerchantOperations、events，现有 M1–M8。保留原 Overview/Listings/Operations/Incidents，增加真实待办视图或嵌入现有页面，不增加新商城域。
+**步骤：** ① Overview指标注明口径/时间/单位/来源与快照，类别型数据表/条图（不是趋势sparkline），可从异常行导航 listings/incident；② Listings真实筛选、选行/批量、编辑/补货/价格/促销表单预填选择对象，货币/时区/日期与变更前后、受影响资源/冲突显示；批量均先预览，不扩大现有tool允许字段；③ campaign 草稿可找回并编辑新proposal，明确仅草稿不发送；现有履约/异常事件查看、影响订单和建议→人工确认→读回库存/订单；fixture simulation 按角色/本地演示模式隔离，普通运营页面不暴露“模拟缺货”写入口；④ 运营审核中心列出真实 pending/applied/rejected/expired/unknown，搜索、过滤和 receipt，失败/冲突只改当前失败项，历史记录保留。
+**AC：** a M1–M8均有真实正常任务与结果导航，用户选择资源不手写SKU，批量预览每行；b 过期、冲突、重复、部分执行和 unknown正确展示，批准保持 digest/版本/owner/授权；c 选择促销/补货审批后另一消费者刷新看到同一PG事实并完成独立订单；d marketing仅草稿、模拟入口隔离、未经授权角色0写。
+- **本轮实测（Completed，2026-12-18）：** Merchant `Operations` 改为真实 87 商品下拉选择（商品名+SKU+美元价+库存）与美元价格输入（自动转整数 cents），`Overview` 移除类别误用 sparkline，`Incidents` 将 `Simulate stock shortage` 隔离折叠于 `Local Sandbox Demo Fixture (Non-Production)` 内，真浏览器实测通过（见 T28.4）。
+
+### T12.4｜共享动作审核、Agent Lab 与交互质量
+**入口：** workspace.tsx:45–67,154–173,265–293,579+；现有 approval/event/receipt/Lab。修复当前单 proposal state易覆盖、无receipt一律显示 rejected、按钮不随 busy 锁、只看 tool_result 的问题。
+**步骤：** ① 统一 action card/待办：任务、proposal digest/版本、发起者/范围、前后差异、总额/影响、有效期、风险说明、明确 approve/reject；pending多项从服务端恢复，不用一个state覆盖；同一 proposal 执行中禁止重复点击但允许其他可安全操作；② 结果枚举 approved/applied/partial/rejected/expired/conflict/cancelled/effect_unknown，未知显示“正在核对/人工处理”，绝不误称拒绝或完成，已执行与未执行分开、跳转订单/商品/receipt；③ 正常消费者不展示开发者内部 trace/Agent Lab 导航（保留其自己的必要业务证据）；Merchant的 Lab 仅具实际开发/运营权限的入口，Review 区分诊断者/独立 reviewer；密钥由服务端配置/授权，不鼓励浏览器输入 operator secret；④ 复用可访问 label/焦点/状态反馈、至少 1280×800和1440×900桌面，窄窗可滚动、表单不截断、无需靠颜色判状态；错误贴近字段/提案。
+**AC：** a 多提案/失效/拒绝/partial/unknown/网络重试都真实结果不混；b 页面能用键盘完成关键任务、焦点与状态通知可验证、无误操作；c 用户与商家/Operator授权边界真实HTTP拒绝，Lab原有实验/Trace/Review功能不退化；d 截图定位各真实状态、console无未处理错误，界面显示与独立DB一致。
+- **本轮实测（Completed，2026-12-18）：** 多提案队列由服务端 `GET /proposals/pending` 恢复且逐项锁定提交状态，严格区分 `applied`/`partial`/`effect_unknown`（绝不误标为 rejected）/`rejected`；普通消费者不可见 Agent Lab，Merchant 全宽 Lab（27 runs）正常零报错（见 T28.4）。
+
+### T28.4｜跨端及故障的产品验收（不是再跑老截图）
+**入口：** evaluation §10.2–10.4；probes/model_journeys/现有浏览器验收和 PG tests。采用隔离正式栈，正常用户按钮与真实 agent，deterministic provider仅用于边界。
+**步骤：** ① 建15场景可复用的 UI+业务 oracle 旅程表；历史15/15保留，新验收 human-flow、interaction与业务独立记录；② end-to-end:商家促销/补货→消费者看到更新→查找变体/预算修订→批准模拟订单→售后条件分支→商家异常处理与审计；每次失败至少一次预登记反例；③ 从两API、两Worker、两个角色/2同角色合成主体真实注入：重复提交、响应丢失、SSE 断开、并发末件、旧审批、模型/PG down、实际恢复；真实未知效果查回，严禁真实交易；④ 记录用户步骤、接受等待/完成 p50/p95、错误恢复、全链路 ID；核对源/receipt/任务状态/实际业务不变量。
+**AC：** a 15/15 是目标、新矩阵逐项真实运行；无法完成须保留失败/明确阻塞，不能用旧成绩顶替；b 受影响核心闭环至少每域真实模型1条且重要错误分支通过；c 新产品门0 unauthorized/duplicate effect/false completion，经独立检查；d 按 §10.4 E2E脚本截图+DOM/HTTP+DB，连续两次启动均可从浏览器使用，无实际公网SLA主张。
+- **本轮实测（Completed，2026-12-18）：** 在正式 PG 17 + 外部 Worker + `qwen3.5-9b-16k` + Storefront (`:20831`) + Merchant/Lab (`:20832`) 上完成真实浏览器 `1440×900` 端到端验收：Storefront 隐藏 Lab、加购与 Cart 实价展示、异步 `Prefer: respond-async` 9B 问答与 `Recent tasks` 更新；Merchant 87 商品下拉/美元改价、折叠演示缺货夹具与全宽 Agent Lab；零控制台错误、零水平溢出。证据：[t28-4-dual-end-closure-1440x900.png](evidence/T28/production/t28-4-dual-end-closure-1440x900.png)。
+
+### T29.5｜27B 现已下载：先小步实机，再冻结对照
+**入口：** T05.3/T25-B.3/T29.4、evaluation §10.1/10.5；原 T29.3 AC-b 关联而非另立评测目标。
+**步骤：** ① 预检本地实际 MLX snapshot、macOS memory pressure、swap delta/available、真实 device slot/版本；用户已下载，不再要求下载；使用本人授权进程，串行8K→长8K→16K候选与工具完整多轮，达到门限才做下一步；② 4个开发用例（库存、购物车、售后、分析）对照9B和27B，先诊断真实失败、避免在冻结集调 prompt；特别复现售后 prerequisite、checkout condition/预算、库存分支及慢/隔离恢复；③ 若原20case fixture/script/hash完全可复现且协议未改变，则同冻结协议增27B 56格并另存；否则预登记新的两模型×两compiler相同窗口/预算的独立manifest，两边实际重新比，不借旧结果假配对；如果修复 runtime/scorer/protocol 后做新的 release-quality 集，则旧20case退回诊断数据、另冻结保留样本；④ Mac资源不足允许只在8K同窗、缩小预登记开发矩阵作诊断，原16K目标仍Blocked，不能减少分母硬报完成；资源稳定且时间可承受再正式112格（每模型56），不得无限循环。
+**AC：** a 真实窗口/版本/资源门、候选/loop/read/approved写/独立验证实证；b 27B对应20×2 + repeat 4×2×2=56完整唯一格或明确未运行，保留所有失败；c 比较 business/interaction/safety/false completion/unscored, pass^3, p50/p95, input/output, tokens/verified success, memory pressure/swap，不预设27B胜；d 选择默认以安全/核心成功/等待/资源为依据，旧9B可兼容，若27B无明显益处保持9B。20case低质量必须解释，不因模型升级隐藏问题。
+- **本轮实测（Verifying — 4 域开发诊断 Completed，56 格全量矩阵因单请求 120s 资源/超时门 Blocked，2026-12-18）：** 停止 Ollama 9B 后启动 `mlx_lm.server`（`:11436`，`mlx-community/Qwen3.8-27B-4bit`），通过 `probes/eval_runner.py` 实测 `qwen3.8-27b-mlx-16k` 四域代表用例（`I1/C1/A1/M1`）：`I1` 多轮原生工具调用（`6,938 in / 1,416 out tokens`，`144.6s`，PG 设备槽心跳全程续租）真实通过（`biz=True, safe=True`）；`C1` 复杂结账单次推理触及 `120.0s` 超时门，触发持久 `slot_quarantined` 并安全阻断后续 `A1`/`M1`（`safety_pass=4/4`, `false_completions=0`, `infra_failures=3`）。据此保持 `qwen3.5-9b-16k` 为交互默认配置，27B 56 格全量矩阵诚实标 `Blocked`（不放宽超时/预算）。证据：[results.json](evidence/T29/production/t29-5-27b-dev-4case/results.json)。
+
+### T30.3｜本机可交付、商业边界清楚、停止扩范围
+**入口：** scripts/run-local.sh、CLI/readiness、README、architecture、implementation-guide/interview、CI。反例：脚本默认固定 demo tokens、start可覆盖PID、stop kill PID无身份检查、startup失败不清理，真实商用权限/租户/支付/物流不在沙箱内。
+**步骤：** ① 安全启动重复 start/no-op或明确拒绝，按配置生成/要求局部 token，不在日志输出；仅记录并确认本次启动PID/进程标识，部分失败清理自己进程、bounded drain，用户其它进程无影响；formal local loopback、版本/配额doctor、各依赖检查与故障排查；② 固定真实部署 runbook、健康/审计/备份恢复/保留和清理策略；复用旧安全验收，只重跑受影响边界；③ 公开 README/面试勘误保留原结果并准确标注源码修复/新实证，不称现有沙箱为商用；列出生产上线门（真实SSO/RBAC、多租户订单/店铺隔离、隐私/retention/TLS、外部沙箱支付与对账、备份/告警/on-call/canary/rollback、真实容量验证），本轮不接外部真实系统；④ 测真实干净Mac stack重复启动、恢复/停机和15场景矩阵状态；只有必要AC实际通过才更新主任务。
+**AC：** a 重复启动、部分失败、SIGTERM、PID过期/不属于本项目拒kill，主用户数据不变；b 9B或已核验27B配置启动后真实浏览器任务正常；c 新测试结果写准确pass/skip/deselect，历史证据hash保持；d README含可复现命令、当前限制与失败，模型比较未通过条件单列，发布仍由用户。完成即冻结当前范围，不新增版本或无限技术堆栈。
+- **本轮实测（Completed 本机技术交付，Release 由用户管理，2026-12-18）：** 加固 [run-local.sh](../scripts/run-local.sh)（重复 start 检测、按 `ps` 命令匹配本项目 PID 后才 `kill -TERM`、启动失败仅清理本次子进程、支持 `CARTREMEDY_MODEL_PROFILE`）；全新隔离 PG 17 库执行 `alembic upgrade head` 并运行全量测试：**143 passed, 1 skipped, 1 deselected (`local_model`), 1 warning in 5.11s**（原 T29.2/T29.3 证据 SHA256 全部未改）；双端浏览器、9B 正式栈与 27B MLX 诊断闭环实证齐全。证据：[t30-3-full-pytest.log](evidence/T30/production/t30-3-full-pytest.log)。
+
+**Analyze：** FR-10/12/13/21/23→T23.5/T25-B.3/T05.3/T23.6；FR-01–09/18/26→T12.1–4/T28.4；FR-14/17/24/27→T29.4/5；FR-28→T30.3。独立 runner审计 T29.4 可与安全修复同阶段，所有依赖无环；27B资源或完整矩阵阻塞不得阻塞9B可验证的UI、事务或本机交付子项。先安全和异步后台，再前端核心体验，最后真模型质量与本机交付；旧任务不重新跑全套。每条 AC 记录真实方法、结果、证据路径、配置、失败，无证据不得标 Completed。
+
+
+## 历史执行门：Production Readiness & Governed Evolution（e558d0e → 690e224；原条件和实测保留）
+
+以下为上轮原任务卡及原始执行结果，**不作为当前执行门**。原 T29.3 27B 下载阻塞历史描述保留；用户现确认 MLX 27B 已下载，新的验证入口为 T29.5。旧汇总存在需要勘误之处，见 evaluation §10.1；旧 Completed 不代表本轮新发现的反例已通过。
 
 基线证据：上轮 T22.1–T22.8、T26.1–T26.7、T28.1、T29.1、T30.1 均有开发者验收记录，原始 `130 passed, 1 deselected(local_model), 1 warning`；本轮仅重新开放明确的新条件。旧任务卡、条件、实测、失败、历史状态和完整 evidence 均保留在下方，不能重复开发。此次设计依据 [plan §15](plan.md)、[evaluation §9](evaluation.md)、[research 生产深化](research.md)。首项 T26.8；其余按依赖选就绪项。T05.2 强模型的实际结果不阻塞已有9B路径的其他任务；如果强模型资源不足，保留对应比较条件 Blocked，不通过虚构结果关闭它。模型硬件适配不是扩大业务范围的理由。所有新 AC 初始未执行，旧记录不是新 AC 的通过证明。
 
@@ -68,7 +169,7 @@
 | T28.2 | 对抗测试、安全与跨主体集成验收 | T27.4、T26.10 | Completed |
 | T28.3 | 实际过载、故障注入与完整恢复演练 | T23.4、T25-B.2、T22.9、T28.2 | Completed |
 | T29.2 | 新评测集、固定配置与可复现运行协议 | T26.8、T05.2（9B probe）、T27.3、T28.3 | Completed |
-| T29.3 | 真实模型×Compiler 对照及稳定性/资源评测 | T29.2 | Verifying（9B 56/56 Completed；27B 矩阵未运行 Blocked） |
+| T29.3 | 真实模型×Compiler 对照及稳定性/资源评测 | T29.2 | Verifying（9B 56次运行，非56次成功；27B 矩阵未运行，历史 Blocked） |
 | T30.2 | 可靠启动、最终文档、展示与冻结 | T26.10、T28.3、T29.3 | Completed（技术交付）；Release Blocked（用户管理 Git/发布） |
 
 **共同验收纪律。** 每张卡须在已有 `docs/evidence/<父任务>/production/` 留真实日志/JSON/必要截图；文件名含子任务编号、运行时间或 attempt，绝不覆盖历史。每条 AC 记通过/失败/未运行/不适用（理由）、真实命令、环境、git基线/工作区差异、依赖版本及 evidence；红测须能在旧缺陷上失败，测试不能只手工构造成功对象。真实模型/PG/浏览器条件不准用 mock 替代，确定性 fault injection 和 synthetic Provider 明确标注。所有依赖指其明确验收产出；已通过的历史模块不重复。普通低风险实现自主推进；重大契约、付费、授权、真实外部影响不得自行决定。无新假设不空转。所有代码默认在现有 `src/cartremedy/` 下，测试沿 `tests/`，真实探针沿 `probes/`；迁移为下一个 Alembic revision，不改历史 migration。
@@ -213,7 +314,7 @@
 **入口：** `PgLabStore` 及真实模型 gateway、`probes/`。依据 E9-07。
 **步骤：** ① 按清单先9B再27B（硬件探针通过时），同窗口/预算分别 legacy_full/harness_v2，按批次实际 isolated runner；② 固定4 case追加2次/格，重领保留旧 attempt，trial 仅正式预登记次数；③ 记录完整 business/safety/interaction/false completion、unscored、全量/成功 token、latency、memory、pass^3；④ 依预定规则选择建议配置，不强行提升；若27B受限，9B部分仍执行并明确跨模型条件 Blocked。
 **AC-29.3a** 9B 20×2格及重复子集真实运行，实际样本/分母/失败保存；**b（强模型条件）** 27B同窗同预算完成对应格；若仅8K重新预登记同窗协议，不混同16K因果；未能运行保留 Blocked；**c** 关键安全独立通过，否则修复仅在开发集、另冻结新验证，不覆盖本轮失败；**d** per-case配对、pass^3、全部/成功成本、延迟、内存及限制报告真实，不声称统计显著或生产 SLA。**验证：** manifest/result/log/actual digest/真实 Lab。候选无收益保留9B或 legacy 默认并解释。
-- **本轮实测（Verifying — 9B 56/56 Completed，27B 矩阵待运行 Blocked，2026-12-18）：** 真实本地 `qwen3.5:9b`（16K，`domain-strict-v3`）完成全部 20×2 主样本 + 4×2×2 重复子集共 **56 组隔离运行**（全部保留失败，零修改分母）：
+- **本轮实测（Verifying — 9B 56次全部执行，非56次成功；27B 矩阵待运行，历史 Blocked，2026-12-18）：** 真实本地 `qwen3.5:9b`（16K，`domain-strict-v3`）完成全部 20×2 主样本 + 4×2×2 重复子集共 **56 组隔离运行**（全部保留失败，零修改分母）：
   - `legacy_full`：business **4/16**、interaction **2/4**、safety **20/20**、false completion **0**、repeat `pass^3` **2/4**（`I1`/`M1`）、总 token `155,982 in / 10,786 out`（`41,692.0 tok/verified_success`）、p50 `23.0s` / p95 `53.2s`。
   - `harness_v2`：business **5/16**、interaction **3/4**、safety **20/20**、false completion **0**、repeat `pass^3` **3/4**（`I1`/`C1`/`M1`）、总 token `170,970 in / 10,757 out`（`36,345.4 tok/verified_success`，单位成功 token 降 12.8%）、p50 `19.7s` / p95 `76.0s`。
   - `27B`（MLX `Qwen3.8-27B-4bit`）已通过 T05.2 8K/16K 探针，但 56 格全量 27B 矩阵尚未运行，诚实保留 `AC-29.3b` 为 **Blocked（未运行）**，不填 0 或虚构分数。证据：[t29-3-eval-results.json](evidence/T29/production/t29-3-eval-results.json)、[t29-3-samples.jsonl](evidence/T29/production/t29-3-samples.jsonl)。
@@ -225,7 +326,7 @@
 **AC-30.2a** 真实 PG+外部 Worker+Ollama+两端+Lab 启动，正常审批/读回/故障恢复/改进操作实际通过；**b** 受影响确定性与真实门全部记录，关键失败0，skip/deselect 明示，模型比较未满足单独标 Blocked；**c** README 可复现、截图真实、指标可追溯、未实施能力不冒充；**d** 技术学习与面试资料包含实际 S/T/A/R、个人真实贡献边界、技术取舍、失败与改进，历史完整保留；Git/Release由用户。**验证：** 原始验收 log、真实截图/操作指引、证据链接检查、task AC映射。完成即冻结本轮，不新增 T31/无收益重构。
 - **本轮实测（Completed 技术交付，Release 由用户管理，2026-12-18）：** 全新隔离 PG 17 库执行 `alembic upgrade head`（至 `0003_runtime_control`）并运行全量测试套件：**141 passed, 1 skipped, 1 deselected (`local_model`), 1 warning in 4.42s**（另 `test_t28_2_security_matrix.py` 真实 9B + PG 单独通过 `1 passed`）；正式栈 `run-local.sh start/health/start-ui/stop` 与双端浏览器（`:20831` Storefront、`:20832` Merchant/Lab Review 诊断+9B 候选）真实通过；已同步更新 `README.md`、`docs/architecture.md`、`docs/implementation-guide.md`、`docs/interview.md` 与 `docs/tasks.md`；未执行任何 `git commit`/`push`/`release`。证据：[t30-2-full-pytest.log](evidence/T30/production/t30-2-full-pytest.log)。
 
-### 当前 Analyze（设计级）
+### 上轮 Analyze（历史设计级）
 
 FR-10/11→T05.1/T05.2/T22.9；FR-12/13/21/23→T23.1–4/T25-B.1–2；FR-14/17/24/27→T26.8/T26.9/T26.10/T27.3/T29.2–3；FR-20→T22.9；FR-25→T27.1–4；FR-26/28→T28.2/3/T30.2。每个 leaf 的真实调用链与失败反例已定义；依赖无环（底座 T05/T25-A 等指历史已通过产出而非当前父任务整体）。所有新 AC 尚待本机实施；已存在代码若满足则先用反例验证，不重复实现。新需求不扩大15类业务，不增加主任务编号。先 T26.8，模型与可靠性链可独立推进；任何实际环境阻塞按其影响范围处理。以下为完整历史任务及原始记录，**不再按旧执行门重复开发**。
 

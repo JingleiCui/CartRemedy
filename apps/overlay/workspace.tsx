@@ -150,34 +150,93 @@ export default function Workspace({ role, productVisual }: { role: Session["prin
     finally { setBusy(false); }
   };
 
-  const refresh = () => setReload(value => value + 1);
+  const [proposals, setProposals] = useState<(Proposal & { status?: string })[]>([]);
+  const [decidingId, setDecidingId] = useState<string>("");
+  const [sessionTasks, setSessionTasks] = useState<{ task_id: string; status: string; user_text: string; answer: string; continue_eligible: boolean }[]>([]);
+  const [activeTaskId, setActiveTaskId] = useState<string>("");
+  const [visionEnabled, setVisionEnabled] = useState<boolean>(true);
+  const [activeModelLabel, setActiveModelLabel] = useState<string>("");
+  const draftKeyRef = useRef<string>("");
+
+  const syncProjections = async (sid: string) => {
+    const [tRes, pRes] = await Promise.all([
+      call<{ tasks: typeof sessionTasks }>(`/sessions/${sid}/tasks`).catch(() => ({ tasks: [] })),
+      call<{ proposals: (Proposal & { status?: string })[] }>("/proposals/pending").catch(() => ({ proposals: [] })),
+    ]);
+    setSessionTasks(tRes.tasks || []);
+    setProposals((pRes.proposals || []).filter(p => p.status === "pending" || p.status === "applying" || p.status === "effect_unknown"));
+  };
+
+  const refresh = () => {
+    setReload(value => value + 1);
+    if (session) void syncProjections(session.id);
+  };
   const stage = (tool: string, arguments_: object) => perform(async () => {
     if (!session) return;
     const next = await call<Proposal>(`/sessions/${session.id}/proposals`, {
       method: "POST", body: json({ tool, arguments: arguments_ }),
     });
     setProposal(next); setTraceId(next.proposal.task_id); setReceipt("");
+    await syncProjections(session.id);
   });
 
-  const decide = (approved: boolean) => perform(async () => {
-    if (!proposal) return;
-    const result = await call<{ status: string; receipt_id?: string; data?: { status?: string } }>(
-      `/proposals/${proposal.proposal_id}/${approved ? "approve" : "reject"}`,
-      { method: "POST", body: json({ digest: proposal.digest }) },
-    );
-    setReceipt(result.receipt_id ?
-      `${result.data?.status === "partial" ? "Partially applied" : "Applied"} · Receipt ${result.receipt_id}` :
-      "Proposal rejected");
-    setProposal(null);
-    refresh();
+  const decideOne = (target: Proposal, approved: boolean) => perform(async () => {
+    setDecidingId(target.proposal_id);
+    try {
+      const result = await call<{ status: string; receipt_id?: string; data?: { status?: string } }>(
+        `/proposals/${target.proposal_id}/${approved ? "approve" : "reject"}`,
+        { method: "POST", body: json({ digest: target.digest }) },
+      );
+      if (result.status === "effect_unknown") {
+        setReceipt("Effect unknown — reconciling / manual review required (do not blind-retry).");
+      } else if (result.receipt_id) {
+        setReceipt(`${result.data?.status === "partial" ? "Partially applied" : "Applied"} · Receipt ${result.receipt_id}`);
+      } else if (result.status === "rejected" || !approved) {
+        setReceipt("Proposal rejected");
+      } else {
+        setReceipt(`Action status: ${result.status.replaceAll("_", " ")}`);
+      }
+      if (proposal?.proposal_id === target.proposal_id) setProposal(null);
+      refresh();
+    } finally {
+      setDecidingId("");
+    }
   });
+  const decide = (approved: boolean) => { if (proposal) void decideOne(proposal, approved); };
 
   const signIn = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     return perform(async () => {
-      const result = await call<Session>("/sessions", { method: "POST", body: json({ profile: "full" }) });
-      if (result.principal.role !== role) throw new Error("Use the token for this workspace.");
-      setSession(result);
+      // T05.3: Read active model capability (vision support) from /health/ready
+      try {
+        const readyRes = await fetch(API + "/health/ready");
+        const readyData = await readyRes.json();
+        if (readyData?.checks?.vision === false) setVisionEnabled(false);
+        else setVisionEnabled(true);
+        if (readyData?.checks?.profile_id || readyData?.checks?.model) {
+          setActiveModelLabel(String(readyData.checks.profile_id || readyData.checks.model));
+        }
+      } catch {
+        // non-fatal
+      }
+      // T12.1: Recover latest scoped session instead of always creating a blank one
+      let activeSession: Session | null = null;
+      try {
+        const list = await call<{ sessions: { id: string; actor_id: string; role: "shopping" | "merchant"; tenant_id: string; profile: string }[] }>("/sessions");
+        const found = (list.sessions || []).find(s => s.role === role);
+        if (found) {
+          activeSession = { id: found.id, principal: { role: found.role } };
+        }
+      } catch {
+        // fallback to creating a new session
+      }
+      if (!activeSession) {
+        const created = await call<Session>("/sessions", { method: "POST", body: json({ profile: "full" }) });
+        if (created.principal.role !== role) throw new Error("Use the token for this workspace.");
+        activeSession = created;
+      }
+      setSession(activeSession);
+      await syncProjections(activeSession.id);
     });
   };
 
@@ -187,27 +246,65 @@ export default function Workspace({ role, productVisual }: { role: Session["prin
     return perform(async () => {
       setAnswer("");
       setSources([]);
-      const result = await call<Turn>(`/sessions/${session.id}/turns`, {
-        method: "POST", body: json({ text: query, image: image || null }),
-      });
-      setQuery(""); setImage("");
-      setAnswer(result.result.answer || result.result.status.replaceAll("_", " "));
-      if (result.result.error && result.result.error !== "unverified") setError(result.result.error.replaceAll("_", " "));
-      setTraceId(result.task.id);
-      const recorded = await call<Trace[]>(`/lab/traces/${result.task.id}`);
-      setTrace(recorded);
-      for (const entry of recorded) {
-        if (entry.type !== "tool_result") continue;
-        const data = entry.payload.data as { policies?: Source[]; products?: Product[]; columns?: string[]; rows?: Analysis["rows"]; snapshot_version?: number } | undefined;
-        if (data?.products) setRecommendations(data.products);
-        if (data?.policies) setSources(data.policies);
-        if (data?.columns && data?.rows) setAnalysis({ columns: data.columns, rows: data.rows, snapshot_version: data.snapshot_version ?? 0 });
-        if (entry.payload.status === "waiting_approval") setProposal(entry.payload as unknown as Proposal);
+      if (!draftKeyRef.current) {
+        draftKeyRef.current = `ui-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
       }
+      const contCandidate = sessionTasks.find(t => t.continue_eligible && (t.status === "waiting_user" || t.status === "waiting_approval"));
+      const resp = await fetch(API + `/sessions/${session.id}/turns`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+          "Idempotency-Key": draftKeyRef.current,
+          Prefer: "respond-async",
+        },
+        body: json({
+          text: query,
+          image: image || null,
+          ...(contCandidate ? { continue_task: contCandidate.task_id } : {}),
+        }),
+      });
+      const payload = await resp.json();
+      if (!resp.ok) throw new Error(typeof payload.detail === "string" ? payload.detail.replaceAll("_", " ") : "Check the submitted fields.");
+      draftKeyRef.current = "";
+      setQuery(""); setImage("");
+      const tid = String(payload.task?.id || "");
+      setTraceId(tid);
+      setActiveTaskId(tid);
+
+      if (resp.status === 202 && tid) {
+        setActivity("Queued — waiting for worker…");
+        // Poll authoritative task state until terminal or waiting
+        for (let i = 0; i < 240; i++) {
+          await new Promise(r => window.setTimeout(r, 500));
+          const tState = await call<{ id: string; status: string }>(`/tasks/${tid}`);
+          if (!["created", "running", "queued"].includes(tState.status)) break;
+        }
+        setActivity("");
+      }
+      if (tid) {
+        const recorded = await call<Trace[]>(`/lab/traces/${tid}`);
+        setTrace(recorded);
+        const done = [...recorded].reverse().find(e => e.type === "turn_complete");
+        if (done) {
+          setAnswer(String(done.payload.answer || done.payload.status || "").replaceAll("_", " "));
+          if (done.payload.error && done.payload.error !== "unverified") setError(String(done.payload.error).replaceAll("_", " "));
+        }
+        for (const entry of recorded) {
+          if (entry.type !== "tool_result") continue;
+          const data = entry.payload.data as { policies?: Source[]; products?: Product[]; columns?: string[]; rows?: Analysis["rows"]; snapshot_version?: number } | undefined;
+          if (data?.products) setRecommendations(data.products);
+          if (data?.policies) setSources(data.policies);
+          if (data?.columns && data?.rows) setAnalysis({ columns: data.columns, rows: data.rows, snapshot_version: data.snapshot_version ?? 0 });
+          if (entry.payload.status === "waiting_approval") setProposal(entry.payload as unknown as Proposal);
+        }
+      }
+      await syncProjections(session.id);
     });
   };
 
-  const tabs = role === "shopping" ? ["Catalog", "Cart", "Orders", "Preferences", "Notifications", "Agent Lab"] :
+  // T12.4: Hide internal developer Agent Lab from regular shoppers; keep full-width Lab for Merchant operators
+  const tabs = role === "shopping" ? ["Catalog", "Cart", "Orders", "Preferences", "Notifications"] :
     ["Overview", "Listings", "Operations", "Incidents", "Agent Lab"];
 
   const sseReplay = async () => {
@@ -260,7 +357,7 @@ export default function Workspace({ role, productVisual }: { role: Session["prin
           })} />}
           {tab === "Overview" && <MerchantOverview call={call} reload={reload} analysis={analysis} />}
           {tab === "Listings" && <Listings call={call} reload={reload} />}
-          {tab === "Operations" && <Operations stage={stage} />}
+          {tab === "Operations" && <Operations call={call} reload={reload} stage={stage} />}
           {tab === "Incidents" && <Incidents call={call} reload={reload} stage={stage} />}
           {tab === "Agent Lab" && <LabPanel call={call} role={role} traceId={traceId} setTraceId={setTraceId}
             trace={trace} setTrace={setTrace} live={live} replay={replay} setReplay={setReplay}
@@ -270,7 +367,7 @@ export default function Workspace({ role, productVisual }: { role: Session["prin
           <Panel title="CartRemedy assistant">
             <form onSubmit={send}><label htmlFor="agent-query">What would you like to do?</label>
               <textarea id="agent-query" value={query} onChange={e => setQuery(e.target.value)} required rows={4} />
-              {role === "shopping" && <label className="cr-attachment">Add product photo
+              {role === "shopping" && (visionEnabled ? <label className="cr-attachment">Add product photo
                 <input type="file" accept="image/png,image/jpeg" onChange={event => {
                   const file = event.target.files?.[0];
                   if (!file) return;
@@ -278,8 +375,11 @@ export default function Workspace({ role, productVisual }: { role: Session["prin
                   const reader = new FileReader();
                   reader.onload = () => setImage(String(reader.result).split(",", 2)[1] ?? "");
                   reader.readAsDataURL(file);
-                }} /></label>}
-              <button className="cr-primary" disabled={busy}>{busy ? "Working…" : "Send to assistant"}</button>
+                }} /></label> : <small className="cr-muted">Active model ({activeModelLabel || "text-only"}) does not support image uploads; describe items in text.</small>)}
+              <div className="cr-actions">
+                <button className="cr-primary" disabled={busy}>{busy ? "Working…" : "Send to assistant"}</button>
+                {busy && activeTaskId && <button type="button" onClick={() => void call(`/tasks/${activeTaskId}/cancel`, { method: "POST" }).catch(() => undefined)}>Stop</button>}
+              </div>
             </form>
             {activity && <p role="status">Running {activity}</p>}
             {answer && <p className="cr-answer" role="status">{answer}</p>}
@@ -288,8 +388,18 @@ export default function Workspace({ role, productVisual }: { role: Session["prin
             </ul></details>}
             {error && <p className="cr-error" role="alert">{error}</p>}
           </Panel>
-          {proposal && <ProposalPanel value={proposal} decide={decide} />}
+          {proposals.length > 0 ? proposals.map(item => <div key={item.proposal_id} style={{ opacity: decidingId === item.proposal_id ? 0.6 : 1 }}>
+            <ProposalPanel value={item} decide={approved => void decideOne(item, approved)} />
+          </div>) : (proposal && <ProposalPanel value={proposal} decide={decide} />)}
           {receipt && <p className="cr-receipt" role="status">{receipt}</p>}
+          {sessionTasks.length > 0 && <Panel title={`Recent tasks (${sessionTasks.length})`}>
+            <ul style={{ listStyle: "none", padding: 0, margin: 0, fontSize: "13px" }}>
+              {sessionTasks.slice(0, 5).map(t => <li key={t.task_id} style={{ padding: "4px 0", borderBottom: "1px solid #eee" }}>
+                <span className={`cr-pill cr-pill-${t.status}`}>{t.status.replaceAll("_", " ")}</span>{" "}
+                <span>{(t.user_text || t.task_id.slice(0, 8)).slice(0, 48)}</span>
+              </li>)}
+            </ul>
+          </Panel>}
         </aside>}
       </main>
       <footer style={{ padding: "12px 24px", fontSize: "12px", color: "#666", borderTop: "1px solid #e5e5e5" }}>
@@ -458,9 +568,7 @@ function MerchantOverview({ call, reload, analysis }: { call: Call; reload: numb
       {points.length > 1 && <Sparkline points={points.map(point => point.value)} height={42} label={metric} />}
     </section>)}</div>
   </Panel>{analysis && <Panel title="Analysis results">
-    <p>Retail snapshot #{analysis.snapshot_version}</p>
-    {analysis.rows.length > 1 && analysis.rows.every(row => typeof row.at(-1) === "number") &&
-      <Sparkline points={analysis.rows.map(row => Number(row.at(-1)))} height={100} label={analysis.columns.at(-1) ?? "Query result"} />}
+    <p>Retail snapshot #{analysis.snapshot_version} · Read-only categorical summary</p>
     <table><thead><tr>{analysis.columns.map((column, index) => <th key={index}>{column}</th>)}</tr></thead>
       <tbody>{analysis.rows.map((row, index) => <tr key={index}>{row.map((value, cell) => <td key={cell}>{value ?? "—"}</td>)}</tr>)}</tbody></table>
   </Panel>}</>;
@@ -477,8 +585,9 @@ function Listings({ call, reload }: { call: Call; reload: number }) {
   </Panel>;
 }
 
-function Operations({ stage }: { stage: (tool: string, arguments_: object) => void }) {
+function Operations({ call, reload, stage }: { call: Call; reload: number; stage: (tool: string, arguments_: object) => void }) {
   const [operation, setOperation] = useState("manage_inventory");
+  const { value: catalog } = useData<{ listings: Listing[] }>(call, "/merchant/listings", reload, { listings: [] });
   return <Panel title="Prepare a change">
     <form onSubmit={e => {
       e.preventDefault(); const form = new FormData(e.currentTarget);
@@ -489,21 +598,28 @@ function Operations({ stage }: { stage: (tool: string, arguments_: object) => vo
         listing_ids: String(form.get("products") || "").split(",").map(value => value.trim()).filter(Boolean),
       });
       else {
+        const usdVal = Number(form.get("usd") || 0);
         const item = operation === "manage_inventory" ? { listing_id, action: "restock", quantity: Number(form.get("quantity")) } :
-          operation === "manage_pricing" ? { listing_id, new_price_cents: Number(form.get("cents")) } :
+          operation === "manage_pricing" ? { listing_id, new_price_cents: Math.round(usdVal * 100) } :
           operation === "update_listing" ? { listing_id, changes: { short_description: form.get("copy") } } :
           { name, listing_ids: [listing_id], discount_pct: Number(form.get("percent")), starts: form.get("starts"), ends: form.get("ends") };
         stage(operation, { items: [item] });
       }
     }}>
       <label htmlFor="merchant-operation">Operation</label><select id="merchant-operation" value={operation} onChange={e => setOperation(e.target.value)}>
-        <option value="manage_inventory">Restock</option><option value="manage_pricing">Change price</option>
+        <option value="manage_inventory">Restock inventory</option><option value="manage_pricing">Change price (USD)</option>
         <option value="update_listing">Edit listing summary</option><option value="manage_promotion">Create promotion</option>
-        <option value="draft_campaign">Save campaign draft</option>
+        <option value="draft_campaign">Save campaign draft (never auto-sent)</option>
       </select>
-      {operation !== "draft_campaign" && <label>Listing SKU<input name="sku" required /></label>}
+      {operation !== "draft_campaign" && <label>Select product
+        <select name="sku" required defaultValue={catalog.listings[0]?.listing_id || ""}>
+          {catalog.listings.map(item => <option key={item.listing_id} value={item.listing_id}>
+            {item.title} ({item.listing_id} · {formatMoney(item.price, "USD")} · stock {item.stock})
+          </option>)}
+        </select>
+      </label>}
       {operation === "manage_inventory" && <label>Units to add<input type="number" name="quantity" min="1" defaultValue="5" required /></label>}
-      {operation === "manage_pricing" && <label>New price in cents<input type="number" name="cents" min="1" required /></label>}
+      {operation === "manage_pricing" && <label>New price (USD)<input type="number" name="usd" min="0.01" step="0.01" placeholder="29.99" required /></label>}
       {["draft_campaign", "manage_promotion"].includes(operation) && <label>Name<input name="name" required /></label>}
       {operation === "draft_campaign" && <label>Product SKUs, separated by commas<input name="products" /></label>}
       {["draft_campaign", "update_listing"].includes(operation) && <label>Copy<textarea name="copy" required /></label>}
@@ -522,16 +638,19 @@ function Incidents({ call, stage, reload }: { call: Call; stage: (tool: string, 
   const { value: list } = useData<{ id: string; product_id: string }[]>(call, "/merchant/incidents", reload, []);
   const investigate = (id: string) => call<Incident>(`/merchant/incidents/${id}`).then(setIncident, problem => setError(message(problem)));
   return <><Panel title="Fulfillment incidents">
+    {list.length === 0 && <p className="cr-muted">No open fulfillment incidents.</p>}
     {list.map(item => <div key={item.id} className="cr-line"><span>{item.product_id}</span><button onClick={() => void investigate(item.id)}>Investigate</button></div>)}
-    <form onSubmit={e => {
-      e.preventDefault(); const data = new FormData(e.currentTarget);
-      void call<Incident>("/merchant/incidents", { method: "POST", body: json({ product_id: data.get("sku"), remaining: Number(data.get("stock")) }) })
-        .then(setIncident, problem => setError(message(problem)));
-    }}>
-      <label>Fixture SKU<input name="sku" required /></label>
-      <label>Remaining units<input name="stock" type="number" min="0" defaultValue="0" required /></label>
-      <button className="cr-primary">Simulate stock shortage</button>
-    </form>{error && <p className="cr-error">{error}</p>}
+    <details style={{ marginTop: "12px" }}><summary>Local Sandbox Demo Fixture (Non-Production)</summary>
+      <form onSubmit={e => {
+        e.preventDefault(); const data = new FormData(e.currentTarget);
+        void call<Incident>("/merchant/incidents", { method: "POST", body: json({ product_id: data.get("sku"), remaining: Number(data.get("stock")) }) })
+          .then(setIncident, problem => setError(message(problem)));
+      }}>
+        <label>Fixture SKU<input name="sku" required /></label>
+        <label>Remaining units<input name="stock" type="number" min="0" defaultValue="0" required /></label>
+        <button className="cr-primary">Simulate stock shortage</button>
+      </form>
+    </details>{error && <p className="cr-error">{error}</p>}
   </Panel>{incident && <Panel title={`Inventory incident · ${incident.product_id}`}>
     <p>{incident.stock} in stock · {incident.affected_orders.length} affected orders</p>
     {incident.affected_orders.map(order => <p key={order.order_id}>{order.order_id} · {order.status} · {order.demand} needed</p>)}

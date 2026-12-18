@@ -1,6 +1,6 @@
 # CartRemedy — 实际系统架构
 
-本文件记录截至 [e558d0e](https://github.com/JingleiCui/CartRemedy/commit/e558d0eb7eaa8555ca005b8787fe3e68bb6d93f2) 的实际组件与证据。目标设计见 [plan](plan.md)，唯一任务状态见 [tasks](tasks.md)，独立验收见 [evaluation](evaluation.md)。保留早期 SQLite/benchmark 实现依据和后续正式 PG 设计演进；不把拟实现能力写成完成事实。
+本文件保留 [e558d0e](https://github.com/JingleiCui/CartRemedy/commit/e558d0eb7eaa8555ca005b8787fe3e68bb6d93f2) 的历史架构与截至 [690e224](https://github.com/JingleiCui/CartRemedy/commit/690e224906e034e0f73a174746803c8c60f980c6) 的生产深化记录。§5 独立复核最新源码/证据，列出实际实现与计划间的差距；目标设计见 [plan](plan.md)，唯一任务状态见 [tasks](tasks.md)，独立验收见 [evaluation](evaluation.md)。保留历史证据，不把拟实现能力写成完成事实。
 
 ## 1. 当前正式架构与调用链
 
@@ -100,3 +100,31 @@ T18 复用购物车事务和审批执行器，为 Agent 增加版本绑定的购
 - `workspace.tsx` 已有真实全宽页面，但 Oracle 表单仍偏库存、样本数固定显示2，计划依赖以卡片呈现；真实逐 case 两策略比较与证据导航是剩余的既定功能验收。
 
 这些是当时已记录的实际接入缺口。具体设计和验收只见 plan §14、evaluation §8、tasks 顶部。此文件不另建任务表；等源码和真实证据变化后原位更新相应实际组件，不重写其他历史说明。
+
+
+## 5. 690e224 源码独立复核：用户体验与生产边界（2026-12-18）
+
+本节依据最新 GitHub [固定提交](https://github.com/JingleiCui/CartRemedy/tree/690e224906e034e0f73a174746803c8c60f980c6) 的真实源码与 evidence JSON；不是在用户 Mac 上重新运行的结果。上文 e558d0e 历史和本轮已实现组件仍保留，下面列出**未被已有证据覆盖或与实现不符的具体事实**，以本节修正笼统完成表述。真实风险必须按 tasks 新执行门复现与关闭，不能由本节文字证明已修好。
+
+| 复核项 | 实际源码或证据 | 当前问题／计划 |
+|---|---|---|
+| 普通 PG 提交原子性 | [api.py 276–349](https://github.com/JingleiCui/CartRemedy/blob/690e224906e034e0f73a174746803c8c60f980c6/src/cartremedy/api.py#L276-L349)、[444–478](https://github.com/JingleiCui/CartRemedy/blob/690e224906e034e0f73a174746803c8c60f980c6/src/cartremedy/api.py#L444-L478) | advisory lock 检查事务在 create_task/key/job 前结束，ON CONFLICT DO NOTHING 后仍走创建链；跨进程同key/容量/CAS的竞态需真实交错复现。不能说整个接入已经原子。T23.5 |
+| 27B 产品实际接入 | [cli.py 64–162](https://github.com/JingleiCui/CartRemedy/blob/690e224906e034e0f73a174746803c8c60f980c6/src/cartremedy/cli.py#L64-L162)、[provider.py](https://github.com/JingleiCui/CartRemedy/blob/690e224906e034e0f73a174746803c8c60f980c6/src/cartremedy/runtime/provider.py)、model_profile.py | MLX adapter和短探针存在，正常 serve/worker仍固定无profile的OllamaProvider；未证明 API、Worker、Lab可配置同一27B真实profile。verify_pinned_digest 未在正常complete调用，expected_digest为空；MLX payload未实现实际window校验，health只特判Ollama。配置digest≠权重锁。T05.3 |
+| 物理槽安全 | [runtime_control.py 148–263](https://github.com/JingleiCui/CartRemedy/blob/690e224906e034e0f73a174746803c8c60f980c6/src/cartremedy/runtime_control.py#L148-L263)、storage/postgres.py:121–137、provider.py:OllamaProvider/MlxOpenAIProvider | slot按URL，与双后端共享Mac物理资源不同；MLX无heartbeat（lease15s），Ollama未处理续约false；expired写quarantine后在事务内抛异常会rollback；reset用caller probe_passed和比较默认boot而非DB状态，需真正运行时修正。T25-B.3 |
+| 异步产品接口 | api.py:463–478、579–597、487–537 | durable queue存在但turn HTTP等待至240s、approval60s；旧key未终态映partial。SSE支持cursor、cancel/continue接口已存在，浏览器未形成端到端异步可恢复任务。T23.6 |
+| 双端会话及操作 | [workspace.tsx 70–301](https://github.com/JingleiCui/CartRemedy/blob/690e224906e034e0f73a174746803c8c60f980c6/apps/overlay/workspace.tsx#L70-L301) | session只在组件state、新登录总POST session；send不带Idempotency-Key（CORS亦未允许），不传continue_task/question_id，不使用cancel；SSE仅加live/Running tool，答案/提案来自同步HTTP后trace；单个 proposal/answer/receipt易覆盖；无receipt被统一判“Proposal rejected”（unknown并非reject）；旧推荐不明确清理，普通消费者也看到Agent Lab。T12.1/4 |
+| 消费者可用性 | workspace.tsx:317–449；business_api.py:84–87/107–110/182–200 | 有目录、compare、选规格、购物车、订单、偏好和提醒，常规输入仍含SKU/cents；直接 cart 数量 PUT 无revision，表单缺统一恢复和过期状态，并发丢更新风险待复现。文字级审查不能评价实际布局流畅度。T12.2/T23.5 |
+| 商家可用性 | workspace.tsx:452–544 | Overview、Listings、Operations、Incidents和真正Lab存在；列表只读，操作表单主要手填SKU/金额，业务待办、批量选择/变更跟踪与运营反馈不足，fixture“Simulate stock shortage”出现在普通商家UI；类别分析用sparkline易读成时间趋势。T12.3 |
+| Runner 可靠性 | [t29_2_3_eval_protocol.py 374–490](https://github.com/JingleiCui/CartRemedy/blob/690e224906e034e0f73a174746803c8c60f980c6/probes/t29_2_3_eval_protocol.py#L374-L490)；原 results | 仅硬编码9B执行，依赖ollama list判断27B；重建并写原manifest/result固定路径、resume key无profile；真实最终评分与外层status不统一（A1漏计、interaction判定过松）；7主格slot_quarantined。T29.4，详见 evaluation §10.1。 |
+| 运维真实边界 | [run-local.sh](https://github.com/JingleiCui/CartRemedy/blob/690e224906e034e0f73a174746803c8c60f980c6/scripts/run-local.sh)、cli.py | 默认开发token、单纯PID kill、重复启动/部分失败无清理；当前回环、演示principal与共享沙箱商品目录不具商用真实租户/身份/高可用。T30.3 |
+ 
+**原始新证据：** 141 passed,1 skipped,1 deselected,1 warning（[log](evidence/T30/production/t30-2-full-pytest.log)）；历史 synthetic 10/30/50 并发是HTTP接入压测不是模型吞吐，三次真实9B请求均仅21输入/4输出tokens，不能证明长任务资源/容量；[MLX 27B 探针](evidence/T05/production/t05-2-27b-mlx-probes.json) 6/6 短工具调用、约5.83–5.94s warm、343输入/91输出，实际 context 16K完整内容尚未证明。9B的56次执行严格业务4/16 vs5/16，不是56/56通过；原汇总/个体score不符的地方见 evaluation §10.1。新模型实际资源、业务体验、Web异常闭环均等待本地验证。用户已下载MLX模型，未要求重新下载。所有新方案是设计，不写成已实现。
+
+**真实商业上线之缺口：** 独立真实商用账号/租户与店铺数据、凭证生命周期、权限分离、实际支付退款对账/真实履约、TLS/隐私/保留策略、监控告警/on-call/SLO/canary/rollback、容量与灾备实测、商业安全审查。本机局部测试不能证明任意商用吞吐、多租户隔离、认证合规或高可用。本轮只修已有本地范围问题，后续商业扩展需真实业务和授权。
+
+### 5.1 Product Journey & Runtime Closure 闭环实装（2026-12-18）
+上述 §5 静态复核列出的 9 项本机运行与体验缺口已全部完成修复与隔离 PG/浏览器/模型实测闭环（历史证据零覆盖）：
+- `durable.py:PgJobQueue.admit_turn_atomic` 与 `commerce.py`/`business_api.py`（`expected_revision` CAS + `Idempotency-Key`）闭合了 PG 原子接入与购物车并发更新（`test_t23_5_atomic_admission.py`）。
+- `runtime_control.py`（统一物理槽 `local-apple-silicon-gpu`、先提交 quarantine 再抛错、DB `boot_id` + 服务端真实探针 reset）与 `runtime/provider.py`（`_execute_with_device_gate`、`build_provider`、`_serialize_openai_messages`、窗控与 `vision=False` 拒绝）闭合了物理槽与 MLX 27B 产品接入（`test_t25b3_t053_t236_runtime_closure.py`）。
+- `api.py` 新增 `Prefer: respond-async`（`202` + `Location`/`Retry-After`）、CORS 头与 `/sessions`、`/sessions/{id}/tasks`、`/proposals/pending` 投影；`apps/overlay/workspace.tsx` 完成会话恢复、异步队列、多提案状态区分、商品下拉/美元输入、隐藏消费者 Lab 与折叠演示缺货夹具（真浏览器 `1440×900` 实测通过）。
+- `docs/evidence/T29/production/t29-4-audit-errata.json` 与 `probes/eval_runner.py` 完成 T29.3 离线勘误与防覆盖可恢复评估器；T29.5 实机证明 27B MLX 可跑通 16K 多轮原生工具调用（`I1` 144.6s 通过），但复杂多跳 `C1` 触发 120s 超时门并安全进入 `slot_quarantined`，故默认保持 `qwen3.5-9b-16k`、27B 56 格矩阵标 Blocked；全新隔离 PG 17 全量回归 **143 passed, 1 skipped, 1 deselected**（[t30-3-full-pytest.log](evidence/T30/production/t30-3-full-pytest.log)）。

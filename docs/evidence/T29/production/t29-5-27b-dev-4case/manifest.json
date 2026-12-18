@@ -1,0 +1,15 @@
+{
+  "split": "t29_5_4domain_dev_diagnostic",
+  "virtual_date": "2026-12-18",
+  "scorer_version": "domain-strict-v3",
+  "case_ids": [
+    "I1",
+    "C1",
+    "A1",
+    "M1"
+  ],
+  "profiles": [
+    "qwen3.8-27b-mlx-16k"
+  ],
+  "manifest_sha256": "5c82be1784ce93f01a55bae592deb99495dc0187f26da44c3fff6e2cc2348c09"
+}

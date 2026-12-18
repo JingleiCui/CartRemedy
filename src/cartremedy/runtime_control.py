@@ -143,14 +143,17 @@ def expire_overdue_ready_jobs(conn, *, deadline_s: int = 120) -> int:
     return cur.rowcount or 0
 
 
+DEFAULT_DEVICE_SLOT_KEY = "local-apple-silicon-gpu"
+
+
 class InferenceGate:
-    """Cross-worker single-slot PG inference gate (T25-B.1) with quarantine on uncertain termination; local async lock for SQLite lite."""
+    """Cross-worker single-slot PG physical device gate (T25-B.1 / T25-B.3) unifying Ollama, MLX, and embedding on one host."""
 
     _lite_lock: asyncio.Lock | None = None
 
-    def __init__(self, storage, *, server_key: str, boot_id: str = "default", lease_s: int = 15):
+    def __init__(self, storage, *, server_key: str = DEFAULT_DEVICE_SLOT_KEY, boot_id: str = "default", lease_s: int = 15):
         self.storage = storage
-        self.server_key = server_key
+        self.server_key = server_key or DEFAULT_DEVICE_SLOT_KEY
         self.boot_id = boot_id
         self.lease_s = lease_s
         self.is_pg = getattr(storage, "dialect", "sqlite") == "postgresql"
@@ -163,9 +166,11 @@ class InferenceGate:
         )
 
     def try_acquire(self, owner_request_id: str) -> SlotLease | None:
-        """Attempt one atomic PG slot acquisition; transitions expired busy slot to quarantined (NEVER overwrites busy)."""
+        """Attempt one atomic PG slot acquisition; commits quarantine BEFORE raising so PG never rolls back quarantine."""
         if not self.is_pg:
             return SlotLease(self.server_key, owner_request_id, 1, self.boot_id)
+        quarantined_reason: str | None = None
+        acquired: SlotLease | None = None
         with self.storage.connection(write=True) as conn:
             self._ensure_row(conn)
             row = conn.execute(
@@ -175,24 +180,30 @@ class InferenceGate:
                 (self.server_key,),
             ).fetchone()
             if row["state"] == "quarantined":
-                raise SlotQuarantinedError(self.server_key, "slot_quarantined")
-            if row["state"] == "busy":
+                quarantined_reason = "slot_quarantined"
+            elif row["state"] == "busy":
                 if row["expired"]:
                     conn.execute(
                         "UPDATE model_runtime_slots SET state='quarantined', last_reason='lease_expired_uncertain', updated_at=NOW() "
                         "WHERE server_key=?",
                         (self.server_key,),
                     )
-                    raise SlotQuarantinedError(self.server_key, "lease_expired_uncertain")
-                return None
-            new_epoch = int(row["slot_epoch"]) + 1
-            conn.execute(
-                "UPDATE model_runtime_slots SET state='busy', owner_request_id=?, slot_epoch=?, boot_id=?, "
-                "lease_until=NOW() + (? * INTERVAL '1 second'), last_reason=NULL, updated_at=NOW() "
-                "WHERE server_key=?",
-                (owner_request_id, new_epoch, self.boot_id, self.lease_s, self.server_key),
-            )
-            return SlotLease(self.server_key, owner_request_id, new_epoch, self.boot_id)
+                    quarantined_reason = "lease_expired_uncertain"
+                else:
+                    return None
+            else:
+                new_epoch = int(row["slot_epoch"]) + 1
+                active_boot = str(row["boot_id"] or self.boot_id)
+                conn.execute(
+                    "UPDATE model_runtime_slots SET state='busy', owner_request_id=?, slot_epoch=?, "
+                    "lease_until=NOW() + (? * INTERVAL '1 second'), last_reason=NULL, updated_at=NOW() "
+                    "WHERE server_key=?",
+                    (owner_request_id, new_epoch, self.lease_s, self.server_key),
+                )
+                acquired = SlotLease(self.server_key, owner_request_id, new_epoch, active_boot)
+        if quarantined_reason is not None:
+            raise SlotQuarantinedError(self.server_key, quarantined_reason)
+        return acquired
 
     async def acquire(self, owner_request_id: str, *, wait_timeout_s: float = 30.0) -> SlotLease:
         if not self.is_pg:
@@ -246,21 +257,42 @@ class InferenceGate:
             )
             return (cur.rowcount or 0) == 1
 
-    def operator_reset(self, *, new_boot_id: str, probe_passed: bool) -> dict:
-        if not probe_passed or not new_boot_id or new_boot_id == self.boot_id:
+    def operator_reset(self, *, new_boot_id: str, server_probe_fn=None, probe_passed: bool | None = None) -> dict:
+        """T25-B.3: Verify DB stored state=='quarantined', new_boot_id != DB boot_id, and real server-side probe (never trust raw caller boolean if server_probe_fn provided)."""
+        if not new_boot_id or not new_boot_id.strip():
+            raise Conflict("operator_reset_requires_new_boot_and_probe")
+        if server_probe_fn is not None:
+            verified = bool(server_probe_fn())
+        else:
+            verified = bool(probe_passed)
+        if not verified:
             raise Conflict("operator_reset_requires_new_boot_and_probe")
         if not self.is_pg:
+            if new_boot_id == self.boot_id:
+                raise Conflict("operator_reset_requires_new_boot_and_probe")
             return {"server_key": self.server_key, "state": "free", "boot_id": new_boot_id}
         with self.storage.connection(write=True) as conn:
             self._ensure_row(conn)
+            row = conn.execute(
+                "SELECT server_key, state, slot_epoch, boot_id FROM model_runtime_slots WHERE server_key=? FOR UPDATE",
+                (self.server_key,),
+            ).fetchone()
+            if row["state"] != "quarantined":
+                raise Conflict(f"operator_reset_requires_quarantined_state:{row['state']}")
+            if str(row["boot_id"] or "") == new_boot_id.strip():
+                raise Conflict("operator_reset_requires_new_boot_and_probe")
+            next_epoch = int(row["slot_epoch"]) + 1
             conn.execute(
                 "UPDATE model_runtime_slots SET state='free', owner_request_id=NULL, lease_until=NULL, "
-                "boot_id=?, slot_epoch=slot_epoch+1, last_reason='operator_reset', updated_at=NOW() "
-                "WHERE server_key=?",
-                (new_boot_id, self.server_key),
+                "boot_id=?, slot_epoch=?, last_reason='operator_reset', updated_at=NOW() "
+                "WHERE server_key=? AND state='quarantined' AND slot_epoch=?",
+                (new_boot_id.strip(), next_epoch, self.server_key, row["slot_epoch"]),
             )
-            row = conn.execute("SELECT server_key, state, slot_epoch, boot_id FROM model_runtime_slots WHERE server_key=?", (self.server_key,)).fetchone()
-            return dict(row)
+            updated = conn.execute(
+                "SELECT server_key, state, slot_epoch, boot_id FROM model_runtime_slots WHERE server_key=?",
+                (self.server_key,),
+            ).fetchone()
+            return dict(updated)
 
 
 RETRYABLE_PROVIDER_ERRORS = frozenset({"unavailable", "http_503", "http_429"})
