@@ -636,4 +636,6 @@ T23.1–4、T25-B.1–2 与 T28.3 可复用同一真实实验 evidence，避免�
 | 资源 L0/L1 | 新环境前后 uptime/resource; 固定模型，严格 stop。 | 只在新环境且原门允许时加载，压力2停止即使 swap 0。不能把27B空载或 response 空当正式评测。 |
 | 真模型 C/E | 资源通过后原 §10.7–10.9，S02/S03 安全+业务+可信终态+infra，真实产品链，冻结 56/112。 | 原阈值不变，缺格 not_run；已完成 A/B 仅补受影响断言。 |
 
-本轮 F 的实际前置证据：[新隔离 PG](evidence/T30/production/leaf-affected-regression-1797763915/full-pg-regression-after-isolation.log)、[污染共享库](evidence/T30/production/leaf-affected-regression-1797763915/full-pg-regression.log)、[同库复跑](evidence/T30/production/leaf-affected-regression-1797763915/full-pg-regression-skip-reason.log)。未在用户 Mac 实施新三个缺口修复前不得判完成。
+本轮 F 的实际前置证据：[新隔离 PG](evidence/T30/production/leaf-affected-regression-1797763915/full-pg-regression-after-isolation.log)、[污染共享库](evidence/T30/production/leaf-affected-regression-1797763915/full-pg-regression.log)、[同库复跑](evidence/T30/production/leaf-affected-regression-1797763915/full-pg-regression-skip-reason.log)。
+
+**2026-12-20 实测（HEAD `385eb6d` 工作区，未提交）：** 停机修复前未复现挂起，修复后无 SSE/单 SSE/双 SSE/排队任务四分支均在 10s 内以 143 退出、端口释放、无 SIGKILL；排队任务/job 不丢不重复，回执保持 0。隔离 runner 连续两次新 R1/R4 库均为 `265 passed, 2 deselected`；第一次实现曾因测试进程弹出 R1 URL 而 skip 1 项，失败保留。产物卫生测试通过；已跟踪 raw 仍待用户确认后解除跟踪。资源无新环境，L1 与 C/E 未跑。T30.3 仍不得因这三项单独标 Completed。[摘要](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/summary.public.json)

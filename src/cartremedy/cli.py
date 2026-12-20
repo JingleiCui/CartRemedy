@@ -134,7 +134,7 @@ def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=
             storage, identities, provider=prov, retail=Retail(retail_path),
             embedded_worker=use_embedded,
         )
-    uvicorn.run(app, host="127.0.0.1", port=port)
+    uvicorn.run(app, host="127.0.0.1", port=port, timeout_graceful_shutdown=5)
     return 0
 
 

@@ -64,7 +64,7 @@
 | T12.4 | 通用审批体验、Agent Lab 入口与可信交互 | T12.1、T12.2、T12.3 | P0 | Completed（叶步骤 27–28 均已验收；联合 15 场景归 T28.4） |
 | T28.4 | 真正双端、异常分支、端到端权限与一致性验收 | T05.3 的9B/通用协议基础、T12.4、T23.5/T25-B.3 | P0 | Verifying（L-a：A1/A2 离线联合评分与目标定位已完成，S03 真实联合门仍未通过；L-b：同库 B1 host 关联已补，自然语言未跑，矩阵仍为 13 unscored / S3 not_run / M6 unsupported） |
 | T29.5 | 真实资源探针→27B 开发诊断→正式受控模型比较 | T05.3、T29.4；T28.4 中核心协议通过 | P0（资源条件） | Verifying（A3 runner 已接入；9B 8K 短载压力 2 停止；27B 同环境停在 L0；正式 56/112 未跑） |
-| T30.3 | 复核运维启动/部署边界、最终证据与交付 | T28.4、T29.4；T29.5 如实单列 | P0 | Verifying（受影响回归与历史 SHA 已复核；安全/产品/模型评测门未过）；Release Blocked（用户管理 Git/发布） |
+| T30.3 | 复核运维启动/部署边界、最终证据与交付 | T28.4、T29.4；T29.5 如实单列 | P0 | Verifying（F 卫生/有界停机/测试隔离已实测；安全/产品/模型评测门未过）；Release Blocked（用户管理 Git/发布） |
 
 **接手复核（2fb6726）：** 下列已有实测记录保留。当前任务缺少逐条必要 AC 的证据，状态回到 Verifying。具体缺口：
 
@@ -123,6 +123,8 @@
 | E / T29.5、RT-12；F / T30.3（最终） | 新 20 题预登记；实际候选稳定且开发诊断通过后冻结 16+4、两策略、重复；单模型 56 格或共同窗口双模型112格。 | 历史三 SHA 不改，完整分母、业务≥13/16、交互4/4、关键安全失败0、错误完成0；如资源失败保留未运行格。F 仅核对受影响结果/当前限制/用户发布权，父任务全部必要 AC 才 Completed。 |
 
 **终止条件：** 上表前三行是有限工单，不添加新编号。已经有证据的旧 A1–A3/B1 不重跑，除非真实变更影响对应断言。用户新环境未就绪且前三行已验收、没有合理新工作时，立即停在资源门，输出一次具体下一条命令，不再新增任务/文档/重复实验。
+
+**F 三项实测（2026-12-20，HEAD `385eb6d` 工作区，未提交）：** 卫生守卫与 gitignore 测试通过；受影响探针默认 raw 输出改到 `.cache/cartremedy/evidence/<task>/<run>`。已跟踪快照/DSN 文件先保全到 `.cache/cartremedy/evidence/hygiene-raw/`，并另写 `.public` 脱敏副本；原文件未覆盖、未解除跟踪，待用户确认。停机：修复前 httpx 与 raw socket 保持 SSE 时 SIGTERM 均在约 0.21s 退出，未复现历史 Waiting for connections to close；仍按合同加上 uvicorn `timeout_graceful_shutdown=5`、SSE 随 shutdown 退出、lifespan 后台等待 3s、run-local 某组件逾期后继续停止其余自管进程。修复后隔离 API+Worker+PG：无 SSE / 单 SSE / 双 SSE / 排队任务+SSE 均在 10s 内退出码 143、端口释放、无 SIGKILL；排队任务与 job 各 1 条，回执 0，重启后会话可读、任务仍 running、无重复。隔离：`scripts/run-isolated-tests.py` 每次新建迁移 R1/R4 库并拒绝主库。首次两轮因新测试弹出 `CARTREMEDY_R1_TEST_DATABASE_URL` 导致 `test_t23_durable.py` skip，该失败保留。修复后连续两轮均为 `265 passed, 2 deselected, 1 warning`；deselect 为 `local_model` 与真实 9B 的 T28.2。默认干净环境 `226 passed, 40 skipped, 1 deselected`。资源：uptime 仍为 31 天，swap 约 22696 MiB，Ollama 空驻留，MLX 未监听；无用户新环境，未跑 L0/L1。T30.3/T28.4/T29.5 仍 Verifying。[摘要](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/summary.public.json) · [停机](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/shutdown.public.json) · [隔离第一轮](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-run-1.public.log) · [隔离第二轮](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-run-2.public.log) · [修复前 skip](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-skip-reason.public.log)
 
 ### 本轮权威执行拆解：39 个原卡实施叶步骤（d0ae669；产品对标 P-R01–12）
 
@@ -692,6 +694,7 @@
 
 - **本轮交付复核（2026-12-20）：** 历史三文件 SHA256 再次一致。默认回归 `154 passed, 37 skipped, 1 deselected, 1 warning`；定向安全/知识/评分/runner `10 passed, 1 skipped, 1 warning`（安全矩阵因未设 `CARTREMEDY_R1_TEST_DATABASE_URL` 跳过）。隔离库按 README 路径启动 API/Worker/UI，`/health/ready` 返回固定 9B digest 与 `qwen3.5-9b-16k`；浏览器登录消费者目录/购物车、商家 Overview/Listings、Agent Lab Trace Explorer。停止时若浏览器仍持有 SSE，API 需关闭页面后再 stop；本轮最终无残留项目进程。备份恢复沿用既有证据。L-b 因安全/产品/9B 评测门未过保持 Verifying。[启动](evidence/T30/production/leaf-readme-start-1797753077/start.log) · [就绪](evidence/T30/production/leaf-readme-start-1797753077/ready.json) · [回归](evidence/T28/production/leaf-safety-joint-1797753013/default-regression.log) · [哈希](evidence/T28/production/leaf-safety-joint-1797753013/historical-sha256.log)
 - **F 受影响回归（2026-12-20，HEAD `04e3bf3` 工作区）：** 首次默认回归因残留 `CARTREMEDY_*` 指向 B1/M8 库而 4 失败，该日志保留。清空环境后默认回归 `211 passed, 40 skipped, 1 deselected, 1 warning`。隔离 PG 全套首次因促销夹具跨日残留和 RT-03 隔离槽未清理而 2 失败，失败保留。清理后在新隔离库全套 `249 passed, 1 skipped, 2 deselected, 1 warning`。随后在同一已跑过的库上复跑得到 `2 failed, 247 passed`，该日志保留，不改写成通过；正式结果以新库首次全套为准。skip 为未设 `CARTREMEDY_R4_TEST_DATABASE_URL` 的 T26 严格评分；deselect 为默认 `local_model` 与真实 9B 16K 的 T28.2 安全矩阵（本轮 9B 资源门失败）。历史三文件 SHA 仍一致。启动/备份恢复沿用既有证据。L-b 仍 Verifying。[干净默认](evidence/T30/production/leaf-affected-regression-1797763915/default-regression-after-isolation.log) · [隔离 PG](evidence/T30/production/leaf-affected-regression-1797763915/full-pg-regression-after-isolation.log) · [污染默认](evidence/T30/production/leaf-affected-regression-1797763915/default-regression.log) · [首次 PG 失败](evidence/T30/production/leaf-affected-regression-1797763915/full-pg-regression.log) · [同库复跑失败](evidence/T30/production/leaf-affected-regression-1797763915/full-pg-regression-skip-reason.log) · [哈希](evidence/T30/production/leaf-affected-regression-1797763915/historical-sha256-final.log)
+- **F 卫生/停机/隔离（2026-12-20，HEAD `385eb6d` 工作区）：** 见上方「F 三项实测」。有界停机与两次新库全套已通过；已跟踪 raw 解除跟踪仍待用户确认。L-b 仍 Verifying。[摘要](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/summary.public.json)
 
 ### 本轮运行时工程叶步骤（2026-12-20；纳入原卡，不新增 T31）
 

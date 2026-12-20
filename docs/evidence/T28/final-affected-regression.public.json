@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "dsn_redacted": "postgresql+psycopg://redacted@127.0.0.1:55432/cartremedy",
+  "historical_fork": {
+    "source_task_id": "de745505749f4c8bbb7e24fc879253b3",
+    "state_a_stock": 3,
+    "state_b_live_pg_stock": 17,
+    "snapshot_mode": "historical_checkpoint_isolated",
+    "fork_status": "partial",
+    "fork_tool_results_count": 1,
+    "otel_spans_recorded": 1
+  },
+  "offline_replay_status": "partial",
+  "sse_stream_verified": true,
+  "kb_query_status": 200,
+  "t22_live_plan_transitions": [
+    {
+      "step_id": "gather_candidates",
+      "tool": "find_products"
+    }
+  ]
+}

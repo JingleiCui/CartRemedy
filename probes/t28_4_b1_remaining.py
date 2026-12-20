@@ -13,7 +13,7 @@ from uuid import uuid4
 import httpx
 
 # --- user-editable config ---
-OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "docs/evidence/T28/production/leaf-b1-remaining")
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else ".cache/cartremedy/evidence/T28/leaf-b1-remaining")
 API = os.environ.get("CARTREMEDY_PROBE_API", "http://127.0.0.1:20830")
 DB_URL = os.environ.get("CARTREMEDY_DATABASE_URL", "")
 S4_ORDER = "CR-8CF771845A5A"

@@ -21,7 +21,7 @@ from cartremedy.strict_scoring import InventoryOracle
 
 API_PORT = 20846
 API_URL = f"http://127.0.0.1:{API_PORT}"
-OUT_PATH = Path("docs/evidence/T29/r5-strict-compiler-eval.json")
+OUT_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(".cache/cartremedy/evidence/T29/r5-strict-compiler-eval.json")
 RETAIL_ROOT = Path(".cache/upstream/commerce")
 
 PRE_REGISTERED_CASES = [

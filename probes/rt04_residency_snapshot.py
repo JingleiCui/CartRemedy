@@ -13,7 +13,7 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN_ID = str(int(time.time()))
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs/evidence/T25/production" / f"rt04-p01-snapshot-{RUN_ID}"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".cache/cartremedy/evidence/T25" / f"rt04-p01-snapshot-{RUN_ID}"
 OLLAMA_URL = "http://127.0.0.1:11434"
 MLX_URL = "http://127.0.0.1:11436"
 PG_CONTAINER = "cartremedy-pg17"

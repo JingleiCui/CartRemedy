@@ -1,0 +1,96 @@
+{
+  "run_id": "20261220-192311",
+  "database": "cartremedy_t303_sse_20261220192311",
+  "pre_fix_httpx": "not_reproduced_graceful_0.208s",
+  "pre_fix_raw_socket": "not_reproduced_graceful_0.21s",
+  "branches": {
+    "no_sse": {
+      "wait_s": 0.203,
+      "exited_within_budget": true,
+      "returncode": 143,
+      "used_sigkill": false,
+      "port_released": true,
+      "graceful": true
+    },
+    "one_sse": {
+      "sse_status": 200,
+      "first_chunk_bytes": 13,
+      "wait_s": 0.313,
+      "exited_within_budget": true,
+      "returncode": 143,
+      "used_sigkill": false,
+      "port_released": true,
+      "graceful": true
+    },
+    "two_sse": {
+      "wait_s": 0.209,
+      "exited_within_budget": true,
+      "returncode": 143,
+      "used_sigkill": false,
+      "port_released": true,
+      "graceful": true
+    },
+    "pending_task_sse": {
+      "wait_s": 0.21,
+      "exited_within_budget": true,
+      "returncode": 143,
+      "used_sigkill": false,
+      "port_released": true,
+      "graceful": true
+    }
+  },
+  "pending_submit_status": 202,
+  "session_restored": true,
+  "task_status_after_restart": "running",
+  "pg": {
+    "before": {
+      "sessions": 1,
+      "tasks": 0,
+      "jobs": 0,
+      "jobs_ready": 0,
+      "jobs_unknown": 0,
+      "receipts": 0,
+      "queued_tasks": []
+    },
+    "after_submit": {
+      "sessions": 1,
+      "tasks": 1,
+      "jobs": 1,
+      "jobs_ready": 1,
+      "jobs_unknown": 0,
+      "receipts": 0,
+      "queued_tasks": [
+        "8c0518fabd7e4115bdb2f9bbf61baf50"
+      ]
+    },
+    "after_stop": {
+      "sessions": 1,
+      "tasks": 1,
+      "jobs": 1,
+      "jobs_ready": 1,
+      "jobs_unknown": 0,
+      "receipts": 0,
+      "queued_tasks": [
+        "8c0518fabd7e4115bdb2f9bbf61baf50"
+      ]
+    },
+    "after_restart": {
+      "sessions": 1,
+      "tasks": 1,
+      "jobs": 1,
+      "jobs_ready": 1,
+      "jobs_unknown": 0,
+      "receipts": 0,
+      "queued_tasks": [
+        "8c0518fabd7e4115bdb2f9bbf61baf50"
+      ]
+    },
+    "receipts_unchanged": true,
+    "unknown_unchanged": true,
+    "task_not_duplicated": true,
+    "job_not_duplicated": true
+  },
+  "graceful": true,
+  "raw_sha256": "57e93affea72072f706fb88828947563de577a2e02af2c3368648bf9849509cc",
+  "raw_path": ".cache/cartremedy/evidence/T30/sse-shutdown-20261220-192311/shutdown.json"
+}

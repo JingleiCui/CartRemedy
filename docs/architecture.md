@@ -204,3 +204,5 @@ MLX 本机 launcher 对权重分片、索引、模板和 tokenizer 文件计算�
 A1–A3 的联合评分、当前目标离线核验及 catalog Runner 接入有独立结果；A2 证据说明当前目标已经是合法政策摘要，不需盲改 compiler。B1 同 PG host 同一实际订单的双端金额/库存/回执、旧报价拒绝、促销与运费边界以及 S7 取消后再降价已有证据；M8 第一次 unknown 重批准入队，修复后独立 409 effect_unknown、零新 job/receipt。自然语言未执行，不能称 15/15。正式 56/112 未运行。
 
 本轮新增实际运行边界：9B 8K 短载压力1→2、空响应、swap delta 0，卸载压力回到1；27B 停在同环境 L0。F 新隔离 PG 249 passed、1 skipped、2 deselected，但共享/重复使用数据库产生2失败。API 关闭日志显示 Waiting for connections to close，用户报告最终 SIGKILL 137；源代码长连接无明确有界 graceful timeout、stop 顺序可能跳过剩余组件，需要真实复现和修复，不把相关性当唯一根因。公开 evidence 原有直接写入导致快照/日志包含个人路径与回环测试库凭据；此次引入本地 raw/公开精选分离及 staged guard，真实 probe 默认路径与脱敏发布仍需 Coding Agent 接入。不是商用部署证据。
+
+2026-12-20 工作区已接入：`cli.py` 为 uvicorn 设置 5s graceful timeout；`api.py` follow SSE 在 shutdown_event 置位后退出，事件读回上限 2s，lifespan 后台任务等待上限 3s；`scripts/run-local.sh stop` 在某一自管组件逾期后继续处理其余组件并返回非零。探针默认 raw 写到 `.cache/cartremedy/evidence/`。`scripts/run-isolated-tests.py` 为每次全套准备独立迁移的 R1/R4 测试库。修复前 SSE SIGTERM 未复现挂起；修复后四分支均优雅退出。已跟踪 raw 快照仍在 Git 中，解除跟踪需用户确认。

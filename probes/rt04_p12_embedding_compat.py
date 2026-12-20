@@ -26,7 +26,7 @@ LONG_CHUNK = ("Return window and packaging requirements. " * 20)[:600]
 # ----------------------------
 
 RUN_ID = str(int(time.time()))
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs/evidence/T25/production" / f"rt04-p12-embedding-compat-{RUN_ID}"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".cache/cartremedy/evidence/T25" / f"rt04-p12-embedding-compat-{RUN_ID}"
 
 
 def cosine(a: list[float], b: list[float]) -> float:

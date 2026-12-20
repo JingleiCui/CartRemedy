@@ -79,6 +79,8 @@ def create_app(
         nonlocal worker_loop_running
         tasks = []
         stop_event = asyncio.Event()
+        shutdown_event = asyncio.Event()
+        _app.state.shutdown_event = shutdown_event
         if retail is not None:
             from .events import RetailEvents
 
@@ -100,11 +102,17 @@ def create_app(
             yield
         finally:
             worker_loop_running = False
+            shutdown_event.set()
             stop_event.set()
             for t in tasks:
                 t.cancel()
             if tasks:
-                await asyncio.gather(*tasks, return_exceptions=True)
+                try:
+                    await asyncio.wait_for(
+                        asyncio.gather(*tasks, return_exceptions=True), timeout=3,
+                    )
+                except TimeoutError:
+                    pass
 
     app = FastAPI(title="CartRemedy", lifespan=lifespan)
     bearer = HTTPBearer(auto_error=False)
@@ -1131,14 +1139,38 @@ def create_app(
             async def live():
                 position = after
                 batch = events
-                while not await request.is_disconnected():
+                shutdown = getattr(request.app.state, "shutdown_event", None)
+
+                def shutting_down() -> bool:
+                    return shutdown is not None and shutdown.is_set()
+
+                while not shutting_down() and not await request.is_disconnected():
                     for item in batch:
                         position = item.seq
                         yield encode(item)
+                    if shutting_down() or await request.is_disconnected():
+                        break
                     if not batch:
                         yield ": keepalive\n\n"
-                    await asyncio.sleep(0.75)
-                    batch = await asyncio.to_thread(storage.events, session_id, principal, position)
+                    if shutdown is None:
+                        await asyncio.sleep(0.75)
+                    else:
+                        try:
+                            await asyncio.wait_for(shutdown.wait(), timeout=0.75)
+                            break
+                        except TimeoutError:
+                            pass
+                    if shutting_down():
+                        break
+                    try:
+                        batch = await asyncio.wait_for(
+                            asyncio.to_thread(storage.events, session_id, principal, position),
+                            timeout=2.0,
+                        )
+                    except TimeoutError:
+                        if shutting_down():
+                            break
+                        batch = []
 
             return StreamingResponse(live() if follow else (encode(event) for event in events),
                                      media_type="text/event-stream", headers={"Cache-Control": "no-store"})

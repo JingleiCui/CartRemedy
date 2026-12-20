@@ -18,7 +18,7 @@ API_URL = f"http://127.0.0.1:{API_PORT}"
 MERCHANT_TOKEN = "t28-merchant-token-local"
 SHOPPER_TOKEN = "t28-shopper-token-local"
 RETAIL_PATH = Path(".cache/upstream/commerce")
-OUT_PATH = Path("docs/evidence/T28/final-affected-regression.json")
+OUT_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(".cache/cartremedy/evidence/T28/final-affected-regression.json")
 
 
 def wait_health(url: str, timeout: float = 20.0) -> dict:

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import statistics
 import subprocess
+import sys
 import time
 from uuid import uuid4
 
@@ -228,7 +229,7 @@ def main():
         "real_model_slot_concurrency": slot,
         "fault_matrix": faults,
     }
-    out = Path("docs/evidence/T28/production/t28-3-load-and-faults.json")
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(".cache/cartremedy/evidence/T28/t28-3-load-and-faults.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2, ensure_ascii=False))
     print(json.dumps(report, indent=2, ensure_ascii=False))

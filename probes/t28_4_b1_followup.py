@@ -12,7 +12,7 @@ import time
 import httpx
 
 # --- user-editable config ---
-OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "docs/evidence/T28/production/leaf-b1-followup")
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else ".cache/cartremedy/evidence/T28/leaf-b1-followup")
 API = os.environ.get("CARTREMEDY_PROBE_API", "http://127.0.0.1:20830")
 PHASE = os.environ.get("CARTREMEDY_B1_PHASE", "promo-shipping")
 SKU_PROMO = "AR-1301"

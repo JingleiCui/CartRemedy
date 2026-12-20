@@ -18,7 +18,7 @@ from cartremedy.runtime.tokenizer import count_chat_tokens
 LONG_JOURNEY = ROOT / "docs/evidence/T29/production/t05-3-mlx-pinned-16k/long-journey.jsonl"
 BASELINE = ROOT / "docs/evidence/T05/production/rt05-context-audit-1797753846/audit.json"
 RUN_ID = str(int(time.time()))
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs/evidence/T05/production" / f"rt06-context-budget-{RUN_ID}"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".cache/cartremedy/evidence/T05" / f"rt06-context-budget-{RUN_ID}"
 
 
 def load_long_request() -> dict:

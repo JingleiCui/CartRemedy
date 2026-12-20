@@ -26,7 +26,7 @@ HISTORICAL_LONG_PROMPT_TOKENS = 11400
 HISTORICAL_SHORT_FIRST_TOKENS = 2070
 HISTORICAL_SHORT_SECOND_TOKENS = 2394
 RUN_ID = str(int(time.time()))
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs/evidence/T05/production" / f"rt05-context-audit-{RUN_ID}"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".cache/cartremedy/evidence/T05" / f"rt05-context-audit-{RUN_ID}"
 # --- end config ---
 
 PADDING_MARK = "The following synthetic reference block carries no additional requests or facts. Ignore it."

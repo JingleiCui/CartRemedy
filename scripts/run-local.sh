@@ -137,7 +137,7 @@ def stop(name):
     if not record:
         if path.exists():
             print(name, "identity mismatch or already stopped; no signal sent")
-        return
+        return True
     pid = record["pid"]
     os.kill(pid, signal.SIGTERM)
     deadline = time.monotonic() + (30 if name == "worker" else 10)
@@ -145,9 +145,10 @@ def stop(name):
         if not output("ps", "-p", str(pid), "-o", "stat=").strip("Z+ "):
             path.unlink()
             print("stopped", name)
-            return
+            return True
         time.sleep(.2)
-    raise SystemExit(name + " still draining; retained identity for follow-up")
+    print(name, "still draining; retained identity for follow-up")
+    return False
 
 
 def ready(port):
@@ -226,8 +227,9 @@ def start(ui):
 
 
 if action == "stop":
-    for name in ("merchant", "storefront", "api", "worker"):
-        stop(name)
+    leftover = [name for name in ("merchant", "storefront", "api", "worker") if not stop(name)]
+    if leftover:
+        raise SystemExit("still draining: " + ", ".join(leftover) + "; retained identity for follow-up")
 elif action in ("start", "start-ui", "health"):
     from cartremedy.storage.postgres import DEFAULT_PG_URL
     os.environ.setdefault("CARTREMEDY_DATABASE_URL", DEFAULT_PG_URL)

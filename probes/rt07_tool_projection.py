@@ -15,7 +15,7 @@ from cartremedy.tool_projection import project_tool_payload, select_domain_tools
 
 SHORT_JOURNEY = ROOT / "docs/evidence/T29/production/t05-3-mlx-pinned-16k/short-journey.jsonl"
 RUN_ID = str(int(time.time()))
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs/evidence/T05/production" / f"rt07-tool-projection-{RUN_ID}"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".cache/cartremedy/evidence/T05" / f"rt07-tool-projection-{RUN_ID}"
 
 
 def load_short() -> dict:

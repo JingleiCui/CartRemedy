@@ -22,7 +22,7 @@ API_URL = f"http://127.0.0.1:{API_PORT}"
 MERCHANT_TOKEN = "t23-merchant-token-local"
 SHOPPER_TOKEN = "t23-shopper-token-local"
 RETAIL_PATH = Path(".cache/upstream/commerce")
-OUT_PATH = Path("docs/evidence/T25/t23-t25b-api-worker-e2e.json")
+OUT_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(".cache/cartremedy/evidence/T25/t23-t25b-api-worker-e2e.json")
 
 
 def get_stock(storage: PostgresStorage, retail: Retail, sku: str) -> int:

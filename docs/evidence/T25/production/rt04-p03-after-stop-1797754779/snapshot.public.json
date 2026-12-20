@@ -1,0 +1,8 @@
+{
+  "task_id": "RT-04/P0.1",
+  "sampled_at": "2026-12-20T16:19:39+08:00",
+  "pressure_level": "1",
+  "swapusage": "vm.swapusage: total = 30720.00M  used = 29116.25M  free = 1603.75M  (encrypted)",
+  "raw_sha256": "f79cb772df932841bb92a08fe9e789c3767b69d5178d35d518a7c694b8507d2c",
+  "redaction": "process command lines, host inventory, home paths and DSN userinfo omitted"
+}

@@ -17,7 +17,7 @@ API_PORT = 20843
 API_URL = f"http://127.0.0.1:{API_PORT}"
 MERCHANT_TOKEN = "gatef-merchant-token-local"
 SHOPPER_TOKEN = "gatef-shopper-token-local"
-OUT_PATH = Path("docs/evidence/T29/harness-v2-comparison.json")
+OUT_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(".cache/cartremedy/evidence/T29/harness-v2-comparison.json")
 
 CASES = [
     {

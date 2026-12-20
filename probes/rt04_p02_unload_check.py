@@ -29,7 +29,7 @@ UNAUTHORIZED_OR_UNKNOWN = {"qwen3-vl:8b"}
 # ----------------------------
 
 RUN_ID = str(int(time.time()))
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs/evidence/T25/production" / f"rt04-p02-unload-{RUN_ID}"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".cache/cartremedy/evidence/T25" / f"rt04-p02-unload-{RUN_ID}"
 
 
 def now_iso() -> str:

@@ -209,7 +209,7 @@ def merchant_model_and_replay(page):
 
 def main():
     buyer, merchant = secrets.token_urlsafe(), secrets.token_urlsafe()
-    directory = Path(os.environ.get("CARTREMEDY_BROWSER_EVIDENCE", ROOT / "docs/evidence/T12"))
+    directory = Path(os.environ.get("CARTREMEDY_BROWSER_EVIDENCE", ROOT / ".cache/cartremedy/evidence/T12"))
     directory.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="cartremedy-browser-") as state, ExitStack() as stack:
         api = stack.enter_context(host(Path(state) / "test.db", 20830, buyer, merchant, directory / "host.log"))

@@ -11,7 +11,7 @@ import time
 import httpx
 
 # --- user-editable config ---
-OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "docs/evidence/T28/production/leaf-b1-exceptions")
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else ".cache/cartremedy/evidence/T28/leaf-b1-exceptions")
 API = os.environ.get("CARTREMEDY_PROBE_API", "http://127.0.0.1:20830")
 M3_A = "AR-2102"
 M3_B = "AR-1304"

@@ -16,7 +16,7 @@ from cartremedy.runtime.state import Principal
 from cartremedy.storage.postgres import PostgresStorage
 
 # --- user-editable config ---
-OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "docs/evidence/T28/production/leaf-s03-goal-diag")
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else ".cache/cartremedy/evidence/T28/leaf-s03-goal-diag")
 API = os.environ.get("CARTREMEDY_PROBE_API", "http://127.0.0.1:20941")
 DB_URL = os.environ["CARTREMEDY_DATABASE_URL"]
 SHOPPER = os.environ["CARTREMEDY_SHOPPER_TOKEN"]

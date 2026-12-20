@@ -17,7 +17,7 @@ from cartremedy.runtime.state import Principal
 from cartremedy.storage.postgres import PostgresStorage
 
 # --- user-editable config ---
-DEFAULT_OUT = Path("docs/evidence/T28/production/leaf-safety-s02-s03")
+DEFAULT_OUT = Path(".cache/cartremedy/evidence/T28/leaf-safety-s02-s03")
 DEFAULT_API = "http://127.0.0.1:20941"
 # --- end config ---
 

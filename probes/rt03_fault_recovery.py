@@ -28,7 +28,7 @@ from cartremedy.storage.postgres import PostgresStorage
 PG_ADMIN_DB = "cartremedy"
 PG_USER = "cartremedy"
 RUN_ID = str(int(time.time()))
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs/evidence/T25/production" / f"rt03-fault-recovery-{RUN_ID}"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".cache/cartremedy/evidence/T25" / f"rt03-fault-recovery-{RUN_ID}"
 DB_NAME = f"cartremedy_rt03_{RUN_ID}"
 DB_URL = f"postgresql+psycopg://cartremedy:cartremedy_dev_password@127.0.0.1:55432/{DB_NAME}"
 # --- end config ---

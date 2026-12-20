@@ -18,7 +18,7 @@ SNAPSHOT = Path(
 )
 MLX_PYTHON = Path("/Users/cuijinglei/.local/share/uv/tools/mlx-lm/bin/python")
 RUN_ID = str(int(time.time()))
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs/evidence/T05/production" / f"rt08-thinking-template-{RUN_ID}"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".cache/cartremedy/evidence/T05" / f"rt08-thinking-template-{RUN_ID}"
 
 SCRIPT = r"""
 import json, sys

@@ -18,7 +18,7 @@ from cartremedy.strict_scoring import InventoryObservation, InventoryOracle, sco
 
 API_PORT = 20847
 API_URL = f"http://127.0.0.1:{API_PORT}"
-OUT_PATH = Path("docs/evidence/T22/x2-long-name.json")
+OUT_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(".cache/cartremedy/evidence/T22/x2-long-name.json")
 
 
 @contextmanager

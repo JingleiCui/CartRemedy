@@ -1,0 +1,16 @@
+{
+  "task_id": "RT-04/P0.1",
+  "sampled_at": "2026-12-20T18:55:00+08:00",
+  "unix_ts": 1797764100.43932,
+  "pressure_level": "1",
+  "swapusage": "vm.swapusage: total = 24576.00M  used = 23185.56M  free = 1390.44M  (encrypted)",
+  "memory_pressure": "The system has 38654705664 (2359296 pages with a page size of 16384).\nSystem-wide memory free percentage: 60%\n",
+  "ollama_ps_cli_empty": true,
+  "ollama_resident_count": 0,
+  "mlx_available": false,
+  "mlx_process_count": 0,
+  "cartremedy_process_count": 1,
+  "pg_container_present": true,
+  "raw_sha256": "90f24b21905a878c4aa737c8266684d72b0dfa6deb783bfd2ef8087592d7457c",
+  "redaction": "process command lines, host inventory, home paths and DSN userinfo omitted"
+}

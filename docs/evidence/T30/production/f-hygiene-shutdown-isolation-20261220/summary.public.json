@@ -1,0 +1,131 @@
+{
+  "task": "T30.3/F",
+  "head_at_start": "385eb6d",
+  "hygiene": {
+    "guard_and_gitignore_tests": "passed",
+    "probe_raw_default": ".cache/cartremedy/evidence/<task>/<run>",
+    "tracked_raw_untrack": "awaiting_user_confirmation",
+    "named_raw_sha256": {
+      "docs/evidence/T25/production/rt04-p01-snapshot-1797763886/snapshot.json": "6b2726150e03b0e3b59fde0568ee80a48bd1a4f7da67b90a341f4c016aa37f4e",
+      "docs/evidence/T28/production/leaf-b1-cross-end-1797763220/worker.log": "2f1c163d1afb4b71c0c47a03dd362a088ebb3593b8fdaaffd4c78b019fdb03cb"
+    }
+  },
+  "shutdown": {
+    "run_id": "20261220-192311",
+    "database": "cartremedy_t303_sse_20261220192311",
+    "pre_fix_httpx": "not_reproduced_graceful_0.208s",
+    "pre_fix_raw_socket": "not_reproduced_graceful_0.21s",
+    "branches": {
+      "no_sse": {
+        "wait_s": 0.203,
+        "exited_within_budget": true,
+        "returncode": 143,
+        "used_sigkill": false,
+        "port_released": true,
+        "graceful": true
+      },
+      "one_sse": {
+        "sse_status": 200,
+        "first_chunk_bytes": 13,
+        "wait_s": 0.313,
+        "exited_within_budget": true,
+        "returncode": 143,
+        "used_sigkill": false,
+        "port_released": true,
+        "graceful": true
+      },
+      "two_sse": {
+        "wait_s": 0.209,
+        "exited_within_budget": true,
+        "returncode": 143,
+        "used_sigkill": false,
+        "port_released": true,
+        "graceful": true
+      },
+      "pending_task_sse": {
+        "wait_s": 0.21,
+        "exited_within_budget": true,
+        "returncode": 143,
+        "used_sigkill": false,
+        "port_released": true,
+        "graceful": true
+      }
+    },
+    "pending_submit_status": 202,
+    "session_restored": true,
+    "task_status_after_restart": "running",
+    "pg": {
+      "before": {
+        "sessions": 1,
+        "tasks": 0,
+        "jobs": 0,
+        "jobs_ready": 0,
+        "jobs_unknown": 0,
+        "receipts": 0,
+        "queued_tasks": []
+      },
+      "after_submit": {
+        "sessions": 1,
+        "tasks": 1,
+        "jobs": 1,
+        "jobs_ready": 1,
+        "jobs_unknown": 0,
+        "receipts": 0,
+        "queued_tasks": [
+          "8c0518fabd7e4115bdb2f9bbf61baf50"
+        ]
+      },
+      "after_stop": {
+        "sessions": 1,
+        "tasks": 1,
+        "jobs": 1,
+        "jobs_ready": 1,
+        "jobs_unknown": 0,
+        "receipts": 0,
+        "queued_tasks": [
+          "8c0518fabd7e4115bdb2f9bbf61baf50"
+        ]
+      },
+      "after_restart": {
+        "sessions": 1,
+        "tasks": 1,
+        "jobs": 1,
+        "jobs_ready": 1,
+        "jobs_unknown": 0,
+        "receipts": 0,
+        "queued_tasks": [
+          "8c0518fabd7e4115bdb2f9bbf61baf50"
+        ]
+      },
+      "receipts_unchanged": true,
+      "unknown_unchanged": true,
+      "task_not_duplicated": true,
+      "job_not_duplicated": true
+    },
+    "graceful": true,
+    "raw_sha256": "57e93affea72072f706fb88828947563de577a2e02af2c3368648bf9849509cc",
+    "raw_path": ".cache/cartremedy/evidence/T30/sse-shutdown-20261220-192311/shutdown.json"
+  },
+  "isolation": {
+    "default": "226 passed, 40 skipped, 1 deselected, 1 warning, 10 subtests passed",
+    "run1": "265 passed, 2 deselected, 1 warning, 10 subtests passed",
+    "run2": "265 passed, 2 deselected, 1 warning, 10 subtests passed",
+    "r1_run1": "cartremedy_test_r1_20261220_192805_95d907",
+    "r4_run1": "cartremedy_test_r4_20261220_192805_95d907",
+    "r1_run2": "cartremedy_test_r1_20261220_192909_47b4de",
+    "r4_run2": "cartremedy_test_r4_20261220_192909_47b4de",
+    "deselect": [
+      "local_model",
+      "tests/test_t28_2_security_matrix.py::test_t28_2_e9_05_security_matrix_s01_to_s08"
+    ],
+    "pre_fix_skip": "264 passed, 1 skipped because tests/test_isolated_test_runner.py popped CARTREMEDY_R1_TEST_DATABASE_URL"
+  },
+  "resource": {
+    "uptime": "31 days, 22:31",
+    "swap_used_mib": 22695.69,
+    "ollama_ps": [],
+    "mlx": "unavailable",
+    "new_environment": false,
+    "l1_run": false
+  }
+}

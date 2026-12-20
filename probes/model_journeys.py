@@ -25,7 +25,8 @@ def turn(client, headers, prompt, image=None, goal=None):
 def main():
     buyer, merchant = secrets.token_urlsafe(), secrets.token_urlsafe()
     headers = token_headers(buyer)
-    directory = ROOT / "docs/evidence/T14"
+    directory = ROOT / ".cache/cartremedy/evidence/T14"
+    directory.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="cartremedy-model-") as folder:
         state = Path(folder)
         source = ROOT / ".cache/upstream/commerce/examples/retail/storefront-web/public/products/AR-1106.webp"

@@ -15,7 +15,7 @@ from cartremedy.events import persist_event
 from cartremedy.storage.postgres import PostgresStorage
 
 # --- user-editable config ---
-OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "docs/evidence/T28/production/leaf-s7-alerts")
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else ".cache/cartremedy/evidence/T28/leaf-s7-alerts")
 API = os.environ.get("CARTREMEDY_PROBE_API", "http://127.0.0.1:20830")
 DB_URL = os.environ["CARTREMEDY_DATABASE_URL"]
 SHOPPER = os.environ["CARTREMEDY_SHOPPER_TOKEN"]

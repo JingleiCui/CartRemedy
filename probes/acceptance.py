@@ -92,7 +92,8 @@ def main():
     port = port_number()
     with tempfile.TemporaryDirectory(prefix="cartremedy-e2e-") as directory:
         work = Path(directory)
-        log = ROOT / "docs/evidence/T11/server.log"
+        log = ROOT / ".cache/cartremedy/evidence/T11/server.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
         log.write_text("")
         with host(work / "state.db", port, shopper, merchant, log) as client:
             buyer_session = require(client.post("/sessions", headers=buyer, json={}), 201)["id"]

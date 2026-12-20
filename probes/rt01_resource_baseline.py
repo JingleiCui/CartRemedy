@@ -37,7 +37,7 @@ SETTLE_POLL_S = 2
 # -----------------------------------------------------------------------------
 
 RUN_ID = str(int(time.time()))
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs" / "evidence" / "T29" / "production" / f"rt01-resource-{RUN_ID}"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".cache/cartremedy/evidence/T29" / f"rt01-resource-{RUN_ID}"
 DB_NAME = f"cartremedy_rt01_{RUN_ID}"
 DB_URL = f"postgresql+psycopg://cartremedy:cartremedy_dev_password@127.0.0.1:55432/{DB_NAME}"
 MLX_URL = f"http://{MLX_HOST}:{MLX_PORT}"

@@ -1,0 +1,13 @@
+{"event": "worker_started", "worker_id": "r2-inventory", "pid": 60675, "backend": "retail", "dsn": "postgresql+psycopg://redacted@127.0.0.1:55432/cartremedy_r2_conditional_20261217"}
+INFO:     Started server process [60674]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:50523 (Press CTRL+C to quit)
+INFO:     127.0.0.1:50536 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50537 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:50537 - "POST /sessions/6edcd8c7fa3d40a09404b69388c810d9/turns HTTP/1.1" 201 Created
+INFO:     127.0.0.1:50537 - "GET /lab/traces/5b6459b2f18143b88e7cbafdcbbbafc8 HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [60674]
