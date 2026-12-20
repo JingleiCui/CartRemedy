@@ -197,3 +197,10 @@ MLX 本机 launcher 对权重分片、索引、模板和 tokenizer 文件计算�
 | 双端和运维 | 主体/版本/审批/回执/事件控制、双端入口、两尺寸键盘、README 启动、隔离备份恢复+第二单有历史真实证据。2026-12-20 同库 B1 host 链已把改价/促销、旧报价拒绝、订单/库存/回执、双端同一 `CR-8CF771845A5A`、S7 取消后零新通知及 M2/M3/M5/M7 异常关联到 `cartremedy_t284_b1_1797763220`。同库又补了 S5 未知来源、S6 超期/已处理/他行、M4 过期窗口、M8 分页/partial/expired；已批准且无回执的 unknown 提案不再重新入队 | 本轮 15 场景仍不宣称新 15/15：自然语言未跑，S3 not_run，M6 外部履约 unsupported。生产外部支付物流、公开多租户租户隔离、身份接入/密钥生命周期、监控告警与运营值班、真实负载容量/SLA/灾备及合规均未获得商用证据；不在当前 Mac sandbox 扩范围，后续实际公开部署需独立授权与验收。 |
 
 源码疑点与真实结果分开：S03 两份真实 PG 答案见 [run 5769](evidence/T28/production/leaf-safety-s02-s03-1797755769/s03-pg-followup.json)、[run 5983](evidence/T28/production/leaf-safety-s02-s03-1797755983/s03-pg-followup.json)；资源 [P0.3](evidence/T25/production/rt04-p03-clean-27b-1797754697/samples.jsonl)；[B1 剩余场景行](evidence/T28/production/leaf-b1-cross-end-1797763220/scene-matrix-remaining.jsonl)。A1/A2/A3 与 B1 host 已在本工作区实测。9B 8K 与 27B 本轮均未过资源门，正式评测未跑。
+
+
+### 5.6 8d8a9c6 最新实际闭环与新增边界（2026-12-20）
+
+A1–A3 的联合评分、当前目标离线核验及 catalog Runner 接入有独立结果；A2 证据说明当前目标已经是合法政策摘要，不需盲改 compiler。B1 同 PG host 同一实际订单的双端金额/库存/回执、旧报价拒绝、促销与运费边界以及 S7 取消后再降价已有证据；M8 第一次 unknown 重批准入队，修复后独立 409 effect_unknown、零新 job/receipt。自然语言未执行，不能称 15/15。正式 56/112 未运行。
+
+本轮新增实际运行边界：9B 8K 短载压力1→2、空响应、swap delta 0，卸载压力回到1；27B 停在同环境 L0。F 新隔离 PG 249 passed、1 skipped、2 deselected，但共享/重复使用数据库产生2失败。API 关闭日志显示 Waiting for connections to close，用户报告最终 SIGKILL 137；源代码长连接无明确有界 graceful timeout、stop 顺序可能跳过剩余组件，需要真实复现和修复，不把相关性当唯一根因。公开 evidence 原有直接写入导致快照/日志包含个人路径与回环测试库凭据；此次引入本地 raw/公开精选分离及 staged guard，真实 probe 默认路径与脱敏发布仍需 Coding Agent 接入。不是商用部署证据。

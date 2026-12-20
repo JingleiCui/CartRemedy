@@ -923,3 +923,24 @@ M6/M7 新 read-only GET /merchant/orders?limit=25&status=.. 和 /merchant/orders
 若 27B L1 失败，保持 27B 专属 AC 阻塞；用户授权的显式 9B 8K 可以做单独资源 preflight（不重复 16K 失败路径），通过才用于 C，结束一轮卸载确认资源，避免 27B/9B 重叠。9B 8K 上次 S03 也达到停止门，必须先有 A1/A2、独立会话/调度或新资源假设，并记录同样资源停止。若两候选均失败，不以继续无限试为进展：交付 0 模型/PG/UI 已验证结果，同时模型产品门明确未通过。
 
 **四、产品闭环（33、39）。** 按 evaluation §10.7 既有场景不扩张。在一个有持久 fixture digest 的隔离项目栈建立跨端关联对象：商家活动/改价→消费者查有效价、购物车、报价、重审→订单/库存/receipt→商家订单与消费者订单/售后。事件按照同 subscription id 重放，取消后再实际降价；同 revision 冲突检查错/旧审批、缺货、重复及未知。经营分析应跳转真实 listing，活动仅 draft，真实支付/出库/外部营销不在授权范围。不同异常 fixture 可独立运行但必须可关联所在验收单元，不能把不同行为的独立样本合成一条跨端成功；同链正常路径的目标、业务对象、最新状态及实际回执一致。PG/host 操作可先测，不叫模型通过。T30.3 技术启动/恢复独立，安全/产品/模型质量单独显示；无授权不声称商用。
+
+
+### 16.11 A–F 执行后有限收口（8d8a9c6，2026-12-20）
+
+§16.10 中 A1–A3 描述的是 411b415 时的缺口，现在已离线/合成验收完成；B1 host 同库关联完成，自然语言未跑。当前不重做它们。C/D/E 仍依赖实际新资源条件；新增的三项是原 T30.3、T25-B.3 受影响验收，不新增产品任务。
+
+**停机合同。** Worker 与 API 独立；有业务效果的任务只能对账、确认/恢复，不因服务器停止删除 PG 任务、回执或隔离位。复现实验：隔离 PG，启动正常 API+独立 worker（确定性 provider 可用，不需要真模型），建立保持打开 SSE，提交一个有持久状态的任务，终止 API。现有 `api.py::live` 仅按 `request.is_disconnected` 循环，lifespan stop_event 在退出时执行；`cli.py::uvicorn.run` 没有配置有界 graceful shutdown；原 B1 日志只到 Waiting for connections to close。先真实复现，证据不足时不直接断言 SSE 是唯一原因。可从设置明确 5s graceful timeout、连接生成器的可取消退出、lifespan 后台任务/DB 读回有界入手；API stop 外部契约 10s。客户端开着/断开/多连接、调用完成/排队/等待审批、worker 执行时 API 停止均不产生额外效果。正常停止不走 SIGKILL；极端未知状态记录资源/身份并保持 quarantine。run-local.sh 对每个已验证自管进程分别尝试退出，某个逾期不能跳过其余组件，最后非零报未停止组件并保留记录；不得将重复 stop、端口空闲或退出码137当作优雅退出。必要时只对自己已确认拥有的测试进程做故障注入，不能停其他 daemon。
+
+**测试隔离合同。** 默认测试从干净子进程环境启动；不要在用户 shell 全局 unset。为 PG 全套准备每次全新、明确测试专用的迁移库，R1/R4 分开；runner 必须拒绝主库、非项目测试库、名称/ownership/marker 不匹配或不空的旧库。生成库名与测试 run-id 对应，连接字符串仅从子进程 env 注入，不打印凭据；不在未知数据库执行 DELETE、DROP、TRUNCATE、operator_reset。可保留测试库供复核，若清理仅经过验证的本次自有测试库。连续两次从新隔离库执行相同测试组合，结果可复现；若有缺条件 skip/deselect 必须明确。旧已变更共享库再跑失败保留，不要求靠强制清空同一个库达成通过。已通过受影响 red/green 测试不必每次全量 rerun。
+
+**证据公开合同。** 探针默认 raw 落在 `.cache/cartremedy/evidence/<task>/<run-id>`（或参数明确指定同类忽略路径），不得自动批量复制到 `docs/evidence`。本机原始 artifact 可保留必要受限内容；公开副本采用最小必要字段：run id/commit、配置 digest、脱敏 profile、输入 case id、真实判定、时间/资源摘要、独立 before/after、必要 trace 关联、失败分类、raw sha256，截图选关键阶段。禁止公开真实 DSN userinfo、API key/token、主机完整进程命令、个人家目录、Env、网络原始抓包。用脚本检查已暂存证据的明文风险，截图另行人工确认。旧正式冻结三文件及历史原始 SHA 原值保留；如果发现既有已跟踪敏感原始文件，原始字节先在本地私有保全，公布单独脱敏副本及其派生关系、更新现有索引，经用户确认后选择性取消原 raw 跟踪。Git 历史已存在的值不能靠 .gitignore 或普通删除消除；若为真实/复用密码用户应轮换；任何 force push/历史重写仍需单独授权。5 MiB/公开证据文件是本次默认人工审核阈值，守卫对大文件拒绝自动通过，合法大型冻结结果需独立审核发布方案，不缩小正式样本或丢失原始记录。
+
+**资源接手合同。** 27B 继续优先，9B 是显式备用。最新 9B 8K 5.39s、response 空、eval_count=8，压力2且 swap 增量0；不能仅凭 swap 指标认为安全，也不根据空响应单独推断模型一定错误。Mac 31 天 uptime 与 23GiB 左右历史 swap 不能单独证明机器不支持模型。用户自行重启或提供可测新内存条件后才跑 L0/L1：
+```bash
+run="$(date +%Y%m%d-%H%M%S)"
+mkdir -p .cache/cartremedy/evidence/RT-04
+uv run --locked python probes/rt04_residency_snapshot.py ".cache/cartremedy/evidence/RT-04/l0-$run"
+# 仅由 Coding Agent 核对 L0 新条件、pressure=1、Ollama 空驻留及已核实模型身份后：
+uv run --locked python probes/rt04_p03_clean_27b.py ".cache/cartremedy/evidence/RT-04/l1-$run"
+```
+无实际新条件或原资源门不通过则停止，不调用 L1。现有 P0.3 单次探针内部已含后续短生成/原生工具和条件栈测试，须核对其实际逐层门，不重复已通过的子探针；固定 snapshot/单并行，若现行硬编码路径只适配本机，改为显式模型路径或 Path.home() 默认并验证 digest，禁止重新下载。成功才沿 L2–L8；失败仅显式9B 8K在新环境下尝试一次独立 preflight。两者未通过停止并报告需用户决策，不自行扩大模型/机器范围、不远程 fallback、不放宽原安全门。

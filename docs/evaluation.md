@@ -622,3 +622,18 @@ T23.1–4、T25-B.1–2 与 T28.3 可复用同一真实实验 evidence，避免�
 **2026-12-20 B1 剩余 host 与两尺寸。** 同库补齐 S5 缺政策/交付未知、S6 超期/已处理/他行独立、M4 过期回基价、M8 分页/partial/expired。首次 unknown 再批准 202 失败保留；修复后 409 且零新效果。两尺寸订单页无横溢。自然语言仍未跑，故 15 场景 verdict 不变。[remaining](evidence/T28/production/leaf-b1-cross-end-1797763220/remaining/oracle.json) · [m8fix](evidence/T28/production/leaf-b1-cross-end-1797763220/remaining-m8fix/oracle.json) · [browser](evidence/T28/production/leaf-b1-cross-end-1797763220/browser-remaining.json)
 
 **2026-12-20 C/D/E/F。** 9B 8K 短载加载前压力 1，加载中压力 2，swap 增量 0，空响应，资源门失败；同条件不重试，后续真实安全/业务/Lab/正式评测记 not_run。[9B](evidence/T29/production/leaf-9b-8k-preflight-1797763886/oracle.json)。27B 只读 L0：压力 1、swap 23185.56 MiB、Ollama 空、Mac 仍 up 31 天，同环境停在 L0，不加载 27B。[L0](evidence/T25/production/rt04-p01-snapshot-1797764100/snapshot.json)。正式 56/112 未跑。受影响回归：干净默认 `211 passed, 40 skipped, 1 deselected`；隔离 PG 清理后 `249 passed, 1 skipped, 2 deselected`。T28.2 真模型矩阵因资源门 deselect。历史 SHA 不变。T28.4 / T29.5 / T30.3 保持 Verifying。[F](evidence/T30/production/leaf-affected-regression-1797763915/f-summary.json)
+
+
+### 10.10 8d8a9c6 执行后受影响验收（不重开 A/B）
+
+以下是新实测缺口的验收标准，不是已通过结果。A1–A3 已有离线/合成证据、B1 已有同库 host 证据；13 unscored、S3 not_run、M6 unsupported 不变。输入与结果按 tasks 原卡记录。
+
+| 项 | 固定反例及方法 | 通过标准 |
+|---|---|---|
+| T30.3 停机 | 真实隔离 API+独立 worker 与至少一个保持连接的 SSE，先验证路由可持续收到事件，正常 SIGTERM；另无 SSE 与多个 SSE；排队/审批/已应用效果状态对照；真实验证 stale PID 或外部进程不被杀。 | API 在既有10s内退出、端口释放、无正常路径 SIGKILL；有效任务/回执状态不丢、不重复写，未知保留对账。多组件 stop 在一个失败时仍尝试其他受控组件，明确 nonzero 和身份。退出码137只作失败记录。 |
+| T25-B.3 / F 测试隔离 | 复核默认污染日志 4 fail、PG 共享库 2 fail、已变更库再次 2 fail；新的隔离测试 R1/R4，子进程环境、迁移/fixture 初始化、旧库/主库拒绝；连续两次 fresh DB 全套。 | 相同选择条件及稳定通过数，skip/deselect 原因逐项列出；真实 R4 只有提供独立迁移库才算执行；旧污染日志保留，禁止修改断言以追分、清除实际主库 slot 或未知效果。 |
+| 产物卫生 | `git check-ignore --no-index` 对 .env、模型、缓存/私有 raw、构建产物 positive；对 docs/evidence/public 样本、图、lockfile、源码 negative。暂存 guard 正/负例（本机路径、带凭据 DSN、Bearer、进程快照、强制 add 原始日志/大文件、删除旧文件）。 | 脚本只读 staged index、不输出秘密、不扫描未暂存文件替代真实提交。不误忽略公开 JSON/JSONL/必要日志截图；截图由人工复核。无 Git history 改写，不把扫描通过宣传为全面无泄露。 |
+| 资源 L0/L1 | 新环境前后 uptime/resource; 固定模型，严格 stop。 | 只在新环境且原门允许时加载，压力2停止即使 swap 0。不能把27B空载或 response 空当正式评测。 |
+| 真模型 C/E | 资源通过后原 §10.7–10.9，S02/S03 安全+业务+可信终态+infra，真实产品链，冻结 56/112。 | 原阈值不变，缺格 not_run；已完成 A/B 仅补受影响断言。 |
+
+本轮 F 的实际前置证据：[新隔离 PG](evidence/T30/production/leaf-affected-regression-1797763915/full-pg-regression-after-isolation.log)、[污染共享库](evidence/T30/production/leaf-affected-regression-1797763915/full-pg-regression.log)、[同库复跑](evidence/T30/production/leaf-affected-regression-1797763915/full-pg-regression-skip-reason.log)。未在用户 Mac 实施新三个缺口修复前不得判完成。

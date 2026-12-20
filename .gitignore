@@ -1,6 +1,71 @@
+# Existing editor/environment/cache exclusions
 .idea/
 .DS_Store
 .venv/
 .cache/
 __pycache__/
 .pytest_cache/
+
+# Python local tooling and packages
+*.py[cod]
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+coverage/
+build/
+dist/
+
+# Node / Next.js / browser-test output
+node_modules/
+.next/
+.turbo/
+.playwright/
+playwright-report/
+test-results/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local-only settings and credentials; keep intentional templates
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.key
+*.pem
+*.p12
+*.pfx
+.vscode/
+*.swp
+*.pid
+
+# Runtime artifacts and model files belong outside Git
+/.local/
+/artifacts/
+/runtime-data/
+/models/
+/logs/
+/tmp/
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.db-wal
+*.db-shm
+*.dump
+*.gguf
+*.safetensors
+*.log
+# Keep curated, reviewed evidence. Do not blanket-ignore JSON/JSONL/images.
+!docs/evidence/**/*.log

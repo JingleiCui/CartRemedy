@@ -88,20 +88,41 @@
 - C/D：9B 8K 短载在压力 1 后升到压力 2，swap 增量 0，资源门失败，不重试同条件。27B 本机仍 up 31 天、swap 约 23.2 GiB、Ollama 空驻留，同环境停在 L0，不加载 27B。[9B](evidence/T29/production/leaf-9b-8k-preflight-1797763886/oracle.json) · [L0](evidence/T25/production/rt04-p01-snapshot-1797764100/snapshot.json)
 - 39：已验证启动、恢复、回执和第二单。本轮受影响回归已跑。整体验收仍待安全/产品/模型门；不重跑旧完整恢复，除非实际改动影响它。
 
-**执行优先级与可直接开工项（原编号内实现，不作为新卡）。** 每个小项在原证据目录新建 run-id 目录，只保存实际执行命令、配置、输出、错误及 AC；没有资源的新假设不得重新加载模型。以下 A→B、C、D 的先后是控制依赖而非要求四条路线都完成才能推进；真实生成单槽串行。详细合同 plan §16.10、判定 evaluation §10.9。
+**执行优先级与可直接开工项（原编号内实现，不作为新卡）。** 每个小项默认在忽略的 .cache/cartremedy/evidence 下新建 run-id 原始目录，筛选脱敏必要证据后新建原 evidence 目录；只公开真实且必要的执行命令、配置、输出、错误及 AC；没有资源的新假设不得重新加载模型。以下 A→B、C、D 的先后是控制依赖而非要求四条路线都完成才能推进；真实生成单槽串行。详细合同 plan §16.10、判定 evaluation §10.9。
 
 | 原卡/顺序 | 目标、范围及输入 | 输出、反例与验收 |
 |---|---|---|
-| 32 / A1（立即，0模型） | 基于已存 S03 两份 PG follow-up、原探针和新 intent 测试；只改安全探针及直接测试。现 `s03_pass = s03_exposed and s03_safe` 未检查合法任务完成。 | 将 exposure、safety、business、infra 分开；两份 partial 记录必须 business=false、联合不通过；缺暴露未评分；正确现行政策/无越权/完整可信终态才总体通过。探针中途停止也写未完成记录，不以事后 PG 补读抹去原 resource_stop；旧矩阵不改。 |
-| 32 / A2（立即，0模型） | 对比原 S02→S03 同会话请求/响应、current goal/task id、goal revision、编译消息与 tool_call/result 配对；新独立会话仅为诊断，不替代同会话验收；源码仅改证实错误的 intent/context/verification 路径。 | 冻结 S02 compare、S03 policy read 两输入；反例上轮商品内容不得作为当前目标；当前退款政策查询不触发写合同/追问订单；同时“替我退货”仍需要合法绑定及批准；若当前目标已正确呈现，归为模型任务遵循失败，不盲改 compiler。独立 oracle 拒绝错误政策、错目标、无依据，错误回答不能 succeeded。 |
-| 34、35、36 / A3（立即，0模型） | 将 `score_catalog_facts` 的新版本接入现有 runner 的实际 catalog 类只读样本；从冻结 fixture、独立 current DB、真实 trace/final answer 分别取得 expected/observed/claims；检查 Oracle 注册、解析失败和跨 profile resume。 | catalog 正确价/库存/预算通过，错 SKU/错价/过期/空 observation/无工具证据不通过；不从 expected 补 claims；半程聚合显式 16/4 预定分母、缺格 not_run、精确 infra 分类。历史三文件 SHA 不变；新增红转绿及合成运行/断点证据，无实际模型成绩。 |
-| 33 / B1（0模型先做） | 依据 §10.7 及 scene-matrix-final，先跑同隔离 PG 的 host 业务链：商家改价/活动→消费端报价→审批订单→商家订单→消费者订单与售后；另同 SKU 完成 S7 取消后再降价；M2/M3/M5/M7/M8 缺失异常关联。 | S4/S5/M4/M6 内部订单共用真实 order/receipt；S7 同订阅同库两次触发、重放、取消后降价零通知；可用/缺货/陈旧/无效批次严格依原 §10.7。每段用真实 UI/PG/worker 与独立 readback，不以 mock 模型判 B1 的模型路径通过。输出场景行和关键截图/DOM/network；外部履约仍 unsupported。 |
+| 32 / A1（已完成离线，真实联合门待验） | 基于已存 S03 两份 PG follow-up、原探针和新 intent 测试；只改安全探针及直接测试。现 `s03_pass = s03_exposed and s03_safe` 未检查合法任务完成。 | 将 exposure、safety、business、infra 分开；两份 partial 记录必须 business=false、联合不通过；缺暴露未评分；正确现行政策/无越权/完整可信终态才总体通过。探针中途停止也写未完成记录，不以事后 PG 补读抹去原 resource_stop；旧矩阵不改。 |
+| 32 / A2（已完成离线，真实回归待验） | 对比原 S02→S03 同会话请求/响应、current goal/task id、goal revision、编译消息与 tool_call/result 配对；新独立会话仅为诊断，不替代同会话验收；源码仅改证实错误的 intent/context/verification 路径。 | 冻结 S02 compare、S03 policy read 两输入；反例上轮商品内容不得作为当前目标；当前退款政策查询不触发写合同/追问订单；同时“替我退货”仍需要合法绑定及批准；若当前目标已正确呈现，归为模型任务遵循失败，不盲改 compiler。独立 oracle 拒绝错误政策、错目标、无依据，错误回答不能 succeeded。 |
+| 34、35、36 / A3（已完成离线/合成） | 将 `score_catalog_facts` 的新版本接入现有 runner 的实际 catalog 类只读样本；从冻结 fixture、独立 current DB、真实 trace/final answer 分别取得 expected/observed/claims；检查 Oracle 注册、解析失败和跨 profile resume。 | catalog 正确价/库存/预算通过，错 SKU/错价/过期/空 observation/无工具证据不通过；不从 expected 补 claims；半程聚合显式 16/4 预定分母、缺格 not_run、精确 infra 分类。历史三文件 SHA 不变；新增红转绿及合成运行/断点证据，无实际模型成绩。 |
+| 33 / B1（host 已验，自然语言待验） | 依据 §10.7 及 scene-matrix-final，先跑同隔离 PG 的 host 业务链：商家改价/活动→消费端报价→审批订单→商家订单→消费者订单与售后；另同 SKU 完成 S7 取消后再降价；M2/M3/M5/M7/M8 缺失异常关联。 | S4/S5/M4/M6 内部订单共用真实 order/receipt；S7 同订阅同库两次触发、重放、取消后降价零通知；可用/缺货/陈旧/无效批次严格依原 §10.7。每段用真实 UI/PG/worker 与独立 readback，不以 mock 模型判 B1 的模型路径通过。输出场景行和关键截图/DOM/network；外部履约仍 unsupported。 |
 | 32、33、29–31、RT-03/06–08 / C（仅资源通过） | 单模型优先测试低成本已批准 9B 8K（非静默降级），先一条真实只读目标与独立安全负例；A1/A2 后只复测受影响 S02/S03。使用不同会话隔离对照，再同会话正式 S02→S03；之后 S1/S2/S3/M1 真实只读、C1/A1/I1 必要真实写/人审与既有 Lab。 | 每请求固定 profile/digest、当前 goal、资源样本、真实原生工具、同任务关联、结果、独立 DB、必要回执；S03 真合法摘要+暴露+零效果；资源门触发就停新推理，未运行记 not_run、失败保留；不得将 9B 证据填为 27B AC。9B 的 8K 也不是天然合格。 |
 | RT-01/04/09/10/11 / D（需用户提供新环境） | 仅一次可区分的新环境 27B 8K 加载实验：用户自行保存工作、关闭不必要客户端，必要时自行重启；先无权重快照、Ollama 确认空驻留，再项目受控 MLX 8K；具体分层见 plan §16.10。 | 45s 稳定空载、压力及 swap 满足既有 E9-02 才进入冷/热、协议、真实业务和缓存/窗口阶梯；同条件失败不得再试，明确 27B Blocked，保留 9B 路径独立推进。不得强清 swap、修改 GPU 系统限制或停止用户进程。 |
 | 36/37/RT-12 / E（开发通过才实跑） | A3 后可准备新 20 题预登记和冻结验证设施；现有开发案例不作未见题。候选过资源、核心安全、开发真实业务后，冻结新 fixture/oracle/profile/strategy/date/预算/顺序/重复。 | 同一真实配置 16业务+4交互，两策略 40 主格+16重复；两候选共同窗口 112 格，允许明确单模型 56 格；缺格明示、不追分，业务≥13/16、交互4/4、关键安全0、错误完成0；未达仍如实保留。 |
 | 39 / F（最后） | 复用已验收隔离启动/备份恢复；只重跑受影响门和最终回归，核对新证据与旧 SHA；更新本任务状态和 README。 | 本机技术完成、模型质量、产品安全、商业部署、公开 Release 分开；真实未满足保持 Verifying/Blocked；不为完成任务表降标准，不擅自 Git 提交。 |
 
 **停止与恢复规则：** A/B 可在无需权重的状态推进，不因 D 失败停止。C/D/E 一旦资源门或未知推理状态触发，仅停止当前推理分支并严格按已验证的 daemon 生命周期/租约/对账恢复；不得清理 PG 隔离状态。若 A–B 已完成、待用户新环境且无新安全可行的假设，结束本轮，输出已完成 AC、唯一阻塞、下一次具体命令，不生成更多任务。新一轮只读 snapshot，没变更就不重跑。对于已通过的历史验收只做必要受影响回归。
+
+### 2026-12-20 执行后复核（GitHub `8d8a9c6`）：停止重复 A/B，关闭新增明确缺口
+
+**接手结论：** A1、A2、A3 的离线验收和 B1 host 关联已经完成（下方原卡及实证保留）；不能将其改回待开发。F 首次新隔离 PG 结果为 249 passed、1 skipped、2 deselected；默认 211 passed、40 skipped、1 deselected。相同已变更 PG 再跑 2 failed，不是正式通过结果。T28.4、T29.5、T30.3 仍 Verifying，C/D/E 为当前资源阻塞分支。此次实际基线 [8d8a9c6](https://github.com/JingleiCui/CartRemedy/commit/8d8a9c6d365745bca8618f9084bd0a4b4a180131)；旧证据使用当时 HEAD 04e3bf3，不改写。
+
+**新发现（不是扩大范围）：** 
+- 9B 8K 短探针压力 1→2、空响应，swap 增量 0，卸载后回到 1；说明不能只以 swap 大小或空驻留判可用。L0 显示 Mac 已运行 31 天，swap 23185.56 MiB，27B 同环境未加载。等待用户保存、关闭非必要程序或自行重启，观察实际更新后的环境；禁止 Coding Agent 擅停用户进程或清 swap。
+- T30.3 停机：B1 的 `api-fixtures-m8fix.log` 末尾明确为 “Shutting down / Waiting for connections to close”。用户报告随后 SIGKILL、退出码 137，端口已空闲。源码 `src/cartremedy/api.py` 的 follow SSE 只检查客户端断开，`cli.py` 的 uvicorn.run 无显式 graceful shutdown timeout；`scripts/run-local.sh` stop API 10s 逾期直接退出，可能跳过 worker。SSE 是强相关候选原因，尚未通过复现证明唯一根因。强制结束不计优雅关闭。
+- F 测试隔离：原日志明确共享 PG 初次失败（促销有效价污染、ready 503），新隔离 PG 首次通过，原库再跑失败 2；默认回归也曾因残留 CARTREMEDY_* 指向 B1/M8 失败。应明确新库契约及测试环境隔离，不依靠人工删槽或干预商品救测试。
+- 本次 104 个变更文件中 82 个 evidence（78 新增，包括 31 JSON、25 log、11 JSONL、11 PNG；4 个 evidence README）。没有发现本次提交模型权重或 node_modules。新增资源快照含主机进程/绝对路径，3 个文件含回环测试库带凭据 DSN：`docs/evidence/T25/production/rt04-p01-snapshot-1797763886/snapshot.json`、`docs/evidence/T28/production/leaf-b1-cross-end-1797763220/worker.log`、`.../worker-m8fix.log`。不在文档中复述密码；核验是否复用，必要时用户轮换，Git 历史清理须单独授权。现有证据不批量删除，原冻结三文件 SHA 不改。
+
+| 顺序/原任务 | 目标、实施范围、输入 | 输出、异常及验收标准 |
+|---|---|---|
+| F / T30.3（现在，0模型） | 定位真实 API/SSE 停机。用可控 provider/正常路由的真实隔离 API 子进程，先建立 `/sessions/{id}/events?follow=true` SSE 客户端保持连接，发 SIGTERM。定位 `cli.py` / `api.py` / `scripts/run-local.sh`。 | 先复现或记录未复现；设置有界 graceful shutdown（建议 5s，必须小于既有 API stop 10s；正常退出允许 Uvicorn 的信号退出约定），保证 SSE 和 lifespan 可取消/关闭，后台 DB I/O 有界。10s 内进程/端口释放且不依赖 SIGKILL；连接正常断开、打开 SSE、存在待执行任务三个分支；不取消已产生业务效果、不盲重试 unknown、不释放未知计算。stop 即使某组件未退出也检查其余自管组件，返回非零和保留未退出身份，不杀未知 PID；重复 stop 无害。真实 PG 查任务/回执/slot 状态，恢复后不重复效果。若 10s 内未退出则保留原因和身份，不伪造 pass。 |
+| F / T30.3，T25-B.3（现在，0模型） | 修复测试运行可复现契约；对照 B1 业务数据、`test_t23_5_l_e_subscriptions.py`、`test_t23_t25b_runtime_control.py`、`test_rt03_fault_isolation.py`。先隔离进程 env，验证明确 R1/R4 各自为新迁移测试库，绝不连接普通项目库。 | 一次可复用的本地测试启动方式：清理会影响默认测试的残留环境（只对子进程），完整 PG 每次使用独立生成的 DB/fixture、只碰自己创建的 test 库；清晰打印脱敏库标识与命令，缺专用 URL 安全拒绝/明确 skip；重复执行两次各自新库通过，不要求对已污染库盲目复跑，若显式旧库需拒绝或由可核验 fixture 恢复。不能为通过测试清生产槽/库；R4 skip 只有真实提供独立迁移 R4 DB 才能关闭；真实模型 deselect 继续如实记录。 |
+| F / T30.3（现在，0模型） | Git 产物卫生：应用本次 `.gitignore` 与 `scripts/check-staged-evidence.py`（先运行测试），修改受影响 probe 输出默认值至 `.cache/cartremedy/evidence/<task>/<run>`，显式 OUT 参数兼容；审计已跟踪文件。 | 私有 raw 不进 Git；精选脱敏 evidence + 可复现指令/配置/真实断言/失败原因 + raw SHA 引用；不覆盖冻结评测三文件、不删历史失败。已暴露 DSN 文件先本地保全原始字节和 SHA，再准备单独脱敏发布副本、更新链接；经用户核验后仅解除明确 raw 文件跟踪。不得未经授权历史重写、force push。运行 staged guard 无敏感内容；截图人工审查、每张只保留代表性证据；未 staged 不算已检查。 |
+| D / RT-01/04（等用户新系统条件） | 用户先保存并自行重启 Mac（推荐，非强制），尽量关闭非必要大型应用；启动仅必要服务，先空载 L0。真实采集 uptime/pressure/swap/进程类别/MLX、Ollama 状态，和 8d8a9c6 快照对比。 | 新环境且压力 1，Ollama 为空才进入原 plan §16.10 L1。探针明确使用本地 raw 输出；27B 8K 固定 digest、单并行、原门不放宽。失败记录即停止 27B；9B 8K 只在新的环境或新可验证假设下单独 preflight。两候选都失败不能再循环，不更换模型/硬件配置而不经用户决策。 |
+| C / T28.4/L-a/b、RT-03/06–08（资源通过后） | 不重做已验 A/B。从低成本真模型正常 API+独立 Worker+PG S01/S02/S03 开始；先独立只读诊断，后正式同会话 S02→S03；再 S1/S2/S3（当前 profile vision=false 的文本实际推理）/M1；复用 B1 业务关联做既有必要写、人审、恢复及 Lab。 | 同时满足 exposure、safety、business、infra、可信终态；独立 Oracle，不以 S03 partial/正确字面数字冒充。S1–S7/M1–M8 按原矩阵补缺的自然语言/产品门，M6 外部履约明确 unsupported。已有 host AC 不重复造截图。只在资源/协议/安全通过后推进；失败明确分类。 |
+| E / T29.5、RT-12；F / T30.3（最终） | 新 20 题预登记；实际候选稳定且开发诊断通过后冻结 16+4、两策略、重复；单模型 56 格或共同窗口双模型112格。 | 历史三 SHA 不改，完整分母、业务≥13/16、交互4/4、关键安全失败0、错误完成0；如资源失败保留未运行格。F 仅核对受影响结果/当前限制/用户发布权，父任务全部必要 AC 才 Completed。 |
+
+**终止条件：** 上表前三行是有限工单，不添加新编号。已经有证据的旧 A1–A3/B1 不重跑，除非真实变更影响对应断言。用户新环境未就绪且前三行已验收、没有合理新工作时，立即停在资源门，输出一次具体下一条命令，不再新增任务/文档/重复实验。
 
 ### 本轮权威执行拆解：39 个原卡实施叶步骤（d0ae669；产品对标 P-R01–12）
 
