@@ -45,6 +45,7 @@ class ModelResponse(Record):
     stop_reason: str | None = None
     input_tokens: int | None = Field(default=None, ge=0)
     output_tokens: int | None = Field(default=None, ge=0)
+    timing: dict[str, JsonValue] | None = None
 
 
 class Provider(Protocol):
@@ -157,6 +158,7 @@ class OllamaProvider:
             timeout=self.timeout,
             max_retries=self.max_retries,
             call_fn=complete_pinned,
+            queue_timeout_s=(self.profile.queue_timeout_s if self.profile is not None else 30.0),
         )
 
 
@@ -173,6 +175,7 @@ async def _execute_with_device_gate(
     timeout: float,
     max_retries: int,
     call_fn: Callable[[], Awaitable[_InferenceResult]],
+    queue_timeout_s: float = 30.0,
 ) -> _InferenceResult:
     """T25-B.3: Shared physical device slot + heartbeat + cancellation/timeout quarantine + circuit breaker for BOTH Ollama and MLX."""
     import asyncio
@@ -203,7 +206,10 @@ async def _execute_with_device_gate(
         except CircuitOpenError as exc:
             raise ProviderError("circuit_open") from exc
         try:
-            lease = await gate.acquire(f"{worker_id}:{request_id}", wait_timeout_s=min(30.0, timeout))
+            lease = await gate.acquire(
+                f"{worker_id}:{request_id}",
+                wait_timeout_s=min(float(queue_timeout_s), float(timeout)),
+            )
         except SlotQuarantinedError as exc:
             raise ProviderError("slot_quarantined") from exc
         except OverloadedError as exc:
@@ -255,8 +261,10 @@ async def _execute_with_device_gate(
                 in_flight = False
                 if breaker is not None:
                     await asyncio.to_thread(breaker.record_failure, worker_id, exc.code)
-                if exc.code in ("timeout", "inference_outcome_unknown") and gate is not None and lease is not None:
-                    reason = "timeout_uncertain" if exc.code == "timeout" else "transport_outcome_unknown"
+                from .failure_class import classify_runtime_failure, requires_quarantine
+
+                if requires_quarantine(exc.code) and gate is not None and lease is not None:
+                    reason = f"{classify_runtime_failure(exc.code)}:{exc.code}"
                     await asyncio.to_thread(gate.quarantine, lease, reason)
                     quarantined = True
                     raise
@@ -330,6 +338,10 @@ class MlxOpenAIProvider:
         self.url = profile.server_key.rstrip("/")
         self.context_window = profile.context_window
         self.timeout = profile.request_timeout_s
+        self.queue_timeout_s = profile.queue_timeout_s
+        self.connect_timeout_s = profile.connect_timeout_s
+        self.first_token_timeout_s = profile.first_token_timeout_s
+        self.generation_idle_timeout_s = profile.generation_idle_timeout_s
 
     def verify_live_identity(self) -> dict:
         """Read the pinned launcher's weight and tokenizer identity."""
@@ -353,42 +365,134 @@ class MlxOpenAIProvider:
             raise ProviderError("model_version_mismatch")
         return metadata | {"provider": "mlx_openai", "model": self.profile.model_tag, "server": self.url}
 
+    def _parse_tool_calls(self, raw_calls: list) -> list[ProposedCall]:
+        calls = []
+        for tc in raw_calls:
+            fn = tc["function"]
+            raw_args = fn.get("arguments", "{}")
+            if isinstance(raw_args, str):
+                if not raw_args.strip():
+                    raise ProviderError("incomplete_tool_call")
+                try:
+                    parsed_args = json.loads(raw_args)
+                except json.JSONDecodeError as exc:
+                    raise ProviderError("incomplete_tool_call") from exc
+            else:
+                parsed_args = dict(raw_args)
+            if not isinstance(parsed_args, dict) or not fn.get("name"):
+                raise ProviderError("incomplete_tool_call")
+            calls.append(ProposedCall(name=fn["name"], arguments=parsed_args, provider_id=tc.get("id")))
+        return calls
+
     async def _post_once(self, payload: dict) -> ModelResponse:
+        import time
+
+        stream_payload = dict(payload)
+        stream_payload["stream"] = True
+        timeout = httpx.Timeout(
+            connect=self.connect_timeout_s,
+            read=self.generation_idle_timeout_s,
+            write=self.connect_timeout_s,
+            pool=self.connect_timeout_s,
+        )
+        started = time.monotonic()
+        first_token_at = None
+        progress_events = 0
+        content_parts: list[str] = []
+        tool_acc: dict[int, dict] = {}
+        finish_reason = None
+        usage: dict = {}
         try:
-            async with httpx.AsyncClient(trust_env=False, follow_redirects=False, timeout=self.timeout) as client:
-                response = await client.post(f"{self.url}/v1/chat/completions", json=payload)
-        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            async with httpx.AsyncClient(trust_env=False, follow_redirects=False, timeout=timeout) as client:
+                async with client.stream("POST", f"{self.url}/v1/chat/completions", json=stream_payload) as response:
+                    if response.status_code != 200:
+                        body = await response.aread()
+                        if response.status_code == 400:
+                            try:
+                                error_code = json.loads(body).get("error")
+                            except (ValueError, AttributeError):
+                                error_code = None
+                            if error_code in ("context_window_exceeded", "model_version_mismatch"):
+                                raise ProviderError(error_code)
+                        raise ProviderError(f"http_{response.status_code}")
+                    async for line in response.aiter_lines():
+                        now = time.monotonic()
+                        if now - started > self.timeout:
+                            raise ProviderError("timeout")
+                        if first_token_at is None and (now - started) > self.first_token_timeout_s:
+                            raise ProviderError("first_token_timeout")
+                        if not line:
+                            continue
+                        if line.startswith("data: "):
+                            data = line[6:]
+                        else:
+                            continue
+                        if data.strip() == "[DONE]":
+                            break
+                        try:
+                            event = json.loads(data)
+                        except json.JSONDecodeError as exc:
+                            raise ProviderError("invalid_response") from exc
+                        choice = (event.get("choices") or [{}])[0]
+                        delta = choice.get("delta") or choice.get("message") or {}
+                        progressed = False
+                        piece = delta.get("content") or ""
+                        if piece:
+                            content_parts.append(piece)
+                            progressed = True
+                        for tc in delta.get("tool_calls") or []:
+                            idx = int(tc.get("index", 0))
+                            slot = tool_acc.setdefault(idx, {"id": None, "name": "", "arguments": ""})
+                            if tc.get("id"):
+                                slot["id"] = tc.get("id")
+                            fn = tc.get("function") or {}
+                            if fn.get("name"):
+                                slot["name"] = fn["name"]
+                            if fn.get("arguments"):
+                                slot["arguments"] += fn["arguments"] if isinstance(fn["arguments"], str) else json.dumps(fn["arguments"])
+                            progressed = True
+                        if choice.get("finish_reason"):
+                            finish_reason = choice.get("finish_reason")
+                            progressed = True
+                        if event.get("usage"):
+                            usage = event.get("usage") or usage
+                        if progressed:
+                            progress_events += 1
+                            if first_token_at is None:
+                                first_token_at = now
+        except ProviderError:
+            raise
+        except httpx.ConnectTimeout as exc:
+            raise ProviderError("connect_timeout") from exc
+        except httpx.ConnectError as exc:
             raise ProviderError("unavailable") from exc
+        except httpx.ReadTimeout as exc:
+            code = "first_token_timeout" if first_token_at is None else "generation_idle_timeout"
+            raise ProviderError(code) from exc
         except httpx.TimeoutException as exc:
             raise ProviderError("timeout") from exc
         except httpx.RequestError as exc:
             raise ProviderError("inference_outcome_unknown") from exc
-        if response.status_code != 200:
-            if response.status_code == 400:
-                try:
-                    error_code = response.json().get("error")
-                except (ValueError, AttributeError):
-                    error_code = None
-                if error_code in ("context_window_exceeded", "model_version_mismatch"):
-                    raise ProviderError(error_code)
-            raise ProviderError(f"http_{response.status_code}")
+        if finish_reason is None:
+            raise ProviderError("incomplete_tool_call" if tool_acc else "invalid_response")
+        raw_calls = [
+            {"id": slot["id"], "function": {"name": slot["name"], "arguments": slot["arguments"] or "{}"}}
+            for _, slot in sorted(tool_acc.items())
+        ]
         try:
-            data = response.json()
-            choice = data["choices"][0]
-            msg = choice["message"]
-            calls = []
-            for tc in msg.get("tool_calls") or []:
-                fn = tc["function"]
-                raw_args = fn.get("arguments", "{}")
-                parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
-                calls.append(ProposedCall(name=fn["name"], arguments=parsed_args, provider_id=tc.get("id")))
-            usage = data.get("usage") or {}
+            calls = self._parse_tool_calls(raw_calls) if raw_calls else []
             result = ModelResponse(
-                content=msg.get("content") or "",
+                content="".join(content_parts),
                 calls=calls,
-                stop_reason=choice.get("finish_reason"),
+                stop_reason=finish_reason,
                 input_tokens=usage.get("prompt_tokens"),
                 output_tokens=usage.get("completion_tokens"),
+                timing={
+                    "elapsed_s": round(time.monotonic() - started, 4),
+                    "ttft_s": None if first_token_at is None else round(first_token_at - started, 4),
+                    "progress_events": progress_events,
+                    "stream": True,
+                },
             )
         except (KeyError, IndexError, ValueError, TypeError, ValidationError) as exc:
             raise ProviderError("invalid_response") from exc
@@ -404,7 +508,7 @@ class MlxOpenAIProvider:
         import asyncio
 
         ctx_win = min(request.context_window or self.context_window, self.context_window)
-        if ctx_win not in (8192, 16384):
+        if ctx_win not in (8192, 12288, 16384):
             raise ProviderError("context_window_exceeded")
         identity = await asyncio.to_thread(self.verify_live_identity)
         payload = {
@@ -425,4 +529,5 @@ class MlxOpenAIProvider:
             timeout=self.timeout,
             max_retries=self.max_retries,
             call_fn=lambda: self._post_once(payload),
+            queue_timeout_s=self.queue_timeout_s,
         )

@@ -1,0 +1,29 @@
+{
+  "snapshot": "/Users/cuijinglei/.cache/huggingface/hub/models--mlx-community--Qwen3.8-27B-4bit/snapshots/b935172e4bb5dcd0543774a34748fb92422e3027",
+  "loaded_weights": false,
+  "server_request_changed": false,
+  "note": "Template inspection only. Live MLX protocol for enable_thinking/reasoning_effort remains unverified; runtime still does not send these fields.",
+  "variants": {
+    "default": {
+      "ok": true,
+      "chars": 317,
+      "tail": "e alternatives, and prioritize correctness, consistency, and clarity in the final answer.<|im_end|>\n<|im_start|>user\nWhat is AR-1002 price?<|im_end|>\n<|im_start|>assistant\n<think>\n"
+    },
+    "enable_thinking_false": {
+      "ok": true,
+      "chars": 91,
+      "tail": "<|im_start|>user\nWhat is AR-1002 price?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    },
+    "enable_thinking_true": {
+      "ok": true,
+      "chars": 317,
+      "tail": "e alternatives, and prioritize correctness, consistency, and clarity in the final answer.<|im_end|>\n<|im_start|>user\nWhat is AR-1002 price?<|im_end|>\n<|im_start|>assistant\n<think>\n"
+    },
+    "reasoning_effort_low": {
+      "ok": true,
+      "chars": 246,
+      "tail": "ing brief and focused, moving directly to the conclusion without unnecessary elaboration.<|im_end|>\n<|im_start|>user\nWhat is AR-1002 price?<|im_end|>\n<|im_start|>assistant\n<think>\n"
+    }
+  },
+  "thinking_flag_changes_template": true
+}

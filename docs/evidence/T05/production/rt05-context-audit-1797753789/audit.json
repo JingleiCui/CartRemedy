@@ -1,0 +1,26 @@
+{
+  "tokenizer": "mlx-lm apply_chat_template tokenize=True add_generation_prompt=True",
+  "snapshot": "/Users/cuijinglei/.cache/huggingface/hub/models--mlx-community--Qwen3.8-27B-4bit/snapshots/b935172e4bb5dcd0543774a34748fb92422e3027",
+  "historical_launcher_prompt_tokens": 11400,
+  "note": "Historical 11,400 count included system rules, tools, and chat template. This audit isolates user text and synthetic padding with the same tokenizer. Full per-segment reconstruction of the original compiled request is limited because the journey log did not persist compiled_messages.",
+  "counts": {
+    "short_user_only": {
+      "tokens": 77,
+      "chars": 90
+    },
+    "long_user_only": {
+      "tokens": 4744,
+      "chars": 1733
+    },
+    "padding_only": {
+      "tokens": 4702,
+      "chars": 1550
+    },
+    "short_plus_padding": {
+      "tokens": 4744,
+      "chars": 1733
+    }
+  },
+  "padding_share_of_historical": 0.4125,
+  "short_vs_long_delta": 4667
+}

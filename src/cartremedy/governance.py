@@ -124,7 +124,15 @@ class Controller:
             from .runtime.candidates import candidates
 
             permitted = registry.permitted(principal.role)
-            self.selected = candidates([(tool.name, tool.description) for tool in permitted], query)
+            from .skills import SkillRegistry
+            from .tool_projection import select_domain_tools
+
+            skill = SkillRegistry().select(principal.role, query)
+            permitted_names = [tool.name for tool in permitted]
+            if skill:
+                self.selected = select_domain_tools(principal.role, query, permitted_names, skill["name"])
+            else:
+                self.selected = candidates([(tool.name, tool.description) for tool in permitted], query)
 
     def expand(self):
         if self.selected is None:

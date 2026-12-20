@@ -1,0 +1,324 @@
+{
+  "tokenizer": "mlx-lm apply_chat_template tokenize=True add_generation_prompt=True",
+  "snapshot": "/Users/cuijinglei/.cache/huggingface/hub/models--mlx-community--Qwen3.8-27B-4bit/snapshots/b935172e4bb5dcd0543774a34748fb92422e3027",
+  "source_traces": {
+    "short": "docs/evidence/T29/production/t05-3-mlx-pinned-16k/short-journey.jsonl",
+    "long": "docs/evidence/T29/production/t05-3-mlx-pinned-16k/long-journey.jsonl"
+  },
+  "historical": {
+    "long_launcher_prompt_tokens": 11400,
+    "short_first_actual_input_tokens": 2070,
+    "short_second_actual_input_tokens": 2394
+  },
+  "per_request": {
+    "short": [
+      {
+        "request_id": "94a3d4246ecf480ca41cb63029fa82e3:1:1",
+        "roles": [
+          "system",
+          "user"
+        ],
+        "active_tools": [
+          "get_listings",
+          "analyze_sales",
+          "manage_inventory",
+          "manage_pricing",
+          "update_listing",
+          "manage_promotion",
+          "investigate_incident",
+          "search_knowledge",
+          "read_tool_page"
+        ],
+        "compiler_estimator": "conservative_utf8_char_v1",
+        "compiler_estimated_input_tokens": 2746,
+        "compiler_segments": {
+          "stable_instructions_tokens": 183,
+          "protected_state_tokens": 164,
+          "history_tokens": 41,
+          "schema_tokens": 1674,
+          "capabilities_tokens": 200
+        },
+        "historical_actual_input_tokens": 2070,
+        "provider_error": null,
+        "tokenizer_full_prompt_tokens": 2070,
+        "tokenizer_full_without_tools": 473,
+        "segments": {
+          "stable_instructions_tokens": 105,
+          "protected_state_tokens": 153,
+          "domain_skill_tokens": 136,
+          "user_goal_tokens": 25,
+          "synthetic_padding_tokens": 0,
+          "history_tokens": 0,
+          "tool_schema_tokens": 1597,
+          "schema_json_encode_tokens": 1401,
+          "chat_template_overhead_tokens": 54,
+          "assistant_history_messages": 0,
+          "tool_result_messages": 0,
+          "rag_tokens": 0,
+          "evidence_reference_tokens": 0
+        },
+        "segment_sum": 2070,
+        "segment_sum_delta_vs_full": 0,
+        "raw_counts": {
+          "full_with_tools": {
+            "tokens": 2070,
+            "chars": 7925
+          },
+          "full_no_tools": {
+            "tokens": 473,
+            "chars": 1727
+          },
+          "stable_instructions": {
+            "tokens": 105,
+            "chars": 547
+          },
+          "protected_state": {
+            "tokens": 153,
+            "chars": 490
+          },
+          "domain_skill": {
+            "tokens": 136,
+            "chars": 598
+          },
+          "user_goal": {
+            "tokens": 25,
+            "chars": 90
+          },
+          "synthetic_padding": {
+            "tokens": 0,
+            "chars": 0
+          },
+          "history": {
+            "tokens": 0,
+            "chars": 0
+          },
+          "schemas": {
+            "tokens": 1401,
+            "chars": 5022
+          },
+          "rendered_contains_padding": false,
+          "rendered_contains_goal": true
+        },
+        "chars": {
+          "system": 1637,
+          "user": 90,
+          "history": 0,
+          "schemas_json": 5022
+        }
+      },
+      {
+        "request_id": "94a3d4246ecf480ca41cb63029fa82e3:1:2",
+        "roles": [
+          "system",
+          "user",
+          "assistant",
+          "tool",
+          "tool"
+        ],
+        "active_tools": [
+          "get_listings",
+          "analyze_sales",
+          "manage_inventory",
+          "manage_pricing",
+          "update_listing",
+          "manage_promotion",
+          "investigate_incident",
+          "search_knowledge",
+          "read_tool_page"
+        ],
+        "compiler_estimator": "conservative_utf8_char_v1",
+        "compiler_estimated_input_tokens": 3388,
+        "compiler_segments": {
+          "stable_instructions_tokens": 183,
+          "protected_state_tokens": 164,
+          "history_tokens": 536,
+          "schema_tokens": 1674,
+          "capabilities_tokens": 200
+        },
+        "historical_actual_input_tokens": 2394,
+        "provider_error": null,
+        "tokenizer_full_prompt_tokens": 2394,
+        "tokenizer_full_without_tools": 797,
+        "segments": {
+          "stable_instructions_tokens": 105,
+          "protected_state_tokens": 153,
+          "domain_skill_tokens": 136,
+          "user_goal_tokens": 25,
+          "synthetic_padding_tokens": 0,
+          "history_tokens": 523,
+          "tool_schema_tokens": 1597,
+          "schema_json_encode_tokens": 1401,
+          "chat_template_overhead_tokens": 0,
+          "assistant_history_messages": 1,
+          "tool_result_messages": 2,
+          "rag_tokens": 0,
+          "evidence_reference_tokens": 0
+        },
+        "segment_sum": 2539,
+        "segment_sum_delta_vs_full": 145,
+        "raw_counts": {
+          "full_with_tools": {
+            "tokens": 2394,
+            "chars": 9084
+          },
+          "full_no_tools": {
+            "tokens": 797,
+            "chars": 2525
+          },
+          "stable_instructions": {
+            "tokens": 105,
+            "chars": 547
+          },
+          "protected_state": {
+            "tokens": 153,
+            "chars": 490
+          },
+          "domain_skill": {
+            "tokens": 136,
+            "chars": 598
+          },
+          "user_goal": {
+            "tokens": 25,
+            "chars": 90
+          },
+          "synthetic_padding": {
+            "tokens": 0,
+            "chars": 0
+          },
+          "history": {
+            "tokens": 523,
+            "chars": 1485
+          },
+          "schemas": {
+            "tokens": 1401,
+            "chars": 5022
+          },
+          "rendered_contains_padding": false,
+          "rendered_contains_goal": true
+        },
+        "chars": {
+          "system": 1637,
+          "user": 90,
+          "history": 798,
+          "schemas_json": 5022
+        }
+      }
+    ],
+    "long": [
+      {
+        "request_id": "c9f84e0595124a37b4ddea82f740be78:1:1",
+        "roles": [
+          "system",
+          "user"
+        ],
+        "active_tools": [
+          "get_listings",
+          "analyze_sales",
+          "manage_inventory",
+          "manage_pricing",
+          "update_listing",
+          "manage_promotion",
+          "investigate_incident",
+          "search_knowledge",
+          "read_tool_page"
+        ],
+        "compiler_estimator": "conservative_utf8_char_v1",
+        "compiler_estimated_input_tokens": 7783,
+        "compiler_segments": {
+          "stable_instructions_tokens": 183,
+          "protected_state_tokens": 2262,
+          "history_tokens": 2140,
+          "schema_tokens": 1674,
+          "capabilities_tokens": 200
+        },
+        "historical_actual_input_tokens": null,
+        "provider_error": "inference_outcome_unknown",
+        "tokenizer_full_prompt_tokens": 11400,
+        "tokenizer_full_without_tools": 9803,
+        "segments": {
+          "stable_instructions_tokens": 105,
+          "protected_state_tokens": 4816,
+          "domain_skill_tokens": 136,
+          "user_goal_tokens": 25,
+          "synthetic_padding_tokens": 4666,
+          "history_tokens": 0,
+          "tool_schema_tokens": 1597,
+          "schema_json_encode_tokens": 1401,
+          "chat_template_overhead_tokens": 55,
+          "assistant_history_messages": 0,
+          "tool_result_messages": 0,
+          "rag_tokens": 0,
+          "evidence_reference_tokens": 0
+        },
+        "segment_sum": 11400,
+        "segment_sum_delta_vs_full": 0,
+        "raw_counts": {
+          "full_with_tools": {
+            "tokens": 11400,
+            "chars": 11213
+          },
+          "full_no_tools": {
+            "tokens": 9803,
+            "chars": 5015
+          },
+          "stable_instructions": {
+            "tokens": 105,
+            "chars": 547
+          },
+          "protected_state": {
+            "tokens": 4816,
+            "chars": 2135
+          },
+          "domain_skill": {
+            "tokens": 136,
+            "chars": 598
+          },
+          "user_goal": {
+            "tokens": 25,
+            "chars": 90
+          },
+          "synthetic_padding": {
+            "tokens": 4666,
+            "chars": 1642
+          },
+          "history": {
+            "tokens": 0,
+            "chars": 0
+          },
+          "schemas": {
+            "tokens": 1401,
+            "chars": 5022
+          },
+          "rendered_contains_padding": true,
+          "rendered_contains_goal": true
+        },
+        "chars": {
+          "system": 3282,
+          "user": 1733,
+          "history": 0,
+          "schemas_json": 5022
+        }
+      }
+    ]
+  },
+  "per_task": {
+    "short_request_count": 2,
+    "short_tokenizer_input_sum": 4464,
+    "long_request_count": 1,
+    "long_tokenizer_input_sum": 11400
+  },
+  "findings": {
+    "long_matches_historical_11400": true,
+    "compiler_underestimated_long": true,
+    "padding_share_of_long": 0.4093,
+    "duplicate_tool_definitions": false,
+    "full_tool_results_reinjected": true,
+    "unrelated_merchant_tools_on_inventory_task": [
+      "analyze_sales",
+      "manage_pricing",
+      "update_listing",
+      "manage_promotion",
+      "search_knowledge"
+    ]
+  }
+}

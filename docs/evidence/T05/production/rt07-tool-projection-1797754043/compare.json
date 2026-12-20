@@ -1,0 +1,31 @@
+{
+  "user": "Restock SKU AR-1301 by exactly 1 unit. Show me the change for approval before applying it.",
+  "before_tools": [
+    "get_listings",
+    "analyze_sales",
+    "manage_inventory",
+    "manage_pricing",
+    "update_listing",
+    "manage_promotion",
+    "investigate_incident",
+    "search_knowledge",
+    "read_tool_page"
+  ],
+  "after_tools": [
+    "get_listings",
+    "analyze_sales",
+    "manage_inventory",
+    "investigate_incident",
+    "read_tool_page"
+  ],
+  "before_schema_tokens": 1401,
+  "after_schema_tokens": 616,
+  "before_listing_tokens": 207,
+  "after_listing_tokens": 97,
+  "listing_keeps_stock": true,
+  "listing_keeps_price": true,
+  "before_first_prompt_tokens": 2070,
+  "after_first_prompt_tokens_same_messages_selected_tools": 1285,
+  "full_artifact_source": "short-journey tool_result event remains complete",
+  "s02_s03": "not_run_this_probe"
+}

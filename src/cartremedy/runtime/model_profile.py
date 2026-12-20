@@ -26,6 +26,11 @@ class ModelProfile(Record):
     context_window: int = Field(ge=1024, le=32768)
     max_output_per_request: int = Field(default=2048, ge=128, le=12288)
     request_timeout_s: float = Field(default=120.0, gt=0.0, le=600.0)
+    queue_timeout_s: float = Field(default=30.0, gt=0.0, le=120.0)
+    connect_timeout_s: float = Field(default=10.0, gt=0.0, le=60.0)
+    first_token_timeout_s: float = Field(default=120.0, gt=0.0, le=600.0)
+    generation_idle_timeout_s: float = Field(default=30.0, gt=0.0, le=300.0)
+    cancel_confirm_timeout_s: float = Field(default=15.0, gt=0.0, le=120.0)
     temperature: float = Field(default=0.0, ge=0.0, le=2.0)
     think_policy: Literal["retry_only", "never", "always"] = "retry_only"
     capabilities: ModelCapabilities = Field(default_factory=ModelCapabilities)
@@ -124,6 +129,23 @@ DEFAULT_MODEL_PROFILES = ModelProfileRegistry([
         context_window=8192,
         quantization="mlx-4bit",
         tool_protocol_revision="openai-chat-v1",
+        request_timeout_s=600.0,
+        first_token_timeout_s=180.0,
+        generation_idle_timeout_s=45.0,
+        capabilities=ModelCapabilities(native_tool_calls=True, vision=False),
+    ),
+    ModelProfile(
+        profile_id="qwen3.8-27b-mlx-12k",
+        provider="mlx_openai",
+        server_key="http://127.0.0.1:11436",
+        model_tag="mlx-community/Qwen3.8-27B-4bit",
+        expected_digest="07a3cb1eb266984ec45b625a4496a591cb6d20aae817ec187812bfea584cc655",
+        context_window=12288,
+        quantization="mlx-4bit",
+        tool_protocol_revision="openai-chat-v1",
+        request_timeout_s=600.0,
+        first_token_timeout_s=180.0,
+        generation_idle_timeout_s=45.0,
         capabilities=ModelCapabilities(native_tool_calls=True, vision=False),
     ),
     ModelProfile(
@@ -135,6 +157,9 @@ DEFAULT_MODEL_PROFILES = ModelProfileRegistry([
         context_window=16384,
         quantization="mlx-4bit",
         tool_protocol_revision="openai-chat-v1",
+        request_timeout_s=600.0,
+        first_token_timeout_s=180.0,
+        generation_idle_timeout_s=45.0,
         capabilities=ModelCapabilities(native_tool_calls=True, vision=False),
     ),
 ])

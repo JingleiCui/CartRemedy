@@ -58,6 +58,7 @@ async def run_turn(
     nudge_unverified: bool = False,
     after_results: Callable | None = None,
     compile_context: Callable[[list[dict], str, list[dict], int], tuple[list[dict], dict]] | None = None,
+    request_max_output: int = 1024,
 ) -> TurnResult:
     history = [*(prior_messages or []), {"role": "user", "content": user_text}]
     if image:
@@ -86,7 +87,8 @@ async def run_turn(
                 if remaining_tokens <= 0:
                     return finish("budget_exhausted", "output_token_limit")
                 request_id = f"{task_id}:{revision}:{budget.rounds + 1}"
-                max_out = min(1536 if parse_retries else 1024, remaining_tokens)
+                retry_cap = max(request_max_output, 1536) if parse_retries else request_max_output
+                max_out = min(retry_cap, remaining_tokens)
                 schemas = tools.schemas
                 request_messages = history
                 manifest_payload = None

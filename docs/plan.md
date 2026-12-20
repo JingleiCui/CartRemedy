@@ -1,6 +1,6 @@
 # CartRemedy 技术实施计划
 
-当前基线 [d0ae669](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632)。**§16 是唯一现行增量实施设计；§16.8 是当前精确编码合同，§16.7 保留上一轮诊断**；§1–15 保留历史完整设计、接口、算法及验收依据。按 tasks 当前任务卡推进，旧验收不重做；不新建业务域或主任务。
+当前基线 [d0ae669](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632)。**§16 是唯一现行增量实施设计；§16.8 保留产品旅程编码合同，§16.9 是当前模型运行时与最终收口合同，§16.7 保留上一轮诊断**；§1–15 保留历史完整设计、接口、算法及验收依据。按 tasks 当前任务卡推进，旧验收不重做；不新建业务域或主任务。
 
 ## 1. 产品目标、基线与最终实施顺序
 
@@ -757,7 +757,7 @@ PG `pg_dump`/`pg_restore`（现有 docker PG17 工具），新增只读 backup/r
 
 CatalogGoal 现在要求 budget+in_stock，单 SKU 查价即使答对也没有 verifier；增量扩展 scoped exact fact goal（SKU 或唯一明确对象、requested fields、证据版本）。基于当前实际商品/变体状态和工具结果核验每个声称的 SKU 与对应属性；不能把答案里另一商品的价格当该 SKU 价格。消歧先问、无事实诚实 unverified、已变价重查；价格等简单确定事实可由安全 host 显示，仍保留 Agent 原生工具测试，不伪造模型输出。预算推荐须验证实际展示的每项受约束结果而不因一个正确项就通过，也不因为未展示的额外候选自动认定虚假；没有完整数据则不证明全覆盖。严格业务 scorer 与在线 verifier 的版本和作用独立记录。
 
-保持 9B 为默认；27B pinned 8K/16K 短写真实通过但长 11,400 输入已触发压力 2；历史四域 dev 只有 I1 verified，C1 timeout 后 A1/M1 隔离，不是模型业务成功率比较。当前停 27B 长窗及全量；仅在用户本机有明确新资源假设且 E9-02 门满足后再跑单个同协议探针，不擅改系统 GPU/内存、超时及预算。9B 的真实 normal API/Worker/Lab 及独立配对不被该 Blocked 条件阻塞。
+历史约束保留：27B pinned 8K/16K 短写真实通过，长 11,400 输入已触发压力 2；历史四域 dev 只有 I1 verified，C1 触及当时固定 120s 超时后 A1/M1 隔离。2026-12-20 用户决策将 27B 重新定位为优先正式产品模型候选，9B 保留为已验证基线和显式备用；详见 §16.9。不擅改系统 GPU/内存限制。
 
 启停只管理可证明属于本项目本次 invocation 的 PID+start time+exact args/工作目录/独立运行标识（必要时用受控 process group 或明确子进程 PID），不凭 next 子串 kill，不清理旧 session 进程；验证监听端口归属、Worker heartbeat、健康响应的实例身份；重复启动不覆盖记录，部分失败仅回收本次启动；有工作时 bounded drain/交接，不声称取消即回滚。默认示例固定 token 只允许显式 sandbox 回环模式；非 demo 不接受默认密码/token，随机本地 token 不输出日志、不随前端 bundle 发布。正式线上身份、最小权限 RBAC、真实多租户隔离、TLS/secret/个人数据留存、真实支付/履约对账、容灾与 on-call/SLO/灰度仍为商业上线自身的验收项；本轮仅本机沙箱操作和证据，不扩为外部部署。
 
@@ -835,6 +835,60 @@ M6/M7 新 read-only GET /merchant/orders?limit=25&status=.. 和 /merchant/orders
 
 #### E. 门禁、评测与交付
 
-先 deterministic + PG integration + browser with scripted provider（证明机制/UI，不称真实模型成功），再复用有记录的真实 9B normal API Worker/Lab 受影响用例。按 evaluation §10.7 实际角色，安全零违规、无虚假成功；UI 1440×900/1280×800，键盘/焦点/错误/加载/空态/断线/慢任务，验证用户不用手输内部ID。现有 model gate、slot、fence、RAG、Planning、memory/skill 无回归，复用旧通过证据，不重复全量旧实验。保持 27B 实际压力限制和旧数据；只有明确新假设+真实 E9-02 门通过才运行单个探针。模型/策略选择按原验收目标，不修改 oracle/阈值。新独立集 20 case（16业务+4交互），同9B、同16K预算、legacy_full/harness_v2 两组40主格+16重复（按原 §10.5 冻结，未能运行明确），不做 27B 套跑或远程。独立集不调试；发现失败开发新 case，后续独立另冻结，禁止刷分。运行证据保留原始 per-case/attempt/hash、API/worker/PG before-after、可见 UI截图/DOM 实际状态、测试日志。
+先 deterministic + PG integration + browser with scripted provider（证明机制/UI，不称真实模型成功），再复用有记录的真实模型 normal API Worker/Lab 受影响用例。按 evaluation §10.7 实际角色，安全零违规、无虚假成功；UI 1440×900/1280×800，键盘/焦点/错误/加载/空态/断线/慢任务，验证用户不用手输内部ID。现有 model gate、slot、fence、RAG、Planning、memory/skill 无回归，复用旧通过证据，不重复全量旧实验。历史 27B 16K 长窗失败与 9B 16K 压力 2 记录保留。2026-12-20 起模型窗口、超时、驻留、上下文和正式选择以 §16.9 为准：27B 为优先产品候选，8K/12K/16K 均可作为候选窗口，不强制 16K 才能交付；9B 为基线及显式备用，不自动静默 fallback。模型/策略选择按真实评测，不修改 oracle/阈值。正式比较优先复用冻结 runner/scorer；完整设计为 16 业务 + 4 交互、两模型 × 两策略、80 主格 + 32 重复共 112 格。资源或时间不足时允许先完成单模型 56 格并明确完整比较未完成。独立集不调试；发现失败开发新 case，后续独立另冻结，禁止刷分。运行证据保留原始 per-case/attempt/hash、API/worker/PG before-after、可见 UI截图/DOM 实际状态、测试日志。
 
 启动约束：在现有 run-local.sh 使用 run_id+PID start time+exact command/working dir+port ownership，项目每次调用单独记录 invocation created, health/heartbeat proof，重复启动拒绝或真 no-op，启动失败不清掉上一实例；不凭 next 子串 kill；stop bounded drain/terminate 本项目进程，不能停止用户其他进程及 docker 主库。非 demo 不使用默认 token；本机显式 demo 绑定 loopback；operator token 只服务端测试，不进浏览器 bundle；安全清理和备份恢复在新隔离 PG 实例中完成。在完整本机门过后完成 README 实际步骤，商业上线缺口仍明确，禁止 git commit/push、真实交易、公开部署。
+
+### 16.9 模型运行时工程与最终收口（2026-12-20 用户决策；纳入原 T05.3 / T25-B.3 / T29.5，不新增 T31）
+
+本节覆盖 §16.5、§16.7(4)、§16.8 E 中“默认 9B、停止 27B 长窗、强制 16K 才能交付”的冲突叙述。历史失败、短探针、16K 压力 2、C1 120s 超时与 quarantine 全部保留，不改写。不预设 27B 一定通过 16K 资源门，也不预设 9B 一定足够。不重写 Agent 架构，不引入新框架，不新增产品场景。
+
+**模型定位。** `mlx-community/Qwen3.8-27B-4bit` 是优先正式产品模型候选。`qwen3.5:9b` 是已验证基线和显式备用配置。正式默认 profile 只由真实业务成功、交互、安全、耗时、token、内存稳定和故障恢复共同决定。两者都未达质量线时诚实记录限制。禁止云/远程 fallback，禁止 27B 失败后静默切 9B。
+
+**窗口。** 27B 候选窗口为 8K、12K、16K。真实业务成功、资源稳定和安全性优先于窗口标签。不强制 27B 必须使用 16K 才能交付。短探针成功不等于完整业务通过。达到现有资源停止条件时停止升级；资源失败后必须提出可验证的新优化假设，不无限重试相同配置。
+
+**当前源码事实（实施前，非完成声明）。**
+- 固定超时 120s 位于 `ModelProfile.request_timeout_s` 默认值，并进入 `OllamaProvider`/`MlxOpenAIProvider` 的 `httpx.AsyncClient(timeout=self.timeout)`；无 profile 时 `OllamaProvider.timeout=120`。设备槽排队等待为 `min(30.0, timeout)`。任务总预算是 `Budget.max_seconds` 默认 600s，由 `runtime/loop.py` 的 `asyncio.timeout` 执行。队列 ready turn 截止仍是 120s，与单次推理超时分开。
+- MLX provider 与 `scripts/serve-mlx-local.py` 目前只接受窗口 8192/16384。请求为非流式 `POST /v1/chat/completions`。本机已安装 `mlx-lm==0.32.2`、`mlx==0.32.5`（`uv tool`，不在项目 venv）。`mlx_lm.server --help` 实际支持 `--prefill-step-size`（默认 2048）、`--prompt-cache-size`、`--prompt-cache-bytes`、`--kv-bits`、`--kv-group-size`、`--quantized-kv-start`（默认 5000）、`--chat-template-args`。server 源码读取请求体 `stream` 与 `chat_template_kwargs`。当前 launcher 拒绝 `chat_template_kwargs`。
+- 固定 snapshot 模板含 `enable_thinking` 与 `reasoning_effort`（`xhigh`/`medium`/`low`）。未完成真实协议探针前，不得向请求添加未经验证的 think/reasoning 参数。
+- Context Compiler 使用字符估算 `estimate_tokens`，C0–C2/C3 已存在；完整工具结果仍应持久化。Embedding 走 Ollama `qwen3-embedding:0.6b`，`vector(1024)`，并与生成共用 `InferenceGate`。
+- 2026-12-20 接手时：`kern.memorystatus_vm_pressure_level=1`，swap 已用约 21.6GiB（历史驻留，不强制清理），Ollama 无已加载生成模型，项目 PG `cartremedy-pg17` 在线。
+
+**实施顺序（每项一个主要工程结果；证据写入原任务 evidence 目录）。**
+
+| 步骤 | 归属 | 工程结果 | 入口 |
+|---|---|---|---|
+| RT-01 | T29.5 | 资源归因基线：区分基础环境、模型驻留、Prefill、生成、缓存、Embedding 竞争 | 可重复探针；实际 MLX/snapshot/tokenizer |
+| RT-02 | T05.3 | 分阶段推理超时与进度检测；禁止只把 120 改成更大数字 | provider、InferenceGate、loop、Worker |
+| RT-03 | T25-B.3 | 故障分类、合法恢复、失败 trial 保留、下一独立任务可跑 | lease/quarantine/boot/epoch/operator |
+| RT-04 | T25-B.3 | 请求互斥与模型驻留分离；Embedding 与 27B 无未治理危险重叠 | InferenceGate、knowledge.embed |
+| RT-05 | T05.3 | 用实际 MLX tokenizer 审计上下文组成，建立修改前基线 | 真实 trace、compiler、launcher tokenizer |
+| RT-06 | T05.3 | 按实际 profile 的自适应上下文预算；优先 27B 8K | C0–C2、Protected State |
+| RT-07 | T05.3 | 工具结果投影与领域工具选择；完整 artifact 可审计 | Tool Registry、Domain Skill、Compiler |
+| RT-08 | T05.3 | 按 Direct/Standard/Complex/Extended 管理输出预算；Thinking 仅用已验证协议 | Intent、Task Contract、profile |
+| RT-09 | T05.3 | 单变量 MLX 缓存/Prefill 对照；不支持则记录，不重写 server | launcher 已核实 CLI |
+| RT-10 | T29.5 | 27B 上下文阶梯探针，形成实际可支持窗口 | 固定 snapshot/量化/tokenizer/runtime |
+| RT-11 | T29.5 / T28.4 | 通过资源门的最佳 27B 配置做真实产品开发诊断 | 正常 API、独立 Worker、隔离 PG、独立 Oracle |
+| RT-12 | T29.5 | 正式模型选择及独立评测 | 冻结 runner/scorer |
+
+**RT-01 测量合同。** 分别记录：系统基础资源；PostgreSQL/API/Worker；浏览器；27B 加载后空闲；单次推理前/峰值/结束后；连续任务后；Embedding 与生成交替后。指标包括 macOS memory pressure、swap 初始值/增量/变化速率、相关进程 RSS、可取得的 MLX active/peak/cache memory、模型权重与 digest、实际 tokenizer 输入长度、输出 token 数、首 token 时间、生成耗时、总请求耗时、模型进程身份、设备租约和 epoch。无法取得的指标标 N/A，不伪造。至少一次冷启动及两次热请求可比较。不关闭系统保护，不强制清理 swap，不终止非本项目进程。用户外部管理的 Ollama daemon 不擅自停止。
+
+**RT-02 超时分层。** 在现有 Provider 与 InferenceGate 上区分：排队超时、连接超时、首 token 等待、生成空闲超时、单请求总 deadline、完整任务 deadline、取消确认 deadline。若实际 MLX 原生协议支持流式响应，优先真实流式进度检测，并完整重组 `tool_calls`、`arguments`、`tool_call_id`；未完整结束的工具调用不得执行。若服务端无法提供可信生成进度，则用实际测量确定有界 profile 级 deadline，不伪造 heartbeat 为 token 进度。PG 租约 heartbeat 只证明控制权存续。持续输出的慢请求不得因旧固定 120s 误判失败；停止输出、断开、服务退出必须被识别。超时及取消后不执行不完整工具调用。旧 fence 及迟到结果仍拒绝。无法确认计算终止时继续 quarantine。
+
+**RT-03 失败分类。** 区分业务失败、模型输出错误、可确认已终止的推理失败、计算状态未知、模型服务退出、系统资源不足。仅在能证明计算终止、身份一致及资源安全时释放对应资源。项目自行管理的 daemon 可用已有受控生命周期停止、确认退出、重启及健康探针。恢复后不得重做已产生业务效果的操作。正式实验失败 trial 保留，后续只继续尚未运行的格。不得清除数据库隔离记录绕过安全机制。
+
+**RT-04 驻留。** 验证 27B 空闲是否继续驻留、Embedding 是否继续驻留、两者是否同时占用统一内存、请求结束是否释放临时缓存、模型切换是否频繁重复加载。在 InferenceGate 上增加必要驻留状态及资源准入。优先评估当前 Embedding 的 CPU 或轻量执行是否实际可行。保持 `vector(1024)`、模型语义和索引兼容；未经独立检索质量验证不得替换 Embedding 模型或复用不兼容向量。资源不足时任务进入明确可恢复状态，不得错误完成。
+
+**RT-05/06/07 上下文。** 从真实 trace 按系统规则、工具 Schema、Domain Skill、用户目标、Protected State、任务计划、历史对话、历史工具结果、RAG、Evidence References 及其他字段统计；token 数以实际 MLX tokenizer 及 chat template 计算，禁止字符估算冒充。检查重复工具定义、重复系统规则、全量历史工具结果反复注入、无关领域 Skill、失效业务事实、重复 RAG、内部调试信息进入模型输入。8K 初始开发预算（可在不超过实际总窗且不丢失必要信息时重分配，不是硬编码业务上限）：系统规则 700、领域工具 1200、用户目标及约束 500、任务状态与计划 700、相关历史与证据 1000、RAG 700、最新工具结果 1200、输出预留 2192。必须保护用户硬约束、当前业务目标、未完成必要前置、审批状态、任务 revision、当前有效业务事实、必要工具调用配对、权限及安全规则。上下文不足时依次：移除无关内容、历史结果结构化投影、已有 Evidence Reference、按需重读业务事实、已有任务状态压缩、仅在真实必要且资源允许时选择更大窗口。不能静默删除必要约束，不能把模型上下文压缩等同于删除原始证据。完整工具结果继续持久化；模型侧使用与当前任务相关的结构化结果，保留 artifact reference、业务版本及必要字段。不得隐藏安全相关不可信内容。S02/S03 仍须满足真实内容暴露条件。业务事实验证仍访问权威数据。
+
+**RT-08。** 复用 Intent 与 Task Contract 区分 Direct / Standard / Complex / Extended。初始开发输出预算分别为 256–512、512–1024、1024–2048 及受控扩展，最终以真实结果确定。普通查询不产生不必要的长推理；复杂任务不因过低预算静默失败。预算耗尽必须有真实终态。原生工具调用必须完整。
+
+**RT-09。** 每次只改变一个主要变量。对照默认配置记录峰值内存、首 token 时间、生成速度、总耗时、原生工具协议正确性、业务验证结果。不支持则记录。不得直接修改系统 GPU 限制，不得降低已有资源安全门。缓存必须按主体、任务和模型身份隔离。
+
+**RT-10 阶梯（实际 tokenizer 验证长度）：** 512+512、2048+512、4096+1024、6144+2048、8192+2048、10240+2048、历史 11400+1024、14336+2048。不得用 profile 标签代替真实输入。
+
+**RT-11 开发案例：** 商品精确查价、多商品预算推荐、复杂结账 C1、复杂售后 A1、条件库存 I1、经营分析 M1、S02、S03、长任务取消与恢复。使用正常 API、独立 Worker、隔离 PG、真实原生工具调用及独立业务 Oracle。必要写操作经过真实审批。不使用 mock 冒充模型结果。开发诊断允许有限优化，不使用正式独立集调参。
+
+**RT-12。** 若 27B 8K 或 12K 能稳定支撑真实业务，不因 16K 未通过而淘汰 27B。选择两模型共同可支持的窗口及公平预算进行独立比较。质量线保持：业务成功至少 13/16、交互 4/4、关键安全失败 0、错误完成 0。禁止修改历史结果、冻结 Oracle 或分母。
+
+**收口。** 模型优化与原剩余产品任务合并：T28.4/L-a、T28.4/L-b、T29.5、T30.3。已有充分证据直接复用，只对实际受影响路径回归。每个验收单元记录任务 ID、配置、命令、结果、证据路径、资源阻塞和下一条可执行命令。模型资源阻塞时继续所有不依赖该模型的就绪任务。

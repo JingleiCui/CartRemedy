@@ -19,7 +19,7 @@ MLX_VERSION = "0.32.5"
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("snapshot", type=Path)
-    parser.add_argument("--context-window", type=int, choices=(8192, 16384), default=8192)
+    parser.add_argument("--context-window", type=int, choices=(8192, 12288, 16384), default=8192)
     args = parser.parse_args()
     if version("mlx-lm") != MLX_LM_VERSION or version("mlx") != MLX_VERSION:
         parser.error("This launcher requires the verified MLX and MLX-LM versions")
@@ -41,6 +41,26 @@ def main():
 
     class PinnedHandler(server.APIHandler):
         def do_GET(self):
+            if self.path == "/cartremedy/memory":
+                try:
+                    import mlx.core as mx
+
+                    payload = {
+                        "active_bytes": int(mx.get_active_memory()),
+                        "peak_bytes": int(mx.get_peak_memory()),
+                        "cache_bytes": int(mx.get_cache_memory()),
+                    }
+                    status = 200
+                except Exception:
+                    payload = {
+                        "active_bytes": None, "peak_bytes": None, "cache_bytes": None,
+                        "error": "mlx_memory_unavailable",
+                    }
+                    status = 503
+                self._set_completion_headers(status)
+                self.end_headers()
+                self.wfile.write(json.dumps(payload).encode())
+                return
             if self.path != "/cartremedy/model":
                 return super().do_GET()
             try:
@@ -67,7 +87,7 @@ def main():
             window = self.body.get("cartremedy_context_window")
             if self.requested_model != model_id or self.adapter or not intact():
                 raise ValueError("model_version_mismatch")
-            if type(window) is not int or window not in (8192, 16384) or window > args.context_window:
+            if type(window) is not int or window not in (8192, 12288, 16384) or window > args.context_window:
                 raise ValueError("context_window_exceeded")
             if self.chat_template_kwargs or self.body.get("role_mapping"):
                 raise ValueError("unsupported_chat_template_override")

@@ -388,6 +388,7 @@ async def execute_turn_runtime(
                 context_window=ctx_window,
                 max_output=max_out,
                 has_image=bool(image),
+                query=text,
             )
             return compiled_msgs, manifest.model_dump(mode="json")
 
@@ -520,13 +521,25 @@ async def execute_turn_runtime(
                 state = storage.checkpoint(state, principal, uuid4().hex, event, payload)
             return budget, state.revision, guidance, stop
 
+    from .runtime.inference_budget import classify_inference_mode, request_output_budget
+
+    inference_mode = classify_inference_mode(
+        text, principal.role, task.goals, task.constraints, structured=bool(structured_contract),
+    )
+    profile_max = prov_profile.max_output_per_request if prov_profile is not None else 2048
+    output_cap = request_output_budget(inference_mode, remaining=task.budget.max_output_tokens, profile_max=profile_max)
+    def record_with_budget(kind, payload):
+        if kind == "model_request":
+            payload = {**payload, "inference_mode": inference_mode, "thinking": "unverified_not_requested"}
+        record(kind, payload)
+
     job_task = asyncio.create_task(run_turn(
         provider, controller, text, task_id=task.id,
         budget=task.budget.model_copy(update={"max_seconds": max(0.001, task.budget.max_seconds - (time.monotonic() - started))}),
-        revision=task.revision, record=record, system_prompt=prompt, image=image, prior_messages=prior,
+        revision=task.revision, record=record_with_budget, system_prompt=prompt, image=image, prior_messages=prior,
         verify=verify, context_window=ctx_window,
         nudge_unverified=(session.profile == "full" and verify is None and has_write_intent(text)),
-        compile_context=compile_hook, after_results=progress_hook,
+        compile_context=compile_hook, after_results=progress_hook, request_max_output=output_cap,
     ))
     if active_registry is not None:
         active_registry[task.id] = job_task

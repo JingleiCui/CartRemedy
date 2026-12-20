@@ -1,0 +1,68 @@
+{
+  "db": "cartremedy_rt03_1797754106",
+  "device": "rt03-e69560d4a0d84a3fb9d1881a11793750",
+  "url": "http://127.0.0.1:62211",
+  "steps": [
+    {
+      "inject": "generation_idle_timeout",
+      "class": "unknown_compute",
+      "slot": {
+        "state": "quarantined",
+        "last_reason": "unknown_compute:generation_idle_timeout",
+        "boot_id": "local:62211:75109:c028dd6204079f34f9fac948cd786dad",
+        "slot_epoch": 1
+      }
+    },
+    {
+      "next_acquire_blocked_while_quarantined": true
+    },
+    {
+      "inject": "daemon_killed",
+      "old_boot": "local:62211:75109:c028dd6204079f34f9fac948cd786dad",
+      "slot": {
+        "state": "quarantined",
+        "last_reason": "unknown_compute:generation_idle_timeout",
+        "boot_id": "local:62211:75109:c028dd6204079f34f9fac948cd786dad",
+        "slot_epoch": 1
+      }
+    },
+    {
+      "same_boot_reset_rejected": "operator_reset_requires_new_boot_and_probe"
+    },
+    {
+      "recover": {
+        "server_key": "rt03-e69560d4a0d84a3fb9d1881a11793750",
+        "state": "free",
+        "slot_epoch": 2,
+        "boot_id": "local:62211:75155:c028dd6204079f34f9fac948cd786dad"
+      },
+      "new_boot": "local:62211:75155:c028dd6204079f34f9fac948cd786dad",
+      "same_boot_rejected": true,
+      "slot": {
+        "state": "free",
+        "last_reason": "operator_reset",
+        "boot_id": "local:62211:75155:c028dd6204079f34f9fac948cd786dad",
+        "slot_epoch": 2
+      }
+    },
+    {
+      "post_recovery_independent_acquire_release": true,
+      "slot": {
+        "state": "free",
+        "last_reason": null,
+        "boot_id": "local:62211:75155:c028dd6204079f34f9fac948cd786dad",
+        "slot_epoch": 3
+      }
+    },
+    {
+      "inject": "cancel_in_flight",
+      "slot": {
+        "state": "quarantined",
+        "last_reason": "cancelled_in_flight_uncertain",
+        "boot_id": "local:62211:75155:c028dd6204079f34f9fac948cd786dad",
+        "slot_epoch": 4
+      }
+    }
+  ],
+  "quarantine_records_preserved": true
+}
