@@ -133,6 +133,8 @@ T18 复用购物车事务和审批执行器，为 Agent 增加版本绑定的购
 
 产品知识库、推荐、政策检索的 Ollama embedding 与 MLX/Ollama 生成用同一 PG 物理槽。实际监听 PID 与进程起始身份随租约入库。受限恢复入口从主机验证同端口 daemon 更换且旧进程退出，先预留隔离 epoch 再做 native tool 或 embedding 健康请求，成功才能释放。旧未知身份的隔离记录保持隔离。实机 27B 停机后已验证该恢复路径。
 
+2026-12-20 驻留治理：`runtime/residency.py` 区分 Ollama/MLX 连接、模型驻留、推理执行和 PG 设备租约。`serve`/`worker` 默认管理项目模型驻留：生成前卸载空闲 embedding，27B 路径卸载空闲 9B，9B 路径拒绝仍驻留的 MLX，未知模型不卸载。Embedding 仍为 `qwen3-embedding:0.6b` / `vector(1024)`，请求改为 `num_ctx=2048`，进程内缓存查询向量，请求后 `keep_alive=0` 并复查 `/api/ps`。27B 8K 在 Ollama 空驻留下仍因 15.13 GB 统一内存触发压力 2，未进入 RAG。
+
 MLX 本机 launcher 对权重分片、索引、模板和 tokenizer 文件计算摘要，限制本地固定 snapshot。provider 每次推理验证 launcher 身份，服务端按实际聊天模板 token 数加输出预留拒绝超窗。固定权重的 8K、16K profile 短业务均走通独立 Worker 与 PG 回执。真实 11,400 输入 tokens 的 16K 长业务触发资源门，失败保留，未写回执。
 
 双端已验证结账退款、商家改价跨端读回、比较和偏好删除、商品编辑、营销草稿及真实通知触发和取消。完整 15 场景、真实故障矩阵、模型长窗和独立冻结对照仍按任务卡验收。

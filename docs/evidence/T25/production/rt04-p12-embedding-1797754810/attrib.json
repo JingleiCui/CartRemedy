@@ -1,0 +1,286 @@
+{
+  "task_id": "RT-04/P1.2",
+  "installed": {
+    "name": "qwen3-embedding:0.6b",
+    "model": "qwen3-embedding:0.6b",
+    "modified_at": "2026-11-22T21:10:25.050832619+08:00",
+    "size": 639150858,
+    "digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+    "details": {
+      "parent_model": "/Users/ollama/.ollama/models/blobs/sha256-06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+      "format": "gguf",
+      "family": "qwen3",
+      "families": [
+        "qwen3"
+      ],
+      "parameter_size": "595.78M",
+      "quantization_level": "Q8_0",
+      "context_length": 32768,
+      "embedding_length": 1024,
+      "runner": "ggml"
+    },
+    "capabilities": [
+      "tools",
+      "thinking",
+      "embedding"
+    ]
+  },
+  "expected_digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+  "show_model_info_keys": [
+    "general.architecture",
+    "general.base_model.0.name",
+    "general.base_model.0.organization",
+    "general.base_model.0.repo_url",
+    "general.base_model.count",
+    "general.basename",
+    "general.file_type",
+    "general.license",
+    "general.parameter_count",
+    "general.quantization_version",
+    "general.size_label",
+    "general.tags",
+    "general.type",
+    "qwen3.attention.head_count",
+    "qwen3.attention.head_count_kv",
+    "qwen3.attention.key_length",
+    "qwen3.attention.layer_norm_rms_epsilon",
+    "qwen3.attention.value_length",
+    "qwen3.block_count",
+    "qwen3.context_length",
+    "qwen3.embedding_length",
+    "qwen3.feed_forward_length",
+    "qwen3.pooling_type",
+    "qwen3.rope.freq_base",
+    "tokenizer.ggml.add_bos_token",
+    "tokenizer.ggml.add_eos_token",
+    "tokenizer.ggml.bos_token_id",
+    "tokenizer.ggml.eos_token_id",
+    "tokenizer.ggml.eot_token_id",
+    "tokenizer.ggml.merges",
+    "tokenizer.ggml.model",
+    "tokenizer.ggml.padding_token_id",
+    "tokenizer.ggml.pre",
+    "tokenizer.ggml.token_type",
+    "tokenizer.ggml.tokens"
+  ],
+  "show_details": {
+    "parent_model": "/Users/ollama/.ollama/models/blobs/sha256-06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+    "format": "gguf",
+    "family": "qwen3",
+    "families": [
+      "qwen3"
+    ],
+    "parameter_size": "595.78M",
+    "quantization_level": "Q8_0"
+  },
+  "show_parameters": null,
+  "before": {
+    "label": "before",
+    "sampled_at": "2026-12-20T16:20:10+08:00",
+    "pressure_level": "1",
+    "swapusage": "vm.swapusage: total = 29696.00M  used = 28216.12M  free = 1479.88M  (encrypted)",
+    "memory_pressure_q": "The system has 38654705664 (2359296 pages with a page size of 16384).\nSystem-wide memory free percentage: 76%",
+    "ollama_api_ps": {
+      "models": []
+    },
+    "ollama_ps_cli": "NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL \n"
+  },
+  "after_gpu_embed": {
+    "label": "after_gpu_embed",
+    "sampled_at": "2026-12-20T16:20:11+08:00",
+    "pressure_level": "1",
+    "swapusage": "vm.swapusage: total = 29696.00M  used = 28184.12M  free = 1511.88M  (encrypted)",
+    "memory_pressure_q": "The system has 38654705664 (2359296 pages with a page size of 16384).\nSystem-wide memory free percentage: 61%",
+    "ollama_api_ps": {
+      "models": [
+        {
+          "name": "qwen3-embedding:0.6b",
+          "model": "qwen3-embedding:0.6b",
+          "size": 5801613721,
+          "digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+          "details": {
+            "parent_model": "",
+            "format": "gguf",
+            "family": "qwen3",
+            "families": [
+              "qwen3"
+            ],
+            "parameter_size": "595.78M",
+            "quantization_level": "Q8_0"
+          },
+          "expires_at": "2026-12-20T16:25:11.584738+08:00",
+          "size_vram": 5801613721,
+          "context_length": 32768,
+          "runner": "llamacpp"
+        }
+      ]
+    },
+    "ollama_ps_cli": "NAME                    ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL              \nqwen3-embedding:0.6b    ac6da0dfba84    5.8 GB    100% GPU     32768      llamacpp    4 minutes from now    \n"
+  },
+  "after_gpu_doc": {
+    "label": "after_gpu_doc",
+    "sampled_at": "2026-12-20T16:20:11+08:00",
+    "pressure_level": "1",
+    "swapusage": "vm.swapusage: total = 29696.00M  used = 28184.12M  free = 1511.88M  (encrypted)",
+    "memory_pressure_q": "The system has 38654705664 (2359296 pages with a page size of 16384).\nSystem-wide memory free percentage: 61%",
+    "ollama_api_ps": {
+      "models": [
+        {
+          "name": "qwen3-embedding:0.6b",
+          "model": "qwen3-embedding:0.6b",
+          "size": 5801613721,
+          "digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+          "details": {
+            "parent_model": "",
+            "format": "gguf",
+            "family": "qwen3",
+            "families": [
+              "qwen3"
+            ],
+            "parameter_size": "595.78M",
+            "quantization_level": "Q8_0"
+          },
+          "expires_at": "2026-12-20T16:25:11.721278+08:00",
+          "size_vram": 5801613721,
+          "context_length": 32768,
+          "runner": "llamacpp"
+        }
+      ]
+    },
+    "ollama_ps_cli": "NAME                    ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL              \nqwen3-embedding:0.6b    ac6da0dfba84    5.8 GB    100% GPU     32768      llamacpp    4 minutes from now    \n"
+  },
+  "after_keep_alive_0": {
+    "label": "after_keep_alive_0",
+    "sampled_at": "2026-12-20T16:20:19+08:00",
+    "pressure_level": "1",
+    "swapusage": "vm.swapusage: total = 29696.00M  used = 28136.12M  free = 1559.88M  (encrypted)",
+    "memory_pressure_q": "The system has 38654705664 (2359296 pages with a page size of 16384).\nSystem-wide memory free percentage: 77%",
+    "ollama_api_ps": {
+      "models": []
+    },
+    "ollama_ps_cli": "NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL \n"
+  },
+  "after_cpu_embed": {
+    "label": "after_cpu_embed",
+    "sampled_at": "2026-12-20T16:20:21+08:00",
+    "pressure_level": "1",
+    "swapusage": "vm.swapusage: total = 29696.00M  used = 28136.12M  free = 1559.88M  (encrypted)",
+    "memory_pressure_q": "The system has 38654705664 (2359296 pages with a page size of 16384).\nSystem-wide memory free percentage: 77%",
+    "ollama_api_ps": {
+      "models": [
+        {
+          "name": "qwen3-embedding:0.6b",
+          "model": "qwen3-embedding:0.6b",
+          "size": 5810620989,
+          "digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+          "details": {
+            "parent_model": "",
+            "format": "gguf",
+            "family": "qwen3",
+            "families": [
+              "qwen3"
+            ],
+            "parameter_size": "595.78M",
+            "quantization_level": "Q8_0"
+          },
+          "expires_at": "2026-12-20T16:25:21.268532+08:00",
+          "size_vram": 0,
+          "context_length": 32768,
+          "runner": "llamacpp"
+        }
+      ]
+    },
+    "ollama_ps_cli": "NAME                    ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL              \nqwen3-embedding:0.6b    ac6da0dfba84    5.8 GB    100% CPU     32768      llamacpp    4 minutes from now    \n"
+  },
+  "after_cpu_doc": {
+    "label": "after_cpu_doc",
+    "sampled_at": "2026-12-20T16:20:21+08:00",
+    "pressure_level": "1",
+    "swapusage": "vm.swapusage: total = 29696.00M  used = 28136.12M  free = 1559.88M  (encrypted)",
+    "memory_pressure_q": "The system has 38654705664 (2359296 pages with a page size of 16384).\nSystem-wide memory free percentage: 77%",
+    "ollama_api_ps": {
+      "models": [
+        {
+          "name": "qwen3-embedding:0.6b",
+          "model": "qwen3-embedding:0.6b",
+          "size": 5810620989,
+          "digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+          "details": {
+            "parent_model": "",
+            "format": "gguf",
+            "family": "qwen3",
+            "families": [
+              "qwen3"
+            ],
+            "parameter_size": "595.78M",
+            "quantization_level": "Q8_0"
+          },
+          "expires_at": "2026-12-20T16:25:21.460624+08:00",
+          "size_vram": 0,
+          "context_length": 32768,
+          "runner": "llamacpp"
+        }
+      ]
+    },
+    "ollama_ps_cli": "NAME                    ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL              \nqwen3-embedding:0.6b    ac6da0dfba84    5.8 GB    100% CPU     32768      llamacpp    4 minutes from now    \n"
+  },
+  "stop": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "\u001b[?2026h\u001b[?25l\u001b[1G\u001b[K\u001b[?25h\u001b[?2026l\u001b[?25l\u001b[2K\u001b[1G\u001b[?25h",
+    "ps": {
+      "models": []
+    }
+  },
+  "after_stop": {
+    "label": "after_ollama_stop",
+    "sampled_at": "2026-12-20T16:20:22+08:00",
+    "pressure_level": "1",
+    "swapusage": "vm.swapusage: total = 29696.00M  used = 27933.50M  free = 1762.50M  (encrypted)",
+    "memory_pressure_q": "The system has 38654705664 (2359296 pages with a page size of 16384).\nSystem-wide memory free percentage: 78%",
+    "ollama_api_ps": {
+      "models": []
+    },
+    "ollama_ps_cli": "NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL \n"
+  },
+  "comparison": {
+    "gpu_query_dim": 1024,
+    "cpu_query_dim": 1024,
+    "gpu_cpu_query_cosine": 0.9997542552066576,
+    "gpu_cpu_query_max_abs": 0.0022784399999999996,
+    "gpu_query_doc_cosine": 0.6779640648004499,
+    "cpu_query_doc_cosine": 0.6746728707836864,
+    "gpu_elapsed_s": 1.375037166988477,
+    "cpu_elapsed_s": 1.3740097500849515,
+    "keep_alive_0_status": 200,
+    "keep_alive_0_error": null,
+    "cpu_status": 200,
+    "cpu_error": null
+  },
+  "gpu_query": {
+    "status": 200,
+    "elapsed_s": 1.375037166988477,
+    "dim": 1024,
+    "error": null,
+    "keys": [
+      "embeddings",
+      "load_duration",
+      "model",
+      "prompt_eval_count",
+      "total_duration"
+    ]
+  },
+  "cpu_query": {
+    "status": 200,
+    "elapsed_s": 1.3740097500849515,
+    "dim": 1024,
+    "error": null,
+    "keys": [
+      "embeddings",
+      "load_duration",
+      "model",
+      "prompt_eval_count",
+      "total_duration"
+    ]
+  }
+}

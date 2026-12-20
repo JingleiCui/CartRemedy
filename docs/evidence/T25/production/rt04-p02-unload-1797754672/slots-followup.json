@@ -1,0 +1,15 @@
+{
+  "task_id": "RT-04/P0.2",
+  "note": "Original unload.json queried the wrong table name device_slots. This follow-up records the actual model_runtime_slots query. Original file was not overwritten.",
+  "sampled_at": "2026-12-20T16:18:20+08:00",
+  "command": "docker exec cartremedy-pg17 psql -U cartremedy -d cartremedy -c \"SELECT server_key, state, owner_request_id, slot_epoch, boot_id, last_reason, lease_until FROM model_runtime_slots ORDER BY server_key;\"",
+  "slots": [
+    {"server_key": "http://127.0.0.1:11434", "state": "busy", "owner_request_id": "t29-eval:57d0af582ce849f0ae9d37e3fe6dd960:3:3", "slot_epoch": 282, "boot_id": "default", "lease_until": "2026-12-17 17:33:21.826915+00", "action": "not_cleared"},
+    {"server_key": "http://127.0.0.1:11435", "state": "free", "slot_epoch": 2, "boot_id": "boot-2", "last_reason": "operator_reset"},
+    {"server_key": "http://127.0.0.1:11436", "state": "free", "slot_epoch": 6, "boot_id": "mlx-default"},
+    {"server_key": "http://127.0.0.1:19999", "state": "free", "slot_epoch": 2, "boot_id": "boot-f01-b", "last_reason": "operator_reset"},
+    {"server_key": "local-apple-silicon-gpu", "state": "free", "slot_epoch": 7, "boot_id": "boot-9b-1797569282"}
+  ],
+  "device_lease_in_force": false,
+  "runtime_device_key": "local-apple-silicon-gpu"
+}

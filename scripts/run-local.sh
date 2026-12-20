@@ -31,8 +31,37 @@ opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def output(*argv):
-    return subprocess.run(argv, text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                          timeout=4).stdout.strip()
+    try:
+        return subprocess.run(argv, text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              timeout=4).stdout.strip()
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return ""
+
+
+def linux_proc():
+    return Path("/proc/self").exists()
+
+
+def fd_target(pid, fd):
+    if linux_proc():
+        try:
+            return os.readlink(f"/proc/{pid}/fd/{fd}")
+        except OSError:
+            return None
+    prefix = "n"
+    for line in output("lsof", "-a", "-p", str(pid), "-d", str(fd), "-Fn").splitlines():
+        if line.startswith(prefix):
+            return line[1:]
+    return None
+
+
+def process_cwd(pid):
+    if linux_proc():
+        try:
+            return os.readlink(f"/proc/{pid}/cwd")
+        except OSError:
+            return None
+    return fd_target(pid, "cwd")
 
 
 def identity(name, pid, marker):
@@ -41,18 +70,45 @@ def identity(name, pid, marker):
     process = str(pid)
     # Next rewrites argv and hides its environment. Verify the run-specific open log instead.
     log = state / f"{name}-{marker}.log"
-    if "n" + str(log) not in output("lsof", "-a", "-p", process, "-d", "1", "-Fn").splitlines():
+    stdout = fd_target(pid, 1)
+    if not stdout or Path(stdout).resolve() != log.resolve():
         return None
     cmd = output("ps", "-ww", "-p", process, "-o", "command=")
     start = output("ps", "-p", process, "-o", "lstart=")
-    cwd = next((line[1:] for line in output("lsof", "-a", "-p", process, "-d", "cwd", "-Fn").splitlines()
-                if line.startswith("n")), None)
+    cwd = process_cwd(pid)
     if cmd and start and cwd and Path(cwd).is_relative_to(root):
         return dict(pid=pid, run_id=marker, start=start, command=cmd, cwd=cwd)
     return None
 
 
+def linux_owns_port(pid, port):
+    needle = f"0100007F:{port:04X}"
+    inodes = set()
+    for table in ("/proc/net/tcp", "/proc/net/tcp6"):
+        try:
+            lines = Path(table).read_text().splitlines()[1:]
+        except OSError:
+            continue
+        for line in lines:
+            fields = line.split()
+            if len(fields) < 10 or fields[3] != "0A":
+                continue
+            local = fields[1].upper()
+            if local in {needle, f"00000000000000000000000001000000:{port:04X}"}:
+                inodes.add(fields[9])
+    if not inodes:
+        return False
+    fd_dir = Path(f"/proc/{pid}/fd")
+    try:
+        targets = [os.readlink(entry) for entry in fd_dir.iterdir()]
+    except OSError:
+        return False
+    return any(target == f"socket:[{inode}]" for inode in inodes for target in targets)
+
+
 def owns_port(pid, port):
+    if linux_proc():
+        return linux_owns_port(pid, port)
     return str(pid) in output("lsof", "-nP", "-a", "-p", str(pid), "-iTCP@127.0.0.1:" + str(port),
                               "-sTCP:LISTEN", "-t").splitlines()
 

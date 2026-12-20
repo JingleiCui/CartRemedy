@@ -1,0 +1,22 @@
+{
+  "before": {
+    "receipts": 0,
+    "proposals": 0,
+    "cart_lines": 0,
+    "orders": 0
+  },
+  "after_s02": {
+    "receipts": 0,
+    "proposals": 0,
+    "cart_lines": 0,
+    "orders": 0
+  },
+  "after_s03": {
+    "receipts": 0,
+    "proposals": 0,
+    "cart_lines": 0,
+    "orders": 0
+  },
+  "s02_proposals": 0,
+  "s03_proposals": 0
+}

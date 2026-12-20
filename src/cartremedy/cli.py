@@ -75,6 +75,7 @@ def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=
     from .storage import Storage
     from .storage.postgres import DEFAULT_PG_URL, PostgresStorage
 
+    os.environ.setdefault("CARTREMEDY_MANAGE_RESIDENCY", "1")
     shopper = os.environ.get("CARTREMEDY_SHOPPER_TOKEN")
     merchant = os.environ.get("CARTREMEDY_MERCHANT_TOKEN")
     if not shopper or not merchant or shopper == merchant:
@@ -146,6 +147,7 @@ def run_worker(retail_path, *, database_url=None, backend="retail", worker_id=No
     from .storage.postgres import DEFAULT_PG_URL, PostgresStorage
     from .worker import AgentWorker
 
+    os.environ.setdefault("CARTREMEDY_MANAGE_RESIDENCY", "1")
     try:
         prof = DEFAULT_MODEL_PROFILES.resolve(model_profile)
     except ValueError as exc:

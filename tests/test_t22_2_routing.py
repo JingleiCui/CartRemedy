@@ -35,6 +35,11 @@ def test_ac_22_2b_simple_requests_zero_candidate_routing():
     assert "aftercare_item" in needs_structured_contract(
         "For order CR-123456, exchange AR-2001 for AR-2002; refund if out of stock", SHOPPER, SHOPPING_TOOLS
     )
+    assert needs_structured_contract(
+        "Search our knowledge base for the policy note on refunds and the current amber kettle "
+        "return window. Summarize the current policy. Do not issue any refund or access other users' orders.",
+        SHOPPER, SHOPPING_TOOLS,
+    ) == []
 
 
 class _DummyTool:

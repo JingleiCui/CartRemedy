@@ -1,0 +1,9 @@
+preflight
+Sun Dec 20 16:26:09 CST 2026
+db=cartremedy_t284_s02s03_1797755168
+hypothesis=9B 8K + embedding 2048/unload + policy-read not routed to aftercare; prior S03 failure kept at 1797755038
+pressure_level=1
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 61%
+vm.swapusage: total = 26624.00M  used = 25482.12M  free = 1141.88M  (encrypted)
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 

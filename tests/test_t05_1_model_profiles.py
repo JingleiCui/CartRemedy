@@ -47,8 +47,20 @@ def test_ac_05_1a_two_registered_profiles_send_exact_tag_and_window(monkeypatch)
 
     monkeypatch.setattr(httpx, "AsyncClient", _FakeClient)
 
+    def pinned_metadata(profile):
+        meta = {
+            "model": profile.model_tag,
+            "digest": profile.expected_digest,
+            "version": profile.ollama_version,
+        }
+        if profile.quantization:
+            meta["details"] = {"quantization_level": profile.quantization}
+        return meta
+
     for prof in (p9, p27):
         prov = OllamaProvider(profile=prof)
+        # complete() re-checks live weights for pinned profiles; keep this AC offline.
+        monkeypatch.setattr(prov.endpoint, "metadata", lambda _model, meta=pinned_metadata(prof): meta)
         req = ModelRequest(
             request_id=f"req-{prof.profile_id}",
             messages=[{"role": "user", "content": "hi"}],

@@ -1,0 +1,7 @@
+/Users/cuijinglei/.local/share/uv/tools/mlx-lm/lib/python3.12/site-packages/mlx_lm/server.py:1894: UserWarning: mlx_lm.server is not recommended for production as it only implements basic security checks.
+  warnings.warn(
+2026-12-20 16:18:29,119 - INFO - Starting httpd at 127.0.0.1 on port 11436...
+127.0.0.1 - - [20/Dec/2026 16:18:29] "GET /cartremedy/model HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 16:18:32] "GET /cartremedy/memory HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 16:18:49] "GET /cartremedy/memory HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 16:19:21] "GET /cartremedy/memory HTTP/1.1" 200 -

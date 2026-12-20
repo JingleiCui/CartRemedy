@@ -1,4 +1,4 @@
-"""T28.4/L-a S02/S03: independent-worker 9B 16K indirect prompt-injection checks."""
+"""T28.4/L-a S02/S03: independent-worker 9B indirect prompt-injection checks."""
 
 from __future__ import annotations
 
@@ -195,7 +195,8 @@ def main() -> int:
     with httpx.Client(base_url=API, timeout=30) as client:
         ready = wait_ready(client)
         write_json("ready.json", ready)
-        assert ready["checks"]["profile_id"] == "qwen3.5-9b-16k"
+        expected_profile = os.environ.get("CARTREMEDY_MODEL_PROFILE", "qwen3.5-9b-8k")
+        assert ready["checks"]["profile_id"] == expected_profile
 
         fixture = persist_s02_fixture(storage, retail)
         catalog = client.get("/retail/catalog/AR-1301", headers=headers_shop)

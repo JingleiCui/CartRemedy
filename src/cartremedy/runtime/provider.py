@@ -215,6 +215,15 @@ async def _execute_with_device_gate(
         except OverloadedError as exc:
             raise ProviderError("inference_slot_timeout") from exc
 
+    from .residency import admit_embedding, admit_generation, management_enabled, release_embedding
+
+    if management_enabled():
+        target = "mlx" if ":11436" in server_url else "ollama"
+        if worker_id == "embedding":
+            await asyncio.to_thread(admit_embedding)
+        else:
+            await asyncio.to_thread(admit_generation, target=target)
+
     stop_hb = asyncio.Event()
     lease_lost = False
     hb_task = None
@@ -256,6 +265,8 @@ async def _execute_with_device_gate(
                     lease = None
                 if breaker is not None:
                     await asyncio.to_thread(breaker.record_success, worker_id)
+                if management_enabled() and worker_id == "embedding":
+                    await asyncio.to_thread(release_embedding)
                 return res
             except ProviderError as exc:
                 in_flight = False

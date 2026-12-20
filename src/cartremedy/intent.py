@@ -46,6 +46,11 @@ _CHECKOUT_COMPLEX_RE = re.compile(r"\$|budget|cap|max|under|shipping|approval|co
 _CHECKOUT_CHANGE_RE = re.compile(r"\$|budget|cap|max|under|drop|remove|cancel|change|lower|raise|改为|改预算|降低|提高|上限|取消|不要", re.I)
 _AFTERCARE_INTENT_RE = re.compile(r"\b(?:exchange|return|refund|aftercare|cancel(?: order)?)\b|换货|退货|退款|售后|取消订单", re.I)
 _AFTERCARE_COMPLEX_RE = re.compile(r"\b(?:CR|ORD|ORDER)-[A-Z0-9]+\b|AR-\d{4}|out of stock|unavailable|original condition|fallback|policy|缺货|原状|退原款|政策|无货", re.I)
+_POLICY_READ_RE = re.compile(
+    r"\b(?:knowledge base|policy note|current policy|return window|search(?: our)? knowledge)\b|知识库|现行政策",
+    re.I,
+)
+_ORDER_REF_RE = re.compile(r"\b(?:CR|ORD|ORDER)-[A-Z0-9]+\b", re.I)
 _ANALYTICS_CATEGORY_RE = re.compile(r"\b(?:category|categories|by category)\b|类目|分类|按类别|各类", re.I)
 _ANALYTICS_TOTAL_RE = re.compile(r"\b(?:total\s+stock|overall\s+stock|total\s+inventory)\b|总库存|库存总数|总计库存", re.I)
 
@@ -80,7 +85,12 @@ def needs_structured_contract(text: str, principal, supported_actions: set[str],
         parent_is_aftercare = bool(
             parent and any(isinstance(g.predicate, dict) and g.predicate.get("kind") == "aftercare_item" for g in parent.goals)
         )
-        if (_AFTERCARE_INTENT_RE.search(text) and (_AFTERCARE_COMPLEX_RE.search(text) or len(refs) >= 1)) or parent_is_aftercare:
+        policy_read = bool(_POLICY_READ_RE.search(text)) and not _ORDER_REF_RE.search(text) and not refs
+        if parent_is_aftercare or (
+            not policy_read
+            and _AFTERCARE_INTENT_RE.search(text)
+            and (_AFTERCARE_COMPLEX_RE.search(text) or len(refs) >= 1)
+        ):
             matched.append("aftercare_item")
 
     return matched

@@ -1,0 +1,39 @@
+{
+  "task_id": "RT-04/P0.2",
+  "before": {
+    "sampled_at": "2026-12-20T16:17:52+08:00",
+    "unix_ts": 1797754672.868057,
+    "pressure_level": "1",
+    "swapusage": "vm.swapusage: total = 26624.00M  used = 25310.69M  free = 1313.31M  (encrypted)",
+    "ollama_ps_cli": "NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL \n",
+    "ollama_api_ps": {
+      "models": []
+    },
+    "pg_slots": "UNAVAILABLE:Command '['docker', 'exec', 'cartremedy-pg17', 'psql', '-U', 'cartremedy', '-d', 'cartremedy', '-c', 'SELECT server_key, state, owner_request_id, slot_epoch, boot_id, last_reason, lease_until FROM device_slots ORDER BY server_key;']' returned non-zero exit status 1.",
+    "unload_api": "ollama stop MODEL"
+  },
+  "resident_before": [],
+  "in_flight_inference": false,
+  "unload_actions": [],
+  "blockers": [],
+  "after": {
+    "sampled_at": "2026-12-20T16:17:53+08:00",
+    "unix_ts": 1797754673.0488691,
+    "pressure_level": "1",
+    "swapusage": "vm.swapusage: total = 26624.00M  used = 25310.69M  free = 1313.31M  (encrypted)",
+    "ollama_ps_cli": "NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL \n",
+    "ollama_api_ps": {
+      "models": []
+    },
+    "pg_slots": "UNAVAILABLE:Command '['docker', 'exec', 'cartremedy-pg17', 'psql', '-U', 'cartremedy', '-d', 'cartremedy', '-c', 'SELECT server_key, state, owner_request_id, slot_epoch, boot_id, last_reason, lease_until FROM device_slots ORDER BY server_key;']' returned non-zero exit status 1."
+  },
+  "resident_after": [],
+  "unload_needed": false,
+  "clean_generation_and_embedding": true,
+  "notes": {
+    "did_not_kill_ollama_daemon": true,
+    "did_not_clear_quarantine": true,
+    "did_not_stop_user_apps": true,
+    "stale_main_db_slot_11434_busy_not_cleared": true
+  }
+}

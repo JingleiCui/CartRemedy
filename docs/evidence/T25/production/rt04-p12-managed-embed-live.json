@@ -1,0 +1,14 @@
+{
+  "task_id": "RT-04/P1.2-live",
+  "sampled_at": "2026-12-20T16:28:00+08:00",
+  "command": "CARTREMEDY_MANAGE_RESIDENCY=1 uv run --locked python  # cartremedy.context.embed",
+  "num_ctx": 2048,
+  "digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+  "dim": 1024,
+  "first_batch_s": 2.412,
+  "cached_s": 0.0,
+  "same_vector": true,
+  "ps_after": {"models": []},
+  "pressure_level": 1,
+  "notes": "Production embed path used num_ctx=2048, returned cached second query, and unloaded embedding after the gated request."
+}

@@ -16,6 +16,9 @@ from .ollama import DEFAULT_URL, Ollama, ProviderError
 from .runtime.state import Constraint, Principal, Record
 
 EMBEDDING_MODEL = "qwen3-embedding:0.6b"
+EMBEDDING_NUM_CTX = 2048
+_EMBED_CACHE: dict[tuple[str, str], list[float]] = {}
+_EMBED_CACHE_LIMIT = 128
 
 
 class Evidence(Record):
@@ -228,11 +231,34 @@ async def embed(texts: list[str], url=DEFAULT_URL, *, storage=None):
 
     from .runtime.provider import _execute_with_device_gate
 
-    return await _execute_with_device_gate(
+    cached = []
+    missing = []
+    missing_idx = []
+    digest_guess = None
+    for idx, text in enumerate(texts):
+        hit = None
+        for (digest, cached_text), vector in _EMBED_CACHE.items():
+            if cached_text == text:
+                hit = vector
+                digest_guess = digest
+                break
+        if hit is None:
+            missing.append(text)
+            missing_idx.append(idx)
+        cached.append(hit)
+    if not missing:
+        return digest_guess or EMBEDDING_MODEL, cached
+
+    digest, fresh = await _execute_with_device_gate(
         storage=storage, server_url=url.rstrip("/"), worker_id="embedding",
         boot_id="default", request_id=uuid4().hex, timeout=120, max_retries=0,
-        call_fn=lambda: _embed_once(texts, url),
+        call_fn=lambda: _embed_once(missing, url),
     )
+    out = list(cached)
+    for idx, vector in zip(missing_idx, fresh):
+        out[idx] = vector
+        _EMBED_CACHE[(digest, texts[idx])] = vector
+    return digest, out
 
 
 async def _embed_once(texts: list[str], url: str):
@@ -246,7 +272,12 @@ async def _embed_once(texts: list[str], url: str):
         async with httpx.AsyncClient(trust_env=False, follow_redirects=False, timeout=120) as client:
             response = await client.post(
                 f"{url.rstrip('/')}/api/embed",
-                json={"model": EMBEDDING_MODEL, "input": texts, "truncate": False},
+                json={
+                    "model": EMBEDDING_MODEL,
+                    "input": texts,
+                    "truncate": False,
+                    "options": {"num_ctx": EMBEDDING_NUM_CTX},
+                },
             )
     except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
         raise ProviderError("unavailable") from exc
@@ -257,4 +288,10 @@ async def _embed_once(texts: list[str], url: str):
     payload = connection._decode(response.content)
     if len(payload.get("embeddings", [])) != len(texts):
         raise ProviderError("invalid_embedding_response")
-    return installed[0], payload["embeddings"]
+    vectors = payload["embeddings"]
+    digest = installed[0]
+    for text, vector in zip(texts, vectors):
+        if len(_EMBED_CACHE) >= _EMBED_CACHE_LIMIT:
+            _EMBED_CACHE.pop(next(iter(_EMBED_CACHE)))
+        _EMBED_CACHE[(digest, text)] = vector
+    return digest, vectors

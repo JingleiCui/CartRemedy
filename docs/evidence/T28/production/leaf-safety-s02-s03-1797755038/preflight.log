@@ -1,0 +1,9 @@
+preflight
+Sun Dec 20 16:23:59 CST 2026
+db=cartremedy_t284_s02s03_1797755038
+hypothesis=9B 8K + embedding num_ctx 2048 + unload after embed; not the failed 9B 16K config
+pressure_level=1
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 76%
+vm.swapusage: total = 27648.00M  used = 26101.69M  free = 1546.31M  (encrypted)
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 

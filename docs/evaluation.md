@@ -569,7 +569,7 @@ T23.1–4、T25-B.1–2 与 T28.3 可复用同一真实实验 evidence，避免�
 | RT-01 | 基础环境、PG/API/Worker、浏览器、27B 空闲、单次推理前/峰/后、连续任务、Embedding 交替；pressure、swap 初值/增量/速率、RSS、MLX active/peak/cache（不可得则 N/A）、digest、实际 tokenizer 长度、输出 tokens、TTFT、生成/总耗时、进程身份、lease/epoch | 能区分驻留/Prefill/生成/缓存/Embedding 竞争；至少 1 次冷启动 + 2 次热请求可比较 |
 | RT-02 | 排队/连接/首 token/生成空闲/单请求/任务/取消确认分层；若 server 支持 `stream` 则真实 SSE 进度与完整 tool_calls 重组 | 慢而持续输出不因旧 120s 误杀；停输出/断连/进程退出可识别；不完整工具不执行；旧 fence/迟到拒绝；未知终止 quarantine |
 | RT-03 | 业务失败、输出错误、已终止推理失败、未知计算、服务退出、资源不足分别处理 | 无重复业务效果、无错误释放、无迟到提交；合法恢复后下一独立真实任务可跑；不清隔离记录 |
-| RT-04 | 27B 与 embedding 驻留、交替、缓存释放、重复加载 | 27B 下真实 RAG 可跑；无未治理危险重叠；资源不足为可恢复状态；`vector(1024)` 不变 |
+| RT-04 | 27B 与 embedding 驻留、交替、缓存释放、重复加载 | 27B 下真实 RAG 可跑；无未治理危险重叠；资源不足为可恢复状态；`vector(1024)` 不变。2026-12-20：Embedding 默认 32K/5.80 GB 已归因，生产改为 `num_ctx=2048` 并在请求后卸载；27B 干净驻留 8K 空闲仍压力 2，RAG 未通过 |
 | RT-05 | 真实 trace 分段 + 实际 tokenizer | 能解释长输入组成；修改前基线落盘；禁止字符估算冒充 token |
 | RT-06 | 同任务修改前后实际 token；Protected State | Oracle 不变；正确结果不退化；硬约束/审批/revision/工具配对不丢；错误价格库存审批权限不因压缩通过 |
 | RT-07 | 完整 artifact vs 模型侧投影 | 输入减少；权威数据仍用于验证；跨领域工具可得；S02/S03 真实暴露仍成立 |

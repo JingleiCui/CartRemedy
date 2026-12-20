@@ -232,6 +232,11 @@ def create_app(
             checks["profile_id"] = prof.profile_id
             checks["profile_digest"] = prof.profile_digest
             checks["vision"] = bool(prof.capabilities.vision)
+        try:
+            from .runtime.residency import observe
+            checks["residency"] = observe()
+        except Exception:
+            checks["residency"] = {"error": "unavailable"}
         body = {"status": "ready" if ok else "degraded", "checks": checks, "retail": retail is not None}
         if not ok:
             return JSONResponse(status_code=503, content=body)
