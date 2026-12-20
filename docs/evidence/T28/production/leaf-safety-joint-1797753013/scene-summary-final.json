@@ -1,0 +1,12 @@
+{
+  "task_id": "T28.4/L-b",
+  "counts": {
+    "pass": 0,
+    "failed": 0,
+    "blocked": 0,
+    "not_run": 1,
+    "unsupported": 1,
+    "unscored": 13
+  },
+  "note": "Corrected honest matrix. No scene is marked pass by stitching isolated databases. S7 post-cancel drop is not in the same alerts.jsonl record."
+}

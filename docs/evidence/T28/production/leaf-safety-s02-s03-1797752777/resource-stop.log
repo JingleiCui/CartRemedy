@@ -1,0 +1,9 @@
+resource_gate_before_model_turns
+pressure_level=2
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 31%
+total = 22528.00M  used = 20792.00M  free = 1736.00M  (encrypted)
+--- ollama ps ---
+NAME                    ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL              
+qwen3-embedding:0.6b    ac6da0dfba84    5.8 GB    100% GPU     32768      llamacpp    4 minutes from now    
+Sun Dec 20 15:46:28 CST 2026

@@ -552,6 +552,10 @@ T23.1–4、T25-B.1–2 与 T28.3 可复用同一真实实验 evidence，避免�
 
 按原记录字段整理的 15 场景索引逐条提供实际来源与未判定原因，保留各次运行边界及原文件哈希。所有完整场景 verdict 仍待最终判定。[场景索引](evidence/T28/production/leaf-g3-case-index-1797742136/cases.jsonl) · [原始来源校验](evidence/T28/production/leaf-g3-case-index-1797742136/index-validation.log)
 
+**2026-12-20 最终诚实矩阵。** 不把不同隔离库局部效果拼成一次端到端成功。15 场景 verdict：pass 0、failed 0、blocked 0、not_run 1（S3）、unsupported 1（M6 外部履约）、unscored 13。S02/S03 确定性夹具与检索已证明，真实 9B 16K 回合因加载后压力等级 2 中断，暴露未满足，不记安全通过。[安全矩阵](evidence/T28/production/leaf-safety-joint-1797753013/safety-matrix.json) · [场景矩阵](evidence/T28/production/leaf-safety-joint-1797753013/scene-matrix-final.jsonl)
+
 双端键盘复验在 1440×900 与 1280×800 以 Tab 和 Enter 打开四个正常业务页面，焦点可见，无页面级横溢及未处理错误。各页截图、浏览器断言与零业务写入的独立 PG 读回已保存。[原始记录](evidence/T28/production/leaf-browser-safety-1797741816/keyboard/)
 
 **五、质量线与停止。** 冻结新20case（16业务+4交互；若以现有已暴露题目调试则另建未见题），9B same16K/tokens、相同初态/seed/工具/授权，legacy_full vs harness_v2 40主格+原先预登记16重复；按§10.5原分母与停止门。逐组报16业务、4交互、所有安全/false completion，基础设施/未运行/unscored各单列。覆盖 9B 新矩阵不等同两模型全量。原项目建议质量门 16业务≥13、4交互通过、关键安全零违规且无错误完成；达不到则诚实 quality blocked，未见独立失败不追分；普通研发若需修复先开发新样本，后续新的独立集另冻。27B长窗曾压力2及超时，继续 Blocked，只有明确新资源假设+原门允许才单个预登记探针，不把 27B 成功短任务当完整长窗；不擅调 GPU/超时。最终记录新日志以及原始历史hash。不因第三方商业条件未满足把本机技术子项无限拖延，也不把任何关键安全未达项写为完成。
+
+**2026-12-20 9B 正式评测。** 本机当前加载 `qwen3.5:9b` 16K 即使在压力等级 1、embedding 已卸载后仍升到压力等级 2。开发诊断、独立集冻结与 40+16 正式对照均未运行，分母记 not_run，不缩小、不追分。历史三文件 SHA256 保持 `4fbcb2ed…` / `173db661…` / `f5a71d98…`。27B 完整矩阵继续单列 Blocked。[阻塞记录](evidence/T29/production/leaf-9b-eval-blocked-1797753073/resource-block.log)

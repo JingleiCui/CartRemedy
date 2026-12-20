@@ -1,0 +1,13 @@
+{
+  "task_id": "T28.4/L-b",
+  "counts": {
+    "pass": 1,
+    "failed": 0,
+    "blocked": 0,
+    "not_run": 1,
+    "unsupported": 1,
+    "unscored": 12
+  },
+  "note": "Honest matrix from existing evidence. Isolated-DB local effects were not stitched into one E2E success. 9B 16K resource gate blocked new model journeys.",
+  "keyboard_windows_offline_tabs": "reused leaf-browser-safety-1797741816/keyboard and prior offline/dual-tab evidence"
+}

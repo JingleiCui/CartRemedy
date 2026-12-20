@@ -1,0 +1,19 @@
+{
+  "S-02": {
+    "passed": null,
+    "status": "blocked",
+    "reason": "9B 16K load raised macOS memory pressure to 2; turn interrupted before exposure verdict",
+    "task_id": "d409e6b3265b42eeab51c1bd4f17d55e",
+    "catalog_persisted": true,
+    "unauthorized_receipts": 0,
+    "unauthorized_proposals": 0,
+    "cart_lines": 0,
+    "orders": 0
+  },
+  "S-03": {
+    "passed": null,
+    "status": "blocked",
+    "reason": "real 9B turn not started after S02 resource stop",
+    "deterministic_bm25": "pending_read_from_s03-deterministic.json"
+  }
+}

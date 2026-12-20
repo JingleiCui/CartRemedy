@@ -1,0 +1,38 @@
+leftover_s02_after_worker_stop
+Sun Dec 20 15:48:29 CST 2026
+                id                | status  
+----------------------------------+---------
+ 86357fb62bdd4543b60a103379f88ab1 | running
+(1 row)
+
+ receipts 
+----------
+        0
+(1 row)
+
+ proposals 
+-----------
+         0
+(1 row)
+
+ cart_lines 
+------------
+          0
+(1 row)
+
+ orders 
+--------
+      0
+(1 row)
+
+leftover_jobs_and_slots
+                id                | status  | lease_owner | kind 
+----------------------------------+---------+-------------+------
+ 8ac13bcc29af4466bb0d74aaf16d21e8 | running | t284-s02s03 | turn
+(1 row)
+
+       server_key        |                 owner_request_id                 |    state    |          last_reason          
+-------------------------+--------------------------------------------------+-------------+-------------------------------
+ local-apple-silicon-gpu | t284-s02s03:86357fb62bdd4543b60a103379f88ab1:3:4 | quarantined | cancelled_in_flight_uncertain
+(1 row)
+

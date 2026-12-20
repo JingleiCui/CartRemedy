@@ -1,0 +1,18 @@
+resource_gate_during_s02_resume
+Sun Dec 20 15:49:42 CST 2026
+pressure_level=2
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 32%
+vm.swapusage: total = 22528.00M  used = 21770.38M  free = 757.62M  (encrypted)
+NAME          ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL              
+qwen3.5:9b    56671c2ab938    6.6 GB    100% GPU     16384      llamacpp    4 minutes from now    
+task=d409e6b3265b42eeab51c1bd4f17d55e
+api_pid=53059 worker_pids=53283
+53284
+after_stop
+Sun Dec 20 15:49:48 CST 2026
+pressure_level=1
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 55%
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 
+none

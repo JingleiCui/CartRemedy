@@ -1,0 +1,9 @@
+pressure_level=1
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 53%
+total = 22528.00M  used = 20952.00M  free = 1576.00M  (encrypted)
+--- ollama ps ---
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 
+--- digest ---
+qwen3.5:9b 56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90
+qwen3-embedding:0.6b ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d

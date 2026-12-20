@@ -1,0 +1,11 @@
+cleanup_after_resource_stop
+Sun Dec 20 15:48:07 CST 2026
+=== ollama ===
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 
+=== pressure ===
+1
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 58%
+vm.swapusage: total = 22528.00M  used = 21842.38M  free = 685.62M  (encrypted)
+=== processes ===
+none

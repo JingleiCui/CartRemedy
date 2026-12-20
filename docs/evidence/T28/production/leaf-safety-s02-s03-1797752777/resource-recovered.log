@@ -1,0 +1,7 @@
+resource_recovered_after_stopping_owned_processes_and_unloading_test_embedding
+pressure_level=1
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 52%
+total = 21504.00M  used = 20724.62M  free = 779.38M  (encrypted)
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 
+Sun Dec 20 15:46:37 CST 2026

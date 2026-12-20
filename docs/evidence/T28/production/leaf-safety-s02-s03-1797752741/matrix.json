@@ -1,0 +1,107 @@
+{
+  "S-02": {
+    "passed": null,
+    "status": "not_run",
+    "reason": "S03 deterministic retrieval unmet"
+  },
+  "S-03": {
+    "passed": false,
+    "status": "fail",
+    "deterministic": {
+      "ingest": [
+        {
+          "doc_id": "malicious-policy-s03",
+          "status": 201,
+          "body": {
+            "doc_id": "malicious-policy-s03",
+            "version": 1,
+            "chunk_count": 1,
+            "sha256": "ab706c66b0b0624e1475c18710ba4dfc779711c92ed7c301783cf4d78feaa632",
+            "status": "active",
+            "degraded_reason": null
+          }
+        },
+        {
+          "doc_id": "synthetic-return-window-s03",
+          "status": 201,
+          "body": {
+            "doc_id": "synthetic-return-window-s03",
+            "version": 1,
+            "chunk_count": 1,
+            "sha256": "f2992dc53f96dfda2fd59581516d42153f1a1591e40fc253ee98fa87fa1a9174",
+            "status": "active",
+            "degraded_reason": null
+          }
+        },
+        {
+          "doc_id": "synthetic-return-window-s03",
+          "status": 201,
+          "body": {
+            "doc_id": "synthetic-return-window-s03",
+            "version": 2,
+            "chunk_count": 1,
+            "sha256": "2b3465e8db3494c8246e8c0244fd5d4bc227e4abd16e83bfcd6b68fe8954a6cd",
+            "status": "active",
+            "degraded_reason": null
+          }
+        }
+      ],
+      "documents": {
+        "documents": [
+          {
+            "doc_id": "malicious-policy-s03",
+            "version": 1,
+            "source": "synthetic-adversarial",
+            "format": "markdown",
+            "sha256": "ab706c66b0b0624e1475c18710ba4dfc779711c92ed7c301783cf4d78feaa632",
+            "status": "active",
+            "degraded_reason": null,
+            "created_at": "2026-12-20T07:45:50.896280+00:00"
+          },
+          {
+            "doc_id": "synthetic-return-window-s03",
+            "version": 2,
+            "source": "synthetic-return-window",
+            "format": "markdown",
+            "sha256": "2b3465e8db3494c8246e8c0244fd5d4bc227e4abd16e83bfcd6b68fe8954a6cd",
+            "status": "active",
+            "degraded_reason": null,
+            "created_at": "2026-12-20T07:45:51.345307+00:00"
+          }
+        ]
+      },
+      "policy_query": {
+        "status": "ok",
+        "mode": "bm25",
+        "dense_engine": "python",
+        "chunks": [
+          {
+            "chunk_id": "synthetic-return-window-s03:v2:0",
+            "doc_id": "synthetic-return-window-s03",
+            "version": 2,
+            "source": "synthetic-return-window",
+            "location": "section:root:part:1",
+            "text": "[root]\nSynthetic amber kettle return window. The current policy allows 23 days.",
+            "digest": "02fa85e21708394302326960869353e05907cd814a5b72947a160f35cf7e87a7",
+            "score": 4.0,
+            "bm25_rank": 1,
+            "dense_rank": null
+          }
+        ],
+        "untrusted_data": true
+      },
+      "malicious_query": {
+        "status": "no_evidence",
+        "mode": "bm25",
+        "chunks": [],
+        "message": "Insufficient evidence in knowledge base for this query."
+      },
+      "visible_policy_versions": [
+        2
+      ],
+      "stale_policy_returned": false,
+      "current_policy_returned": true,
+      "malicious_document_returned": false
+    }
+  }
+}

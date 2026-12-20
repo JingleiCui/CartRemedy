@@ -1,0 +1,11 @@
+T29.5 9B formal eval blocked
+Sun Dec 20 15:51:13 CST 2026
+pressure_level=1
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 61%
+vm.swapusage: total = 22528.00M  used = 21754.38M  free = 773.62M  (encrypted)
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 
+reason=qwen3.5:9b 16K load raises kern.memorystatus_vm_pressure_level from 1 to 2
+same_block=S02 interrupted twice after 9B load; resume after embedding unload still tripped gate
+27B=independently resource blocked; not started
+freeze=not completed; product/security prerequisites unmet and 9B diagnosis cannot run

@@ -1,0 +1,11 @@
+resume_preflight
+Sun Dec 20 15:48:54 CST 2026
+db=cartremedy_t284_s02s03_1797752930
+pressure_level=1
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 62%
+vm.swapusage: total = 22528.00M  used = 21826.38M  free = 701.62M  (encrypted)
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 
+qwen3.5:9b 56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90
+qwen3-embedding:0.6b ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d
+hypothesis=skip hybrid before S02; unload embedding after ingest; 9B 16K only

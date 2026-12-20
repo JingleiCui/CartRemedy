@@ -1,0 +1,14 @@
+ seq |        type        
+-----+--------------------
+   1 | turn_started
+   2 | intent_updated
+   3 | job_claimed
+   4 | decision_candidate
+   5 | plan_validated
+   6 | intent_updated
+   7 | active_skill
+   8 | turn_context
+   9 | context_compiled
+  10 | model_request
+(10 rows)
+

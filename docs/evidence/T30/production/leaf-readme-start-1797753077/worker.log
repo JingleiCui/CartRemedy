@@ -1,0 +1,1 @@
+{"event": "worker_started", "worker_id": "local-b2213638e486beea29e3a246af90d494", "pid": 56161, "backend": "retail", "model_profile": "qwen3.5-9b-16k", "dsn": "postgresql+psycopg://cartremedy:***@127.0.0.1:55432/cartremedy_t303_readme_1797753077"}

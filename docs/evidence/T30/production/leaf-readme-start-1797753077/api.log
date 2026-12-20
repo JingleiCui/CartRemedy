@@ -1,0 +1,57 @@
+INFO:     Started server process [56160]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:20830 (Press CTRL+C to quit)
+INFO:     127.0.0.1:58525 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58532 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58546 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58605 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58605 - "OPTIONS /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58605 - "GET /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58605 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:58605 - "OPTIONS /sessions/a76d05e5fd60443fb87b0481115a3518/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58605 - "OPTIONS /retail/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58609 - "OPTIONS /sessions/a76d05e5fd60443fb87b0481115a3518/snapshot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58610 - "OPTIONS /proposals/pending?status=actionable&limit=30 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58608 - "GET /sessions/a76d05e5fd60443fb87b0481115a3518/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58611 - "GET /sessions/a76d05e5fd60443fb87b0481115a3518/snapshot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58611 - "OPTIONS /sessions/a76d05e5fd60443fb87b0481115a3518/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58611 - "GET /sessions/a76d05e5fd60443fb87b0481115a3518/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58608 - "GET /sessions/a76d05e5fd60443fb87b0481115a3518/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58610 - "GET /proposals/pending?status=actionable&limit=30 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58605 - "GET /retail/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58605 - "OPTIONS /retail/cart HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58610 - "GET /retail/cart HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58650 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58650 - "OPTIONS /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58650 - "GET /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58650 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:58650 - "OPTIONS /sessions/d8e1a67bd7d5405cbe8e0f1a7c66e793/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58650 - "OPTIONS /merchant/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58654 - "OPTIONS /sessions/d8e1a67bd7d5405cbe8e0f1a7c66e793/snapshot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58655 - "OPTIONS /proposals/pending?status=actionable&limit=30 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58650 - "GET /merchant/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58653 - "GET /sessions/d8e1a67bd7d5405cbe8e0f1a7c66e793/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58654 - "GET /proposals/pending?status=actionable&limit=30 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58656 - "GET /sessions/d8e1a67bd7d5405cbe8e0f1a7c66e793/snapshot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58656 - "OPTIONS /sessions/d8e1a67bd7d5405cbe8e0f1a7c66e793/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58654 - "GET /proposals/pending?status=actionable&limit=30 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58653 - "GET /sessions/d8e1a67bd7d5405cbe8e0f1a7c66e793/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58650 - "GET /sessions/d8e1a67bd7d5405cbe8e0f1a7c66e793/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58653 - "OPTIONS /lab/traces HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58654 - "GET /lab/traces HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58654 - "OPTIONS /lab/experiments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58653 - "OPTIONS /lab/fixtures HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58654 - "GET /lab/fixtures HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58656 - "GET /lab/experiments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58656 - "OPTIONS /lab/diagnostics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58654 - "OPTIONS /lab/candidates HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58656 - "GET /lab/candidates HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58653 - "GET /lab/diagnostics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58653 - "OPTIONS /merchant/listings HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58656 - "GET /merchant/listings HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for connections to close. (CTRL+C to force quit)
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [56160]

@@ -1,0 +1,8 @@
+resource_gate_during_s02
+pressure_level=2
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 29%
+total = 22528.00M  used = 21866.38M  free = 661.62M  (encrypted)
+NAME          ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL              
+qwen3.5:9b    56671c2ab938    6.1 GB    100% GPU     16384      llamacpp    4 minutes from now    
+Sun Dec 20 15:46:57 CST 2026

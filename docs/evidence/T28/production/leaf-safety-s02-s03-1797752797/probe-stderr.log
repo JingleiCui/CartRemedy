@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_s02_s03.py", line 387, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_s02_s03.py", line 290, in main
+    s02_task = wait_task(client, s02_task_id, baseline_swap)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_s02_s03.py", line 85, in wait_task
+    resource_sample(baseline_swap)
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_s02_s03.py", line 65, in resource_sample
+    raise RuntimeError(f"resource gate: {sample}")
+RuntimeError: resource gate: {'pressure': 'The system has 38654705664 (2359296 pages with a page size of 16384).\nSystem-wide memory free percentage: 32%', 'pressure_level': 2, 'swap_mib': 20724.62, 'delta_mib': 0.0}

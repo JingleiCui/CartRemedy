@@ -1,0 +1,22 @@
+stopped merchant
+stopped storefront
+after_stop
+Sun Dec 20 15:52:09 CST 2026
+20830_free
+20831_free
+20832_free
+56160 /Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python .venv/bin/cartremedy serve --storage postgres --external-worker --port 20830 --model-profile qwen3.5-9b-16k
+56161 /Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python .venv/bin/cartremedy worker --worker-id local-b2213638e486beea29e3a246af90d494 --lease-ttl 30 --model-profile qwen3.5-9b-16k
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 
+1
+stop_followup
+Sun Dec 20 15:52:27 CST 2026
+20830_free
+56160 /Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python .venv/bin/cartremedy serve --storage postgres --external-worker --port 20830 --model-profile qwen3.5-9b-16k
+56161 /Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python .venv/bin/cartremedy worker --worker-id local-b2213638e486beea29e3a246af90d494 --lease-ttl 30 --model-profile qwen3.5-9b-16k
+api identity mismatch or already stopped; no signal sent
+stopped worker
+stop_after_closing_browser
+Sun Dec 20 15:52:38 CST 2026
+20830_free
+none
