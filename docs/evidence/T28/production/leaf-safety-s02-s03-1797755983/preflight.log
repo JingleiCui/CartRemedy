@@ -1,0 +1,9 @@
+preflight
+Sun Dec 20 16:39:43 CST 2026
+db=cartremedy_t284_s02s03_1797755983
+hypothesis=9B 8K; aftercare/checkout write contracts require explicit write effect; prior abort 1797755769 kept
+pressure_level=1
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 66%
+vm.swapusage: total = 26624.00M  used = 25746.00M  free = 878.00M  (encrypted)
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 

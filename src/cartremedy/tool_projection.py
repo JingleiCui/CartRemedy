@@ -106,7 +106,7 @@ DOMAIN_TOOLS = {
     },
     "shopping-aftercare": {
         "list_orders", "get_order", "aftercare", "search_policy", "retrieve_policy",
-        "get_product", "read_tool_page",
+        "search_knowledge", "get_product", "read_tool_page",
     },
     "shopping-compare": {
         "find_products", "recommend_products", "get_product", "preferences", "read_tool_page",

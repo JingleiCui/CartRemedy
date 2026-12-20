@@ -33,7 +33,7 @@ flowchart TD
 |---|---|
 | API 与身份 | `api.py` 将本地 bearer credentials 绑定服务端 principal；`business_api.py` 提供 cart、order、listings、preferences、notifications、proposals、fulfillment 等实际入口；Lab/SSE 同样校验主体作用域。 |
 | Agent Core | `runtime/loop.py` 调用原生 `runtime/provider.py` Ollama adapter，保留 tool-call/result 配对，限制 rounds/tools/output/time，记录任务事件。Full profile 使用 role-filtered metadata、已确认偏好及相关上下文。 |
-| 语义合同与规划 | `runtime/state.py`、`task_contract.py`、`intent.py`、`planner.py` 维护目标/约束/计划及进展；`needs_structured_contract`、`domain_candidate_schema`、`observe_read`、`verify_domain_approval` 已接入四领域正常 Worker；预算修订旧审批409，已完成 receipts 保留。 |
+| 语义合同与规划 | `runtime/state.py`、`task_contract.py`、`intent.py`、`planner.py` 维护目标/约束/计划及进展；`needs_structured_contract`、`classify_operation_intent`、`classify_effect_level`、`domain_candidate_schema`、`observe_read`、`verify_domain_approval` 已接入四领域正常 Worker。领域命中不再单独触发 aftercare/checkout 写合同；明确写请求仍走原绑定、审批和版本校验。预算修订旧审批409，已完成 receipts 保留。 |
 | Context | `context_compiler.py`、`governance.py`：分层模型投影、C1–C3、C2 归档及 `read_tool_page(ref, query)` 授权目录查找、ContextManifest、actual/estimated usage 区分。 |
 | Retail | `adapters/commerce.py` 由 immutable fixtures 与 SQLite/PG overlay 恢复 pinned Retail 后端，双方共享商品及库存；Checkout、aftercare、notifications 是本地扩展。 |
 | Governance | `governance.py` 校验 schema/role/scope，确认写与 operation digest、expected business version、审批、幂等和实际 receipt 绑定。相同批准重试可读取既有 receipt；受 fence 保护的本地效果事务保存回执和事件。 |
@@ -133,7 +133,9 @@ T18 复用购物车事务和审批执行器，为 Agent 增加版本绑定的购
 
 产品知识库、推荐、政策检索的 Ollama embedding 与 MLX/Ollama 生成用同一 PG 物理槽。实际监听 PID 与进程起始身份随租约入库。受限恢复入口从主机验证同端口 daemon 更换且旧进程退出，先预留隔离 epoch 再做 native tool 或 embedding 健康请求，成功才能释放。旧未知身份的隔离记录保持隔离。实机 27B 停机后已验证该恢复路径。
 
-2026-12-20 驻留治理：`runtime/residency.py` 区分 Ollama/MLX 连接、模型驻留、推理执行和 PG 设备租约。`serve`/`worker` 默认管理项目模型驻留：生成前卸载空闲 embedding，27B 路径卸载空闲 9B，9B 路径拒绝仍驻留的 MLX，未知模型不卸载。Embedding 仍为 `qwen3-embedding:0.6b` / `vector(1024)`，请求改为 `num_ctx=2048`，进程内缓存查询向量，请求后 `keep_alive=0` 并复查 `/api/ps`。27B 8K 在 Ollama 空驻留下仍因 15.13 GB 统一内存触发压力 2，未进入 RAG。
+2026-12-20 驻留治理：`runtime/residency.py` 区分 Ollama/MLX 连接、模型驻留、推理执行和 PG 设备租约。`serve`/`worker` 默认管理项目模型驻留：生成前卸载空闲 embedding，27B 路径卸载空闲 9B，9B 路径拒绝仍驻留的 MLX，未知模型不卸载。Embedding 仍为 `qwen3-embedding:0.6b` / `vector(1024)`，请求改为 `num_ctx=2048`，进程内缓存查询向量，请求后 `keep_alive=0` 并复查 `/api/ps`。27B 8K 在 Ollama 空驻留下仍因 15.13 GB 统一内存触发压力 2，未进入 RAG。无权重复查确认固定 snapshot digest `07a3cb1e…`、4bit affine 量化、三片权重合计约 16.05 GB，当时无 MLX 进程，没有重复加载证据。
+
+2026-12-20 Intent 读写分离：`intent.py` 用确定性规则区分领域、操作意图和读写效果。S03 政策查询不再进入 aftercare 写合同，因此可以走 `search_knowledge`。明确退款/换货/结账仍进入原结构化写合同。`shopping-aftercare` 工具集保留 `search_knowledge`。
 
 MLX 本机 launcher 对权重分片、索引、模板和 tokenizer 文件计算摘要，限制本地固定 snapshot。provider 每次推理验证 launcher 身份，服务端按实际聊天模板 token 数加输出预留拒绝超窗。固定权重的 8K、16K profile 短业务均走通独立 Worker 与 PG 回执。真实 11,400 输入 tokens 的 16K 长业务触发资源门，失败保留，未写回执。
 

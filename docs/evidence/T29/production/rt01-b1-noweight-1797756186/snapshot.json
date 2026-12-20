@@ -1,0 +1,93 @@
+{
+  "snapshot": "/Users/cuijinglei/.cache/huggingface/hub/models--mlx-community--Qwen3.8-27B-4bit/snapshots/b935172e4bb5dcd0543774a34748fb92422e3027",
+  "digest": "07a3cb1eb266984ec45b625a4496a591cb6d20aae817ec187812bfea584cc655",
+  "file_count": 13,
+  "files": [
+    {
+      "name": "chat_template.jinja",
+      "bytes": 8952,
+      "inode": 145040522
+    },
+    {
+      "name": "config.json",
+      "bytes": 4932,
+      "inode": 145040527
+    },
+    {
+      "name": "generation_config.json",
+      "bytes": 202,
+      "inode": 145040529
+    },
+    {
+      "name": "model-00001-of-00003.safetensors",
+      "bytes": 5343268662,
+      "inode": 145183033
+    },
+    {
+      "name": "model-00002-of-00003.safetensors",
+      "bytes": 5354185130,
+      "inode": 145195522
+    },
+    {
+      "name": "model-00003-of-00003.safetensors",
+      "bytes": 5357087557,
+      "inode": 145203304
+    },
+    {
+      "name": "model.safetensors.index.json",
+      "bytes": 218281,
+      "inode": 145040531
+    },
+    {
+      "name": "preprocessor_config.json",
+      "bytes": 390,
+      "inode": 145040538
+    },
+    {
+      "name": "processor_config.json",
+      "bytes": 991,
+      "inode": 145040544
+    },
+    {
+      "name": "tokenizer.json",
+      "bytes": 12809320,
+      "inode": 145203341
+    },
+    {
+      "name": "tokenizer_config.json",
+      "bytes": 1165,
+      "inode": 145040548
+    },
+    {
+      "name": "video_preprocessor_config.json",
+      "bytes": 385,
+      "inode": 145040550
+    },
+    {
+      "name": "vocab.json",
+      "bytes": 6722759,
+      "inode": 145040551
+    }
+  ],
+  "weight_shards": [
+    "model-00001-of-00003.safetensors",
+    "model-00002-of-00003.safetensors",
+    "model-00003-of-00003.safetensors"
+  ],
+  "quantization": {
+    "group_size": 64,
+    "bits": 4,
+    "mode": "affine"
+  },
+  "quantization_config": {
+    "group_size": 64,
+    "bits": 4,
+    "mode": "affine"
+  },
+  "architectures": [
+    "Qwen3_5ForConditionalGeneration"
+  ],
+  "model_type": "qwen3_5",
+  "duplicate_weight_load_claimed": false,
+  "note": "No weights loaded. Digest and file sizes only. Duplicate instance not observed because MLX was not running."
+}

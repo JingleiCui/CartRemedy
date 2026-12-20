@@ -1,0 +1,114 @@
+sampled_at=2026-12-20T16:43:06+08:00
+pressure_level=1
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 67%
+vm.swapusage: total = 26624.00M  used = 25559.81M  free = 1064.19M  (encrypted)
+--- ollama ---
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 
+--- mlx processes ---
+no_mlx
+--- cartremedy ---
+no_cartremedy
+--- snapshot files ---
+total 13656
+-rw-r--r--@ 1 501  20      632 Dec 17 22:19 README.md
+-rw-r--r--@ 1 501  20     8952 Dec 17 22:19 chat_template.jinja
+-rw-r--r--@ 1 501  20     4932 Dec 17 22:19 config.json
+-rw-r--r--@ 1 501  20      202 Dec 17 22:20 generation_config.json
+lrwxr-xr-x@ 1 501  20       76 Dec 18 11:34 model-00001-of-00003.safetensors -> ../../blobs/6cc1508e96fb5d0865dfd5753a79f4ec60651bf3e2a82844a7e8ae9c60528c0d
+lrwxr-xr-x@ 1 501  20       76 Dec 18 11:34 model-00002-of-00003.safetensors -> ../../blobs/83f2a20ca8058f486a3634a27faf99587f4cd3c156a83dee34fb99e6ac178670
+lrwxr-xr-x@ 1 501  20       76 Dec 18 11:34 model-00003-of-00003.safetensors -> ../../blobs/31b8c91ef899f79efaaa69e3d2c096f6e2ebeb2ff20e29222abbd9ebc79e560a
+-rw-r--r--@ 1 501  20   218281 Dec 17 22:20 model.safetensors.index.json
+-rw-r--r--@ 1 501  20      390 Dec 17 22:20 preprocessor_config.json
+-rw-r--r--@ 1 501  20      991 Dec 17 22:20 processor_config.json
+lrwxr-xr-x@ 1 501  20       76 Dec 18 11:34 tokenizer.json -> ../../blobs/0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3
+-rw-r--r--@ 1 501  20     1165 Dec 17 22:20 tokenizer_config.json
+-rw-r--r--@ 1 501  20      385 Dec 17 22:20 video_preprocessor_config.json
+-rw-r--r--@ 1 501  20  6722759 Dec 17 22:20 vocab.json
+--- shard bytes ---
+ 5343268662 /Users/cuijinglei/.cache/huggingface/hub/models--mlx-community--Qwen3.8-27B-4bit/snapshots/b935172e4bb5dcd0543774a34748fb92422e3027/model-00001-of-00003.safetensors
+ 5354185130 /Users/cuijinglei/.cache/huggingface/hub/models--mlx-community--Qwen3.8-27B-4bit/snapshots/b935172e4bb5dcd0543774a34748fb92422e3027/model-00002-of-00003.safetensors
+ 5357087557 /Users/cuijinglei/.cache/huggingface/hub/models--mlx-community--Qwen3.8-27B-4bit/snapshots/b935172e4bb5dcd0543774a34748fb92422e3027/model-00003-of-00003.safetensors
+ 16054541349 total
+--- mlx versions ---
+mlx-lm 0.32.2
+mlx 0.32.5
+--- launcher help ---
+Calling `python -m mlx_lm.server...` directly is deprecated. Use `mlx_lm.server...` or `python -m mlx_lm server ...` instead.
+usage: server.py [-h] [--model MODEL] [--adapter-path ADAPTER_PATH]
+                 [--host HOST] [--port PORT]
+                 [--allowed-origins ALLOWED_ORIGINS]
+                 [--draft-model DRAFT_MODEL]
+                 [--num-draft-tokens NUM_DRAFT_TOKENS] [--trust-remote-code]
+                 [--log-level {DEBUG,INFO,WARNING,ERROR,CRITICAL}]
+                 [--chat-template CHAT_TEMPLATE] [--use-default-chat-template]
+                 [--temp TEMP] [--top-p TOP_P] [--top-k TOP_K] [--min-p MIN_P]
+                 [--max-tokens MAX_TOKENS]
+                 [--chat-template-args CHAT_TEMPLATE_ARGS]
+                 [--decode-concurrency DECODE_CONCURRENCY]
+                 [--prompt-concurrency PROMPT_CONCURRENCY]
+                 [--prefill-step-size PREFILL_STEP_SIZE]
+                 [--prompt-cache-size PROMPT_CACHE_SIZE]
+                 [--prompt-cache-bytes PROMPT_CACHE_BYTES] [--kv-bits KV_BITS]
+                 [--kv-group-size KV_GROUP_SIZE]
+                 [--quantized-kv-start QUANTIZED_KV_START] [--pipeline]
+
+MLX Http Server.
+
+options:
+  -h, --help            show this help message and exit
+  --model MODEL         The path to the MLX model weights, tokenizer, and
+                        config
+  --adapter-path ADAPTER_PATH
+                        Optional path for the trained adapter weights and
+                        config.
+  --host HOST           Host for the HTTP server (default: 127.0.0.1)
+  --port PORT           Port for the HTTP server (default: 8080)
+  --allowed-origins ALLOWED_ORIGINS
+                        Allowed origins (default: *)
+  --draft-model DRAFT_MODEL
+                        A model to be used for speculative decoding.
+  --num-draft-tokens NUM_DRAFT_TOKENS
+                        Number of tokens to draft when using speculative
+                        decoding.
+  --trust-remote-code   Enable trusting remote code for tokenizer
+  --log-level {DEBUG,INFO,WARNING,ERROR,CRITICAL}
+                        Set the logging level (default: INFO)
+  --chat-template CHAT_TEMPLATE
+                        Specify a chat template for the tokenizer
+  --use-default-chat-template
+                        Use the default chat template
+  --temp TEMP           Default sampling temperature (default: 0.0)
+  --top-p TOP_P         Default nucleus sampling top-p (default: 1.0)
+  --top-k TOP_K         Default top-k sampling (default: 0, disables top-k)
+  --min-p MIN_P         Default min-p sampling (default: 0.0, disables min-p)
+  --max-tokens MAX_TOKENS
+                        Default maximum number of tokens to generate (default:
+                        512)
+  --chat-template-args CHAT_TEMPLATE_ARGS
+                        A JSON formatted string of arguments for the
+                        tokenizer's apply_chat_template, e.g.
+                        '{"enable_thinking":false}'
+  --decode-concurrency DECODE_CONCURRENCY
+                        When a request is batchable then decode that many
+                        requests in parallel
+  --prompt-concurrency PROMPT_CONCURRENCY
+                        When a request is batchable then process that many
+                        prompts in parallel
+  --prefill-step-size PREFILL_STEP_SIZE
+                        Step size for prefill processing (default: 2048)
+  --prompt-cache-size PROMPT_CACHE_SIZE
+                        Maximum number of distinct KV caches to hold in the
+                        prompt cache
+  --prompt-cache-bytes PROMPT_CACHE_BYTES
+                        Maximum size in bytes of the KV caches
+  --kv-bits KV_BITS     Number of bits for KV cache quantization (e.g., 4 or
+                        8). Reduces memory usage for long contexts. Disables
+                        batching, so requests are served one at a time.
+                        Default: None (full precision)
+  --kv-group-size KV_GROUP_SIZE
+                        Group size for KV cache quantization (default: 64)
+  --quantized-kv-start QUANTIZED_KV_START
+                        Token position to start KV cache quantization
+                        (default: 5000)
+  --pipeline            Use pipelining instead of tensor parallelism

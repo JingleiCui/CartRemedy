@@ -46,13 +46,73 @@ _CHECKOUT_COMPLEX_RE = re.compile(r"\$|budget|cap|max|under|shipping|approval|co
 _CHECKOUT_CHANGE_RE = re.compile(r"\$|budget|cap|max|under|drop|remove|cancel|change|lower|raise|改为|改预算|降低|提高|上限|取消|不要", re.I)
 _AFTERCARE_INTENT_RE = re.compile(r"\b(?:exchange|return|refund|aftercare|cancel(?: order)?)\b|换货|退货|退款|售后|取消订单", re.I)
 _AFTERCARE_COMPLEX_RE = re.compile(r"\b(?:CR|ORD|ORDER)-[A-Z0-9]+\b|AR-\d{4}|out of stock|unavailable|original condition|fallback|policy|缺货|原状|退原款|政策|无货", re.I)
-_POLICY_READ_RE = re.compile(
-    r"\b(?:knowledge base|policy note|current policy|return window|search(?: our)? knowledge)\b|知识库|现行政策",
-    re.I,
-)
 _ORDER_REF_RE = re.compile(r"\b(?:CR|ORD|ORDER)-[A-Z0-9]+\b", re.I)
 _ANALYTICS_CATEGORY_RE = re.compile(r"\b(?:category|categories|by category)\b|类目|分类|按类别|各类", re.I)
 _ANALYTICS_TOTAL_RE = re.compile(r"\b(?:total\s+stock|overall\s+stock|total\s+inventory)\b|总库存|库存总数|总计库存", re.I)
+_NEGATED_WRITE_RE = re.compile(
+    r"(?:do not|don't|never|no)\s+(?:issue\s+)?(?:any\s+)?(?:refund|exchange|return|restock|buy|checkout|repric(?:e|ing)|change(?: the)? price)"
+    r"|不要(?:退款|换货|退货|补货|购买|调价|改价)|禁止(?:退款|换货|退货)",
+    re.I,
+)
+_WRITE_EXECUTE_RE = re.compile(
+    r"\b(?:please\s+)?(?:refund|exchange|return|cancel)\b.{0,48}\b(?:order|item|product|CR-|ORD-|AR-)"
+    r"|\b(?:i want|i need|please|apply for|process|issue|start)\b.{0,24}\b(?:a\s+|an\s+)?(?:refund|exchange|return)\b"
+    r"|\b(?:exchange|return|refund)\s+(?:AR-|CR-|ORD-)"
+    r"|\b(?:restock|replenish)\b"
+    r"|\b(?:change|set|update|adjust)\b.{0,24}\bprice\b"
+    r"|\b(?:buy|purchase|checkout|place(?: an)? order)\b"
+    r"|申请(?:退款|换货|退货)|帮我(?:退|换)|请(?:退款|换货)|补货|调价|改价|下单|结账|帮我买|我要买",
+    re.I,
+)
+_AMBIGUOUS_WRITE_RE = re.compile(
+    r"\b(?:refund|exchange|return|restock|repric(?:e|ing))\s+(?:that|this)\b"
+    r"|(?:退|换|补|改)\s*(?:那个|这个)",
+    re.I,
+)
+_DELIBERATIVE_RE = re.compile(
+    r"\b(?:analyze whether|whether we should|should we|do we need to)\b|是否应|要不要|该不该",
+    re.I,
+)
+_ANALYZE_RE = re.compile(r"\b(?:analyze|analysis|report|should we)\b|分析|是否应", re.I)
+_EXPLAIN_RE = re.compile(r"\b(?:summarize|summary|explain|describe)\b|总结|说明|解释", re.I)
+_QUERY_RE = re.compile(
+    r"\b(?:what|which|how|whether|search|compare|eligible|eligibility|policy|window|conditions?|status|check|show)\b"
+    r"|查询|资格|比较|是否|政策|库存",
+    re.I,
+)
+
+
+def classify_operation_intent(text: str) -> str:
+    """Classify query/explain/analyze/clarify/execute without an extra model call."""
+    if _AMBIGUOUS_REF_RE.search(text) and not extract_target_refs(text):
+        return "clarify"
+    if classify_effect_level(text) == "write":
+        return "execute"
+    if _ANALYZE_RE.search(text):
+        return "analyze"
+    if _EXPLAIN_RE.search(text):
+        return "explain"
+    if _QUERY_RE.search(text):
+        return "query"
+    return "query"
+
+
+def classify_effect_level(text: str) -> str:
+    """Return read, write, or ambiguous. Domain keywords alone never imply a write."""
+    stripped = _NEGATED_WRITE_RE.sub(" ", text)
+    if _DELIBERATIVE_RE.search(stripped) and not re.search(
+        r"\b(?:please|now|immediately)\b.{0,16}\b(?:change|set|update|refund|exchange|restock)\b",
+        stripped,
+        re.I,
+    ):
+        return "read"
+    if _WRITE_EXECUTE_RE.search(stripped):
+        return "write"
+    if _AMBIGUOUS_WRITE_RE.search(stripped) or (
+        _AMBIGUOUS_REF_RE.search(text) and _AFTERCARE_INTENT_RE.search(text)
+    ):
+        return "ambiguous"
+    return "read"
 
 
 def needs_structured_contract(text: str, principal, supported_actions: set[str], *, parent=None) -> list[str]:
@@ -76,21 +136,24 @@ def needs_structured_contract(text: str, principal, supported_actions: set[str],
         parent_is_checkout = bool(
             parent and any(isinstance(g.predicate, dict) and g.predicate.get("kind") == "checkout_bundle" for g in parent.goals)
         )
-        if (_CHECKOUT_INTENT_RE.search(text) and (_CHECKOUT_COMPLEX_RE.search(text) or len(refs) >= 2)) or (
-            parent_is_checkout and _CHECKOUT_CHANGE_RE.search(text)
-        ):
+        checkout_write = classify_effect_level(text) == "write"
+        if (
+            checkout_write
+            and _CHECKOUT_INTENT_RE.search(text)
+            and (_CHECKOUT_COMPLEX_RE.search(text) or len(refs) >= 2)
+        ) or (parent_is_checkout and _CHECKOUT_CHANGE_RE.search(text)):
             matched.append("checkout_bundle")
 
     if "aftercare_item" in available:
         parent_is_aftercare = bool(
             parent and any(isinstance(g.predicate, dict) and g.predicate.get("kind") == "aftercare_item" for g in parent.goals)
         )
-        policy_read = bool(_POLICY_READ_RE.search(text)) and not _ORDER_REF_RE.search(text) and not refs
-        if parent_is_aftercare or (
-            not policy_read
-            and _AFTERCARE_INTENT_RE.search(text)
+        aftercare_domain = bool(
+            _AFTERCARE_INTENT_RE.search(text)
             and (_AFTERCARE_COMPLEX_RE.search(text) or len(refs) >= 1)
-        ):
+        )
+        # Domain hit alone is not a write. Only explicit write effects enter the aftercare contract.
+        if parent_is_aftercare or (aftercare_domain and classify_effect_level(text) == "write"):
             matched.append("aftercare_item")
 
     return matched
