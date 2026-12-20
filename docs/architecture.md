@@ -73,8 +73,8 @@ T18 复用购物车事务和审批执行器，为 Agent 增加版本绑定的购
 | R1 真实 PG 两独立 Worker、SIGKILL/epoch=2 | 旧持有者拒写、接管终态 partial；恢复安全不等于业务成功。见 [T25 evidence](evidence/T25/README.md)。 |
 | R1 真实 Medusa 写后断点 | 库存11→19，远端写1次、恢复写0次，effect_unknown/manual_action_required，无虚假 receipt；不承诺分布式 exactly-once。见 [原始记录](evidence/T24/r1-medusa-crash.json)。 |
 | R2 库存语义规划 | 五个真实开发剧本含条件补货、修订、澄清、过期重规划；这一行描述历史 R2 的库存领域实证；e558d0e 已另有三个新领域实际原生候选证据，不能把早期其他历史业务自动视为同机制。见 [T22](evidence/T22/README.md)。 |
-| X2 Context 长目录 | 4轮、3工具、8668 input tokens、3次C2、严格通过、零库存写、Replay 200；一次开发成功，不将与旧 50176 的82.7%差异称为受控单因素收益。见 [原始记录](evidence/T22/x2-long-name.json)。 |
-| R5 真实同窗 compiler-only | 库存只读 2/2 vs 2/2，legacy 10912 vs harness 11980 input；不声称总体效率提升。见 [原始记录](evidence/T29/r5-strict-compiler-eval.json)。 |
+| X2 Context 长目录 | 4轮、3工具、8668 input tokens、3次C2、严格通过、零库存写、Replay 200；一次开发成功，不将与旧 50176 的82.7%差异称为受控单因素收益。见 [原始记录](evidence/T22/x2-long-name.public.json)。 |
+| R5 真实同窗 compiler-only | 库存只读 2/2 vs 2/2，legacy 10912 vs harness 11980 input；不声称总体效率提升。见 [原始记录](evidence/T29/r5-strict-compiler-eval.public.json)。 |
 | X4 工作台 | 已有实际 PG+外部 Worker+浏览器全宽 Lab、Context 非空图及实验记录；报告 112 passed, 2 skipped, 1 deselected, 1 warning。实测不同于全部跨领域评分通过，旧截图不替代新验收。见 [T26 evidence](evidence/T26/README.md)。 |
 
 历史六旗舰6/6、PG Retail 15/15、T19 custom-local τ-bench 1/5 对1/5、T29 SQLite 5/5 与 PG P1–P4 4/4 等仍按各自原配置报告，完整条件与记录见 tasks/evaluation。测试、真实模型、故障注入、隔离实验与浏览器验收的证据层次独立。
@@ -206,3 +206,5 @@ A1–A3 的联合评分、当前目标离线核验及 catalog Runner 接入有�
 本轮新增实际运行边界：9B 8K 短载压力1→2、空响应、swap delta 0，卸载压力回到1；27B 停在同环境 L0。F 新隔离 PG 249 passed、1 skipped、2 deselected，但共享/重复使用数据库产生2失败。API 关闭日志显示 Waiting for connections to close，用户报告最终 SIGKILL 137；源代码长连接无明确有界 graceful timeout、stop 顺序可能跳过剩余组件，需要真实复现和修复，不把相关性当唯一根因。公开 evidence 原有直接写入导致快照/日志包含个人路径与回环测试库凭据；此次引入本地 raw/公开精选分离及 staged guard，真实 probe 默认路径与脱敏发布仍需 Coding Agent 接入。不是商用部署证据。
 
 2026-12-20 工作区已接入：`cli.py` 为 uvicorn 设置 5s graceful timeout；`api.py` follow SSE 在 shutdown_event 置位后退出，事件读回上限 2s，lifespan 后台任务等待上限 3s；`scripts/run-local.sh stop` 在某一自管组件逾期后继续处理其余组件并返回非零。探针默认 raw 写到 `.cache/cartremedy/evidence/`。`scripts/run-isolated-tests.py` 为每次全套准备独立迁移的 R1/R4 测试库。修复前 SSE SIGTERM 未复现挂起；修复后四分支均优雅退出。已跟踪 raw 快照仍在 Git 中，解除跟踪需用户确认。
+
+2026-12-20 用户自行重启后：L0 压力 1、swap 0。27B 8K 空载 45s 后仍压力 2、active/peak 15.13 GB、swap +5334.56 MiB，已卸载。9B 8K 短载压力保持 1，但空响应，且当前 Ollama digest `5852b528…` 与锁定 `56671c2a…` 不符。正式 56/112 与自然语言产品门未跑。

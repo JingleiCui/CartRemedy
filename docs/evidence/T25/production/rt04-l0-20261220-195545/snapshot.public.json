@@ -1,0 +1,21 @@
+{
+  "task_id": "RT-04/L0",
+  "sampled_at": "2026-12-20T19:55:45+08:00",
+  "uptime": "up 12 mins after user reboot",
+  "pressure_level": "1",
+  "swapusage": "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)",
+  "memory_free_percentage": "72%",
+  "ollama_resident_count": 0,
+  "mlx_available": false,
+  "cartremedy_api_worker": 0,
+  "pg_container_present": true,
+  "pg_mem": "51.52MiB / 3.836GiB",
+  "new_environment_vs_prior_l0": {
+    "prior_uptime": "31 days",
+    "prior_swap_used_mib": 23185.56,
+    "current_swap_used_mib": 0.0
+  },
+  "raw_sha256": "6121e3427428022fb6caf308a60b723e9e36db8f66ad13195ead563a2d18f9d2",
+  "raw_path": ".cache/cartremedy/evidence/RT-04/l0-20261220-195545/snapshot.json",
+  "redaction": "process command lines, host inventory, home paths and DSN omitted"
+}

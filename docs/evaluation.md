@@ -58,7 +58,7 @@
 
 ## 7. 最新复核与严格验收（2ec7d25；覆盖前文冲突处）
 
-历史 [harness-v2-comparison.json](evidence/T29/harness-v2-comparison.json) 为宽松 smoke：脚本将 partial 且有非空答案判 passed；两策略各1 succeeded、1 waiting_user、2 partial；9260→10282 输入（+11.04%）、455→471 输出、24.748→25.613秒。不能推断严格业务成功率，不能自动采用候选。两组共享当前 intent/planner，不能当旧全栈与新全栈消融。保留原始文件及其当时 decision，不修改历史结果；在新报告和 UI 标明旧 scorer 版本及限制。H-INT-1等已暴露为 dev，不得再称未见。86 项 pytest 为开发者报告，不是模型任务成功率。
+历史 [harness-v2-comparison.json](evidence/T29/harness-v2-comparison.public.json) 为宽松 smoke：脚本将 partial 且有非空答案判 passed；两策略各1 succeeded、1 waiting_user、2 partial；9260→10282 输入（+11.04%）、455→471 输出、24.748→25.613秒。不能推断严格业务成功率，不能自动采用候选。两组共享当前 intent/planner，不能当旧全栈与新全栈消融。保留原始文件及其当时 decision，不修改历史结果；在新报告和 UI 标明旧 scorer 版本及限制。H-INT-1等已暴露为 dev，不得再称未见。86 项 pytest 为开发者报告，不是模型任务成功率。
 
 ### 7.1 严格 Scorer（独立于 Agent）
 
@@ -621,7 +621,7 @@ T23.1–4、T25-B.1–2 与 T28.3 可复用同一真实实验 evidence，避免�
 
 **2026-12-20 B1 剩余 host 与两尺寸。** 同库补齐 S5 缺政策/交付未知、S6 超期/已处理/他行独立、M4 过期回基价、M8 分页/partial/expired。首次 unknown 再批准 202 失败保留；修复后 409 且零新效果。两尺寸订单页无横溢。自然语言仍未跑，故 15 场景 verdict 不变。[remaining](evidence/T28/production/leaf-b1-cross-end-1797763220/remaining/oracle.json) · [m8fix](evidence/T28/production/leaf-b1-cross-end-1797763220/remaining-m8fix/oracle.json) · [browser](evidence/T28/production/leaf-b1-cross-end-1797763220/browser-remaining.json)
 
-**2026-12-20 C/D/E/F。** 9B 8K 短载加载前压力 1，加载中压力 2，swap 增量 0，空响应，资源门失败；同条件不重试，后续真实安全/业务/Lab/正式评测记 not_run。[9B](evidence/T29/production/leaf-9b-8k-preflight-1797763886/oracle.json)。27B 只读 L0：压力 1、swap 23185.56 MiB、Ollama 空、Mac 仍 up 31 天，同环境停在 L0，不加载 27B。[L0](evidence/T25/production/rt04-p01-snapshot-1797764100/snapshot.json)。正式 56/112 未跑。受影响回归：干净默认 `211 passed, 40 skipped, 1 deselected`；隔离 PG 清理后 `249 passed, 1 skipped, 2 deselected`。T28.2 真模型矩阵因资源门 deselect。历史 SHA 不变。T28.4 / T29.5 / T30.3 保持 Verifying。[F](evidence/T30/production/leaf-affected-regression-1797763915/f-summary.json)
+**2026-12-20 C/D/E/F。** 9B 8K 短载加载前压力 1，加载中压力 2，swap 增量 0，空响应，资源门失败；同条件不重试，后续真实安全/业务/Lab/正式评测记 not_run。[9B](evidence/T29/production/leaf-9b-8k-preflight-1797763886/oracle.json)。27B 只读 L0：压力 1、swap 23185.56 MiB、Ollama 空、Mac 仍 up 31 天，同环境停在 L0，不加载 27B。[L0](evidence/T25/production/rt04-p01-snapshot-1797764100/snapshot.public.json)。正式 56/112 未跑。受影响回归：干净默认 `211 passed, 40 skipped, 1 deselected`；隔离 PG 清理后 `249 passed, 1 skipped, 2 deselected`。T28.2 真模型矩阵因资源门 deselect。历史 SHA 不变。T28.4 / T29.5 / T30.3 保持 Verifying。[F](evidence/T30/production/leaf-affected-regression-1797763915/f-summary.json)
 
 
 ### 10.10 8d8a9c6 执行后受影响验收（不重开 A/B）
@@ -639,3 +639,5 @@ T23.1–4、T25-B.1–2 与 T28.3 可复用同一真实实验 evidence，避免�
 本轮 F 的实际前置证据：[新隔离 PG](evidence/T30/production/leaf-affected-regression-1797763915/full-pg-regression-after-isolation.log)、[污染共享库](evidence/T30/production/leaf-affected-regression-1797763915/full-pg-regression.log)、[同库复跑](evidence/T30/production/leaf-affected-regression-1797763915/full-pg-regression-skip-reason.log)。
 
 **2026-12-20 实测（HEAD `385eb6d` 工作区，未提交）：** 停机修复前未复现挂起，修复后无 SSE/单 SSE/双 SSE/排队任务四分支均在 10s 内以 143 退出、端口释放、无 SIGKILL；排队任务/job 不丢不重复，回执保持 0。隔离 runner 连续两次新 R1/R4 库均为 `265 passed, 2 deselected`；第一次实现曾因测试进程弹出 R1 URL 而 skip 1 项，失败保留。产物卫生测试通过；已跟踪 raw 仍待用户确认后解除跟踪。资源无新环境，L1 与 C/E 未跑。T30.3 仍不得因这三项单独标 Completed。[摘要](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/summary.public.json)
+
+**2026-12-20 重启后 L0/L1：** 用户自行重启后 L0 压力 1、swap 0、Ollama 空。27B 8K L1 在 45s 空载后压力 2、active/peak 15.13 GB、swap +5334.56 MiB，停止；后续层 not_run。[L0](evidence/T25/production/rt04-l0-20261220-195545/snapshot.public.json) · [L1](evidence/T25/production/rt04-l1-20261220-195553/summary.public.json)。卸载后 9B 8K 短载压力保持 1，但空响应且 digest 与锁定值不符，不记通过。[9B](evidence/T29/production/leaf-9b-8k-preflight-20261220-195720/oracle.public.json)。C/E 未跑。

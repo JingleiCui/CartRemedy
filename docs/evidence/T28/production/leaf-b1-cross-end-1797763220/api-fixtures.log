@@ -235,3 +235,6 @@ INFO:     127.0.0.1:59401 - "GET /merchant/listings?sku=AR-1302 HTTP/1.1" 200 OK
 INFO:     Shutting down
 INFO:     127.0.0.1:59585 - "GET /health/live HTTP/1.1" 200 OK
 INFO:     Waiting for connections to close. (CTRL+C to force quit)
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [84783]

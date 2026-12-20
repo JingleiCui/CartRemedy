@@ -1,0 +1,37 @@
+{
+  "task_id": "RT-04/L1",
+  "command": "uv run --locked python probes/rt04_p03_clean_27b.py .cache/cartremedy/evidence/RT-04/l1-20261220-195553",
+  "profile_id": "qwen3.8-27b-mlx-8k",
+  "digest": "07a3cb1eb266984ec45b625a4496a591cb6d20aae817ec187812bfea584cc655",
+  "context_window": 8192,
+  "mlx_lm": "0.32.2",
+  "mlx": "0.32.5",
+  "baseline": {
+    "pressure_level": 1,
+    "swap_used_mib": 0.0,
+    "memory_free_percentage": "72%",
+    "ollama_resident": []
+  },
+  "idle_immediate": {
+    "pressure_level": 2,
+    "memory_free_percentage": "41%",
+    "swap_used_mib": 0.0,
+    "active_bytes": 9016463984,
+    "peak_bytes": 9016463984
+  },
+  "idle_settled_45s": {
+    "pressure_level": 2,
+    "memory_free_percentage": "39%",
+    "swap_used_mib": 5334.56,
+    "swap_delta_mib": 5334.56,
+    "active_bytes": 15133588496,
+    "peak_bytes": 15133588496
+  },
+  "resource_stop": true,
+  "later_stages": "not_run",
+  "unloaded": true,
+  "after_unload_pressure": 1,
+  "raw_sha256": "44733bd64df492a3a61480e35b96825b2ea3239cb247fd2006412b839a9bee5e",
+  "raw_path": ".cache/cartremedy/evidence/RT-04/l1-20261220-195553/samples.jsonl",
+  "redaction": "home paths omitted"
+}

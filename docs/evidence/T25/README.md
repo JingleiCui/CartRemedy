@@ -16,5 +16,7 @@
 
 ## 2026-12-20 L0 只读快照
 
-- 同环境停在 L0，未加载 27B：[rt04-p01-snapshot-1797764100](production/rt04-p01-snapshot-1797764100/snapshot.json)
+- 同环境停在 L0，未加载 27B：[rt04-p01-snapshot-1797764100](production/rt04-p01-snapshot-1797764100/snapshot.public.json)
 - 历史 27B 8K 空载失败仍保留：[rt04-p03-clean-27b-1797754697](production/rt04-p03-clean-27b-1797754697/)
+- 用户重启后 L0 通过新环境门：[rt04-l0-20261220-195545](production/rt04-l0-20261220-195545/snapshot.public.json)
+- 重启后 27B 8K L1 空载压力 2 停止：[rt04-l1-20261220-195553](production/rt04-l1-20261220-195553/summary.public.json)

@@ -70,7 +70,7 @@
 | Context | 首轮 assemble_context、近期消息选择、_compact_history；没有逐请求来源 manifest 的完整证据 | [runtime/loop.py](https://github.com/JingleiCui/CartRemedy/blob/168d86b2ddadca5fe8096805d00bce2a4449066f/src/cartremedy/runtime/loop.py)、context.py assemble_context、worker.py |
 | Worker | 正常 PG API 已投递真实 job；heartbeat 失败仅 break，record/checkpoint/stage 不全受 job fence；取消 job 不等于取消实际执行 | [worker.py](https://github.com/JingleiCui/CartRemedy/blob/168d86b2ddadca5fe8096805d00bce2a4449066f/src/cartremedy/worker.py)、durable.py 274–297、governance.py 137–176/268–330 |
 | Medusa | operation_intent 已持久化，正常远端异常 readback 存在；新 Worker 恢复 intent 无 receipt 路径仍需证明 | [governance.py L341–539](https://github.com/JingleiCui/CartRemedy/blob/168d86b2ddadca5fe8096805d00bce2a4449066f/src/cartremedy/governance.py#L341-L539)、adapters/medusa.py |
-| Lab | 已支持 turn_started 业务快照隔离重跑；不是任意中间 checkpoint；真实探针未实际断言 fork 返回的库存，fork_status 字段取错 | [lab.py L138–290](https://github.com/JingleiCui/CartRemedy/blob/168d86b2ddadca5fe8096805d00bce2a4449066f/src/cartremedy/lab.py#L138-L290)、probes/t28_t29_affected_regression.py、[证据](evidence/T28/final-affected-regression.json) |
+| Lab | 已支持 turn_started 业务快照隔离重跑；不是任意中间 checkpoint；真实探针未实际断言 fork 返回的库存，fork_status 字段取错 | [lab.py L138–290](https://github.com/JingleiCui/CartRemedy/blob/168d86b2ddadca5fe8096805d00bce2a4449066f/src/cartremedy/lab.py#L138-L290)、probes/t28_t29_affected_regression.py、[证据](evidence/T28/final-affected-regression.public.json) |
 | 发布 | LICENSE 已有，NOTICES 与实际 commerce manifest 不一致；start-ui 前需准备/构建前端 | upstream/manifest.toml、THIRD_PARTY_NOTICES.md、apps/web.sh、scripts/run-local.sh |
 
 上述参考分为固定源码、固定设计文档、官方产品说明三类；没有证据表明复制任何一项就能使 CartRemedy 达到旗舰整体表现。实际策略收益由本轮新评测证明。既有上游研究记录如下，旧 CartRemedy 基线描述只作历史。

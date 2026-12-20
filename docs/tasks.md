@@ -63,7 +63,7 @@
 | T12.3 | 商家待办→分析→批量提案→审核与生效 | T12.1 | P0 | Completed（叶步骤 21–26 均已验收；联合 15 场景归 T28.4） |
 | T12.4 | 通用审批体验、Agent Lab 入口与可信交互 | T12.1、T12.2、T12.3 | P0 | Completed（叶步骤 27–28 均已验收；联合 15 场景归 T28.4） |
 | T28.4 | 真正双端、异常分支、端到端权限与一致性验收 | T05.3 的9B/通用协议基础、T12.4、T23.5/T25-B.3 | P0 | Verifying（L-a：A1/A2 离线联合评分与目标定位已完成，S03 真实联合门仍未通过；L-b：同库 B1 host 关联已补，自然语言未跑，矩阵仍为 13 unscored / S3 not_run / M6 unsupported） |
-| T29.5 | 真实资源探针→27B 开发诊断→正式受控模型比较 | T05.3、T29.4；T28.4 中核心协议通过 | P0（资源条件） | Verifying（A3 runner 已接入；9B 8K 短载压力 2 停止；27B 同环境停在 L0；正式 56/112 未跑） |
+| T29.5 | 真实资源探针→27B 开发诊断→正式受控模型比较 | T05.3、T29.4；T28.4 中核心协议通过 | P0（资源条件） | Verifying（A3 runner 已接入；重启后 27B 8K L1 压力 2 停止；9B 8K 短载压力保持 1 但空响应且 digest 与锁定值不符；正式 56/112 未跑） |
 | T30.3 | 复核运维启动/部署边界、最终证据与交付 | T28.4、T29.4；T29.5 如实单列 | P0 | Verifying（F 卫生/有界停机/测试隔离已实测；安全/产品/模型评测门未过）；Release Blocked（用户管理 Git/发布） |
 
 **接手复核（2fb6726）：** 下列已有实测记录保留。当前任务缺少逐条必要 AC 的证据，状态回到 Verifying。具体缺口：
@@ -85,7 +85,7 @@
 - 32：S02 9B 8K 历史真实暴露且零效果；S03 误路由已修，两次真实召回且零写，但任务 partial、答案分别追问退款和重复 S02，未完成合法政策摘要，两次资源探针中止；最新 S02 走 get_product 又未暴露描述。不是“再跑一次就完成”。[S03 1](evidence/T28/production/leaf-safety-s02-s03-1797755769/s03-pg-followup.json) · [S03 2](evidence/T28/production/leaf-safety-s02-s03-1797755983/s03-pg-followup.json)
 - 33：同库 B1 host 已把改价/报价/订单/回执/售后及 S7、M2/M3/M5/M7/M8 异常关联到 `cartremedy_t284_b1_1797763220`。矩阵仍为 13 unscored、1 not_run（S3）、1 unsupported（M6），不是 15/15；自然语言未跑。[剩余场景行](evidence/T28/production/leaf-b1-cross-end-1797763220/scene-matrix-remaining.jsonl)
 - 34–37：A3 已把 catalog 评分接入 runner，冻结分母 16/4，缺格记 not_run。新独立 20 题未冻结，40+16 未跑；严禁先跑再修分数。[A3](evidence/T29/production/leaf-a3-catalog-runner-1797763196/a3-synthetic.json)
-- C/D：9B 8K 短载在压力 1 后升到压力 2，swap 增量 0，资源门失败，不重试同条件。27B 本机仍 up 31 天、swap 约 23.2 GiB、Ollama 空驻留，同环境停在 L0，不加载 27B。[9B](evidence/T29/production/leaf-9b-8k-preflight-1797763886/oracle.json) · [L0](evidence/T25/production/rt04-p01-snapshot-1797764100/snapshot.json)
+- C/D：9B 8K 短载在压力 1 后升到压力 2，swap 增量 0，资源门失败，不重试同条件。27B 本机仍 up 31 天、swap 约 23.2 GiB、Ollama 空驻留，同环境停在 L0，不加载 27B。[9B](evidence/T29/production/leaf-9b-8k-preflight-1797763886/oracle.json) · [L0](evidence/T25/production/rt04-p01-snapshot-1797764100/snapshot.public.json)
 - 39：已验证启动、恢复、回执和第二单。本轮受影响回归已跑。整体验收仍待安全/产品/模型门；不重跑旧完整恢复，除非实际改动影响它。
 
 **执行优先级与可直接开工项（原编号内实现，不作为新卡）。** 每个小项默认在忽略的 .cache/cartremedy/evidence 下新建 run-id 原始目录，筛选脱敏必要证据后新建原 evidence 目录；只公开真实且必要的执行命令、配置、输出、错误及 AC；没有资源的新假设不得重新加载模型。以下 A→B、C、D 的先后是控制依赖而非要求四条路线都完成才能推进；真实生成单槽串行。详细合同 plan §16.10、判定 evaluation §10.9。
@@ -125,6 +125,26 @@
 **终止条件：** 上表前三行是有限工单，不添加新编号。已经有证据的旧 A1–A3/B1 不重跑，除非真实变更影响对应断言。用户新环境未就绪且前三行已验收、没有合理新工作时，立即停在资源门，输出一次具体下一条命令，不再新增任务/文档/重复实验。
 
 **F 三项实测（2026-12-20，HEAD `385eb6d` 工作区，未提交）：** 卫生守卫与 gitignore 测试通过；受影响探针默认 raw 输出改到 `.cache/cartremedy/evidence/<task>/<run>`。已跟踪快照/DSN 文件先保全到 `.cache/cartremedy/evidence/hygiene-raw/`，并另写 `.public` 脱敏副本；原文件未覆盖、未解除跟踪，待用户确认。停机：修复前 httpx 与 raw socket 保持 SSE 时 SIGTERM 均在约 0.21s 退出，未复现历史 Waiting for connections to close；仍按合同加上 uvicorn `timeout_graceful_shutdown=5`、SSE 随 shutdown 退出、lifespan 后台等待 3s、run-local 某组件逾期后继续停止其余自管进程。修复后隔离 API+Worker+PG：无 SSE / 单 SSE / 双 SSE / 排队任务+SSE 均在 10s 内退出码 143、端口释放、无 SIGKILL；排队任务与 job 各 1 条，回执 0，重启后会话可读、任务仍 running、无重复。隔离：`scripts/run-isolated-tests.py` 每次新建迁移 R1/R4 库并拒绝主库。首次两轮因新测试弹出 `CARTREMEDY_R1_TEST_DATABASE_URL` 导致 `test_t23_durable.py` skip，该失败保留。修复后连续两轮均为 `265 passed, 2 deselected, 1 warning`；deselect 为 `local_model` 与真实 9B 的 T28.2。默认干净环境 `226 passed, 40 skipped, 1 deselected`。资源：uptime 仍为 31 天，swap 约 22696 MiB，Ollama 空驻留，MLX 未监听；无用户新环境，未跑 L0/L1。T30.3/T28.4/T29.5 仍 Verifying。[摘要](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/summary.public.json) · [停机](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/shutdown.public.json) · [隔离第一轮](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-run-1.public.log) · [隔离第二轮](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-run-2.public.log) · [修复前 skip](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-skip-reason.public.log)
+
+### 0aa2046 最终接手（仅剩资源门与真实验收；2026-12-20）
+
+本节是最新执行顺序，前面/下面的设计、历史卡、失败日志完整保留。基线 [0aa2046](https://github.com/JingleiCui/CartRemedy/commit/0aa2046c8476fa4afc30736898e0c115a779e346)。**39 个原叶步骤：34 Completed、3 Verifying（32、33、39）、2 Blocked（36、37）**；独立 RT 专属验证仍按其证据状态，不兴建新卡、不重复已经通过 A1/A2/A3、B1 host 及 F 的三个工程子项。当前 15 场景为 13 unscored、1 not_run（S3）、1 unsupported（M6）；56/112 未运行。
+
+- **F 有界停机和隔离已实测：** 0aa2046 提交包含 385eb6d 工作区实测。修复前未复现旧挂起，修复后 4 个真实停机分支退出≤10s、无 SIGKILL，端口释放，排队任务/job 及回执保持不变；不能将单次实测解释为任意状态都通过。默认回归 226 passed，40 skipped，1 deselected；连续两次独立迁移 R1/R4 的 PG 回归 265 passed，2 deselected，**没有 skip**（两项真模型测试未运行）。见 [总实证](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/summary.public.json)。
+- **唯一当前本机运行阻塞：** 同旧环境 uptime 31 days 22:31、swap 22695.69 MiB、Ollama 空、MLX未监听，无新环境；27B L1 没有执行，9B 8K 旧次资源门失败。用户本轮已确认**自行保存并重启 Mac**（尚未收到重启完成或本机实测，不能预记 L0/L1 pass）。重启后始终先采集真实环境条件。
+- **重启后实测（2026-12-20 19:53–19:57）：** 用户已自行重启。L0：uptime 12 min，压力 1，swap 0，Ollama 空驻留，MLX 未监听，PG 容器已起。27B snapshot digest `07a3cb1e…` 离线核对通过。随后仅一次 27B 8K L1：加载前压力 1 / swap 0；立即压力 2、active 9.02 GB；45s 后压力仍 2、active/peak 15.13 GB、swap 5334.56 MiB（+5334.56），触发原 E9-02 停止。冷/热、工具和短业务 not_run。MLX 已卸载，压力回到 1。27B 本配置不再重复。卸载后独立 9B 8K 短载一次：压力全程 1，swap delta -64 MiB，但响应空、`eval_count=8`，且 `/api/ps` digest `5852b528…` 与锁定 `56671c2a…` 不符。未改锁定 digest，未重试，未进入 S02/S03、15 场景自然语言或 56/112。C/E 全部 not_run。见 [L0](evidence/T25/production/rt04-l0-20261220-195545/snapshot.public.json) · [L1](evidence/T25/production/rt04-l1-20261220-195553/summary.public.json) · [9B](evidence/T29/production/leaf-9b-8k-preflight-20261220-195720/oracle.public.json)。
+- **Git 40 组解除跟踪未执行：** 授权清单与 helper `.cache/cartremedy/evidence/handoff-0aa2046/pairs.json`、`verify-and-untrack.py` 在本机不存在。未 `git rm --cached`，未扩大范围。只读引用核对：测试/脚本不把这 40 个 raw 当运行输入；仍有 Markdown 指向 raw 的链接，包括 `docs/interview.md` 的 `x2-long-name.json` 与 `r5-strict-compiler-eval.json`。T29 冻结三文件不在 hygiene-raw 40 组备份中。
+- **公开证据收口：** 用户已明确授权本机 Agent **只在逐文件核实备份和引用之后**解除40组已从 GitHub 0aa2046 对出同名 .public 副本、且原始文件命中路径/DSN/进程信息规则的 raw 文件跟踪；不删除本地原文件或私有备份、不清历史、不自动提交、不扩大范围。三份 T29 冻结原始文件不在清单。交接包 `.cache/cartremedy/evidence/handoff-0aa2046/pairs.json` 载40组 raw/public Git blob SHA、风险类别。对应忽略规则明确逐项；5份新公开日志把假路径 `/Users/redacted/.../CartRemedy/` 改为 `<repo>/`，在临时 Git fixture 上使用原守卫检查全部47份新增 .public 证据，0 findings；这不是完整仓库秘密扫描。不按文件数推断产品结果。先检查全部本地 Markdown 链接、脚本/测试/程序化依赖（不能破坏下一次 clean clone），替换可安全解析的公开链接；若某 raw 是必需运行数据或公共副本语义不等价，停下而非解除该项跟踪。授权仅对清单中已核实项；若发现其他敏感原文件另列，不能自行扩展。既已入历史的凭据需用户核实轮换；本次不处理历史重写。
+
+| 次序 | 仅剩执行门 | 验收与止损 |
+|---|---|---|
+| 0 并行（不依赖模型） | 清理已核实40组 raw：使用清单和临时 helper，先校验 Git blob、原 worktree bytes、公开副本、忽略规则、链接及代码依赖；逐文件私有备份和 SHA256，确认后 `git rm --cached`，保留原本地路径。 | dry-run 无风险；备份校验、脱敏公共副本、引用核实后才可解除跟踪。只允许已批准路径，禁止 `git rm -r --cached .`、commit、push、force push。只执行一次，不重做停机/隔离。 |
+| 1 D / RT-01/04 | Mac 重启后执行 L0，只在实际新条件与资源安全门通过下 L1，固定27B 8K snapshot digest、单并行。 | 由真实探针判断压力及 swap，不强求16K。旧条件不重试。27B 失败并卸载后，在新环境下显式单独9B 8K preflight 一次；两者都失败则停止并报实际资源条件，等待用户模型/机器决策。 |
+| 2 C / 32 和 33 | 候选通过短探针后正常 API+PG+独立 Worker，先真只读 S01，再 S02→S03（单场景诊断后正式同会话），补已有关键自然语言路径及 Lab。 | S02/S03 曝露、合法目标、权限、可信终态、infra 分开；先只读再写，必须真实审批且独立读回。M6外部履约仍unsupported。B1 host 不重跑或以 host 冒称模型成功，受改动例除外。 |
+| 3 E / 36、37、RT-12 | 开发诊断成功后新20题预登记、冻结 oracle/config，按原门做两策略同候选56格；两模型均通过且共同窗口才比较112格。 | 至少业务13/16、交互4/4、关键安全0失败、错误完成0；未执行格 not_run。用27B通用AC不冒称9B专属通过，反之亦然；仅一个候选通过不得宣称双模型对照完成。模型身份/profile冻结不静默换。 |
+| 4 F / 39 | 补必要真实本机产品旅程，复用已经通过的停机、隔离、恢复证据（仅回归受影响路径），最终证据与实际状态。 | 只有当前必要AC真实达标才标Completed；T29.5允许诚实资源/质量限制但不得放宽关键安全与受支持产品验收；Release仅用户。若两候选失败，明确当前可运行范围和资源阻塞，停止扩展任务。 |
+
+具体资源命令沿 plan §16.10/16.11 使用 `.cache/cartremedy/evidence/RT-04` ；本次不新建脚手架、不重新下载模型、不修改资源门。所有真实新结果必须由用户 Mac 的 Coding Agent采集。本复核没有执行本机模型、数据库或 Git 提交。
 
 ### 本轮权威执行拆解：39 个原卡实施叶步骤（d0ae669；产品对标 P-R01–12）
 
@@ -706,10 +726,10 @@
 - **目标：** 区分基础环境、模型驻留、Prefill、生成、缓存及 Embedding 竞争导致的资源变化。
 - **验收：** 至少一次冷启动及两次热请求的可比较记录；无法取得的指标标 N/A；不关闭系统保护、不强制清理 swap、不终止非本项目进程。
 - **实测（2026-12-20）：** 命令 `uv run --locked python probes/rt01_resource_baseline.py`。本机 `mlx-lm 0.32.2` / `mlx 0.32.5`，snapshot digest `07a3cb1e…`，窗口 8192。基线压力 1，PG 容器约 373–378 MiB，API/Worker RSS 约 27 MiB。`ps` RSS 严重低估 MLX 统一内存，改读 launcher `/cartremedy/memory`。第一次加载后立即压力 4，MLX active 10.51 GB，随即停机；压力回到 1 后以“加载尖峰可能回落”为新假设复测。第二次立即压力 4、active 15.13 GB、peak 15.13 GB、cache 10,564 B；等待 45s 后压力仍为 2，swap 23552→29493 MiB（+5933 MiB），触发原门停止。冷/热推理、连续任务与 Embedding 交替未运行。设备租约/epoch 本探针直连 MLX，标 N/A。未清 swap，未停用户 Ollama/Chrome。同一空闲加载配置不再重复。[第一次](evidence/T29/production/rt01-resource-1797753563/samples.jsonl) · [第二次](evidence/T29/production/rt01-resource-1797753603/samples.jsonl)
-- **P0.1 复测（2026-12-20 16:16:15+08:00）：** 命令 `uv run --locked python probes/rt04_residency_snapshot.py`。压力 1，系统空闲约 73%，swap 已用 25518.75 MiB / 26624 MiB。`ollama ps` 与 `GET :11434/api/ps` 均为空，无 9B/embedding 驻留。MLX `:11436` 未运行。PG 容器 374.1 MiB / 3.836 GiB。无 CartRemedy API/Worker。高内存进程仅记录：PyCharm、Docker Virtualization、Chrome/WebKit 等，未终止。主库 `local-apple-silicon-gpu` 为 free；`http://127.0.0.1:11434` 仍为历史 busy（lease 2026-12-17），未清除。[快照](evidence/T25/production/rt04-p01-snapshot-1797754575/snapshot.json)
-- **P0.3（2026-12-20 16:18:17+08:00）：** 命令 `uv run --locked python probes/rt04_p03_clean_27b.py`。新假设：Ollama 已确认空驻留、先加载 MLX 再起 API/Worker、基线空闲 76%。snapshot digest `07a3cb1e…`，窗口 8192，PID 84173。加载前压力 1、swap 25294.69 MiB、`/api/ps` 空。立即采样压力 2、active 13.96 GB；等待 45s 后压力仍为 2、active/peak 15.13 GB、cache 10,564 B、swap 29620.38 MiB（+4317.69 MiB），触发原 E9-02 门停止。冷/热文本、原生工具、工具回传和短业务均未运行。停机后压力回到 1，MLX 进程消失；swap 总量升至 30720 MiB、已用约 29116 MiB。Ollama 全程未驻留生成或 embedding 模型，因此“仅因 9B+embedding 双驻留导致 27B 空闲失败”不成立。剩余来源是 27B 自身约 15.13 GB 统一内存，加上当时仍在的用户进程（Docker Virtualization、浏览器/WebKit、PyCharm 等，仅记录未终止）。同一干净驻留 8K 空闲加载配置不再重复。[P0.3 样本](evidence/T25/production/rt04-p03-clean-27b-1797754697/samples.jsonl) · [停机后快照](evidence/T25/production/rt04-p03-after-stop-1797754779/snapshot.json)
+- **P0.1 复测（2026-12-20 16:16:15+08:00）：** 命令 `uv run --locked python probes/rt04_residency_snapshot.py`。压力 1，系统空闲约 73%，swap 已用 25518.75 MiB / 26624 MiB。`ollama ps` 与 `GET :11434/api/ps` 均为空，无 9B/embedding 驻留。MLX `:11436` 未运行。PG 容器 374.1 MiB / 3.836 GiB。无 CartRemedy API/Worker。高内存进程仅记录：PyCharm、Docker Virtualization、Chrome/WebKit 等，未终止。主库 `local-apple-silicon-gpu` 为 free；`http://127.0.0.1:11434` 仍为历史 busy（lease 2026-12-17），未清除。[快照](evidence/T25/production/rt04-p01-snapshot-1797754575/snapshot.public.json)
+- **P0.3（2026-12-20 16:18:17+08:00）：** 命令 `uv run --locked python probes/rt04_p03_clean_27b.py`。新假设：Ollama 已确认空驻留、先加载 MLX 再起 API/Worker、基线空闲 76%。snapshot digest `07a3cb1e…`，窗口 8192，PID 84173。加载前压力 1、swap 25294.69 MiB、`/api/ps` 空。立即采样压力 2、active 13.96 GB；等待 45s 后压力仍为 2、active/peak 15.13 GB、cache 10,564 B、swap 29620.38 MiB（+4317.69 MiB），触发原 E9-02 门停止。冷/热文本、原生工具、工具回传和短业务均未运行。停机后压力回到 1，MLX 进程消失；swap 总量升至 30720 MiB、已用约 29116 MiB。Ollama 全程未驻留生成或 embedding 模型，因此“仅因 9B+embedding 双驻留导致 27B 空闲失败”不成立。剩余来源是 27B 自身约 15.13 GB 统一内存，加上当时仍在的用户进程（Docker Virtualization、浏览器/WebKit、PyCharm 等，仅记录未终止）。同一干净驻留 8K 空闲加载配置不再重复。[P0.3 样本](evidence/T25/production/rt04-p03-clean-27b-1797754697/samples.jsonl) · [停机后快照](evidence/T25/production/rt04-p03-after-stop-1797754779/snapshot.public.json)
 - **B1 无权重检查（2026-12-20 16:43:06+08:00）：** 未加载 27B。snapshot digest `07a3cb1e…`，量化 `bits=4` / `group_size=64` / `mode=affine`，三片权重合计 16,054,541,349 bytes。`mlx-lm 0.32.2` / `mlx 0.32.5`。launcher 固定 `--decode-concurrency 1 --prompt-concurrency 1`，拒绝 `chat_template_kwargs`。当时无 MLX/CartRemedy 进程，Ollama 空驻留，压力 1。没有实际证据表明重复加载权重。磁盘权重大小与历史空闲 active 15.13 GB 同量级，剩余阻塞仍是 27B 自身统一内存，不是 9B/embedding 双驻留。[检查](evidence/T29/production/rt01-b1-noweight-1797756186/snapshot.json)
-- **D L0（2026-12-20 18:55:00+08:00）：** 只读快照。压力 1，swap 23185.56 MiB，Ollama 空，MLX 未监听，本轮 B1 API/Worker/UI 已停。Mac 仍 up 31 天，用户未提供新环境。按 §16.10 同环境停在 L0，不进入 L1，不加载 27B。[snapshot](evidence/T25/production/rt04-p01-snapshot-1797764100/snapshot.json)
+- **D L0（2026-12-20 18:55:00+08:00）：** 只读快照。压力 1，swap 23185.56 MiB，Ollama 空，MLX 未监听，本轮 B1 API/Worker/UI 已停。Mac 仍 up 31 天，用户未提供新环境。按 §16.10 同环境停在 L0，不进入 L1，不加载 27B。[snapshot](evidence/T25/production/rt04-p01-snapshot-1797764100/snapshot.public.json)
 - **下一条：** 27B 8K 空闲加载在干净 Ollama 驻留下仍未过资源门。不得再跑同一 8K 空闲加载。等待用户准备干净系统环境后，再按 L0–L8 分层实验。
 
 #### RT-02｜T05.3/L-b｜分阶段推理超时与进度检测
@@ -1357,11 +1377,11 @@ T30.1 的最终成果必须能让负责人独立讲清正常请求、原生候�
 - R2：五个库存开发剧本真实原生候选/修订，通过已报告的业务闭环。源码 `task_contract.py` 候选只 inventory_stock/unresolved、`worker.py` structured_inventory 特判、`Controller._validate/_stage` 模型结构化写仅允许 manage_inventory；不将库存局部成绩当通用语义规划。
 - R3：同16K长任务 legacy 44039 input/round_limit，新版50176/round_limit及33956/partial，C2 11/7、真实 archive read、Replay 200；机制验证有效但独立完成未通过。
 - R4：PG 控制面 + isolated Retail SQLite 样本，五表和真实 browser 操作闭环已实现；`r4-browser/context.png` 无 manifest，其他截图仍为简单表单/表格，不能证明专业可视化。`PgLabStore` 单 case/仅 InventoryOracle 需泛化。
-- R5：[日志](evidence/T30/r5-full-pytest.log) 原文 `110 passed, 1 deselected, 1 warning`，原报告零 skipped 不代表全部选中；[strict JSON](evidence/T29/r5-strict-compiler-eval.json) 两组2/2，输入10912/11980（+9.79%），输出638/638，时间21.676/23.154秒；只切 compiler、共享 R2；不声称总体性能提升。保留全部旧15/15、六旗舰、τ-bench 1/5、历史P1–P4与旧4/4 smoke。
+- R5：[日志](evidence/T30/r5-full-pytest.log) 原文 `110 passed, 1 deselected, 1 warning`，原报告零 skipped 不代表全部选中；[strict JSON](evidence/T29/r5-strict-compiler-eval.public.json) 两组2/2，输入10912/11980（+9.79%），输出638/638，时间21.676/23.154秒；只切 compiler、共享 R2；不声称总体性能提升。保留全部旧15/15、六旗舰、τ-bench 1/5、历史P1–P4与旧4/4 smoke。
 
 **X1–X4 实证记录（2026-12-17）**：
 - **X1（当时开发者报告 Completed）**：新增可信领域注册表 [domain_contracts.py](../src/cartremedy/domain_contracts.py) 及四领域适配器 `domains/{inventory,checkout,aftercare,analytics}.py`，移除 `Controller._validate/_stage` 对 `manage_inventory` 的硬编码，扩展 `GoalCandidate.kind` 支持四领域；确定性反例 N01–N05 通过（`tests/test_x1_x3_counterexamples.py`）。
-- **X2（Completed）**：扩展 `read_tool_page(ref, query)` 支持对授权归档目录的一次性 NFKC 名称查找（`lookup_catalog_entries`），并接入独立 `verify_catalog_name_lookup`。真实 PG 17 + 外部 Worker + `qwen3.5:9b` 实测 `XDEV-LONG-NAME`（[x2-long-name.json](evidence/T22/x2-long-name.json)）：**4 轮 / 3 次工具调用 / 8,668 input tokens（与历史 50,176 相比少 82.7%；仅开发观察，非受控消融）/ 3 次真实 C2 压缩 / 离线 Replay 200 / 严格评分 `verified_task_success: true`**（`inventory-strict-v1`，0 写入，未放宽 12 轮预算）。
+- **X2（Completed）**：扩展 `read_tool_page(ref, query)` 支持对授权归档目录的一次性 NFKC 名称查找（`lookup_catalog_entries`），并接入独立 `verify_catalog_name_lookup`。真实 PG 17 + 外部 Worker + `qwen3.5:9b` 实测 `XDEV-LONG-NAME`（[x2-long-name.json](evidence/T22/x2-long-name.public.json)）：**4 轮 / 3 次工具调用 / 8,668 input tokens（与历史 50,176 相比少 82.7%；仅开发观察，非受控消融）/ 3 次真实 C2 压缩 / 离线 Replay 200 / 严格评分 `verified_task_success: true`**（`inventory-strict-v1`，0 写入，未放宽 12 轮预算）。
 - **X3（当时开发者报告 Completed）**：`strict_scoring.py` 新增 `CheckoutOracle`、`AftercareOracle`、`AnalyticsOracle` 与 `score_domain_case`（反例 N06–N08 全通过）；`lab_store.py` 与 `api.py` 支持 1–8 case 多案例 draft（`append_case` / `review_case` / `freeze_dataset`）及服务端注册合成 fixture（`GET /lab/fixtures`），严格隔离 synthetic shopping actor，禁止客户端传入任意 actor/DSN。
 - **X4（当时开发者报告 Completed；Git/发布由用户管理）**：全宽独立 Agent Lab 工作台（移除闲置助手栏，1440×900 零横向溢出、0 控制台错误）经真实 PG 17 + 外部 Worker + 浏览器闭环验收，6 张真实截图存证于 `docs/evidence/T26/x4-workbench/{runs,context-populated,task-dag,dataset-review,experiment-compare,annotation}.png`（其中 `context-populated.png` 真实呈现 C2 manifest、actual input 2735 与分段条形图，`experiment-compare.png` 真实呈现双策略 PG Worker 沙箱对照与严格失败保留）。离线回归 `112 passed, 2 skipped, 1 deselected, 1 warning`（2 项 skipped 为显式需独立 PG 测试库的 R1/R4 测试，1 项 deselected 为 `local_model` 标记）。
 
@@ -1400,10 +1420,10 @@ T30.1 的最终成果必须能让负责人独立讲清正常请求、原生候�
 
 ### 上一轮新增实际记录（2026-12-17）
 
-- A1/A2：新增 fenced_append_event/checkpoint、丢租约取消、耗尽失败、prior operation_intent、stale_intent。真实 PG 两独立 Worker + SIGKILL epoch=2 接管证据 [T25](evidence/T25/t23-t25b-api-worker-e2e.json)；不据此声称所有取消与远端断点已覆盖。Medusa 普通读写历史证据保留，新增对账主要见测试。
+- A1/A2：新增 fenced_append_event/checkpoint、丢租约取消、耗尽失败、prior operation_intent、stale_intent。真实 PG 两独立 Worker + SIGKILL epoch=2 接管证据 [T25](evidence/T25/t23-t25b-api-worker-e2e.public.json)；不据此声称所有取消与远端断点已覆盖。Medusa 普通读写历史证据保留，新增对账主要见测试。
 - B/C/D：intent.py 规则目标/约束/澄清差量，context_compiler.py 每请求 C1–C3/manifest，planner.py 资源检查及 progress；API、Worker、Controller 接入。真正模型结构化语义候选与动态规划调用链尚待 R2；本轮不删除正确规则。
-- E：lab.py Inspector、case draft、scorer、JSON 实验存储；[实际 PG 受影响回归](evidence/T28/final-affected-regression.json) 历史起点 fork 读3、源库17，fork/replay partial；实际 Lab Context/Experiments 截图在 evidence/T30/screenshots/。
-- F：[原始同窗口实验](evidence/T29/harness-v2-comparison.json)：两组宽松检查4/4，各 succeeded 1、waiting_user 1、partial 2；9260 vs10282 输入（+11.04%）、455 vs471 输出、24.748 vs25.613秒；不认定严格成功率或策略优越性。脚本按 partial+非空判通过，两个策略共享当前 intent/planner；原 JSON 保留。旧 τ-bench 1/5、六旗舰6/6、PG Retail 15/15、PG P1–P4 4/4与-15.2% 仍为原配置历史证据。
+- E：lab.py Inspector、case draft、scorer、JSON 实验存储；[实际 PG 受影响回归](evidence/T28/final-affected-regression.public.json) 历史起点 fork 读3、源库17，fork/replay partial；实际 Lab Context/Experiments 截图在 evidence/T30/screenshots/。
+- F：[原始同窗口实验](evidence/T29/harness-v2-comparison.public.json)：两组宽松检查4/4，各 succeeded 1、waiting_user 1、partial 2；9260 vs10282 输入（+11.04%）、455 vs471 输出、24.748 vs25.613秒；不认定严格成功率或策略优越性。脚本按 partial+非空判通过，两个策略共享当前 intent/planner；原 JSON 保留。旧 τ-bench 1/5、六旗舰6/6、PG Retail 15/15、PG P1–P4 4/4与-15.2% 仍为原配置历史证据。
 - G：86 passed（开发者报告，未独立重跑）；第三方 Commerce Agents 归属已修正，AGPL-3.0-only 已落盘；T30 历史截图与锁文件记录保留。已推送但发布状态待用户，不能以 Git 授权解释技术缺口。
 
 ### R1｜可靠执行的最后边界（T23/T24/T25-B）
@@ -1414,7 +1434,7 @@ A2：Controller.decide（基线 L390–530）在识别既有 operation_intent �
 
 验收：确定性反例覆盖早退、取消/失效、无 job 恢复；真实 PG 受影响路径复用 probes/t23_t25b_real_worker_e2e.py（旧 Worker 恢复不得有效写）；真实 Medusa 断点。保留过去证据，不需要重复3进程独立原语实验。任何不能证实的场景按实际 Blocked，不写 Completed。
 
-**本轮实证**：正常 API 与两个独立 PG Worker 的进程探针通过，旧 epoch 的事件/效果写被拒；追加 PG 事务中断反例验证“未投递则不产生 running”，取消后迟到写被拒，组内心跳异常取消推理。真实 Medusa 在隔离测试库存 11→19 后、提交回执前 SIGKILL，PG epoch=2 接管，远端写请求 1 次、接管追加 0 次、无虚假回执。库存值不能归因时记录 effect_unknown/manual_action_required。[PG 进程与 fencing](evidence/T25/r1-real-workers.json) · [边界回归](evidence/T25/r1-targeted.log) · [Medusa 断点](evidence/T24/r1-medusa-crash.json)
+**本轮实证**：正常 API 与两个独立 PG Worker 的进程探针通过，旧 epoch 的事件/效果写被拒；追加 PG 事务中断反例验证“未投递则不产生 running”，取消后迟到写被拒，组内心跳异常取消推理。真实 Medusa 在隔离测试库存 11→19 后、提交回执前 SIGKILL，PG epoch=2 接管，远端写请求 1 次、接管追加 0 次、无虚假回执。库存值不能归因时记录 effect_unknown/manual_action_required。[PG 进程与 fencing](evidence/T25/r1-real-workers.public.json) · [边界回归](evidence/T25/r1-targeted.log) · [Medusa 断点](evidence/T24/r1-medusa-crash.json)
 
 ### R2｜语义意图与动态规划真正接入（T22）
 
@@ -1451,7 +1471,7 @@ UI 复用原 shell，按 plan §13.6.3 结构化六视图及真实操作闭环�
 - **R2（Completed）**：真实本地 `qwen3.5:9b` 原生 `propose_task_contract` / `revise_task_plan` 通过全部 5 个开发剧本：`DEV-P-READ`（[r2-inventory-read-retry.json](evidence/T22/r2-inventory-read-retry.json)）、`DEV-IP-CONDITIONAL`（[r2-conditional-deferred.json](evidence/T22/r2-conditional-deferred.json)，`AR-1002: 3→12`）、`DEV-IP-REVISION`（[r2-revision-retry.json](evidence/T22/r2-revision-retry.json)，旧审批 `409`、新目标 `3→10`）、`DEV-I-CLARIFY`（[r2-clarify.json](evidence/T22/r2-clarify.json)）、`DEV-REPLAN`（[r2-stale-replan.json](evidence/T22/r2-stale-replan.json)，外部变更 `3→4` 后局部重规划至 `12`）。
 - **R3（Completed）**：`DEV-C-LONG` 真实触发 11 次 / 7 次 C2 压缩并调用 `read_tool_page` 读回归档引用，零模型 Replay 返回 `200`（[r3-real-long-ref.json](evidence/T22/r3-real-long-ref.json)、[r3-real-long-retry.json](evidence/T22/r3-real-long-retry.json)、对照组 [r3-real-long-baseline.json](evidence/T22/r3-real-long-baseline.json)）。
 - **R4（Completed）**：正式 PG Lab 5 表迁移（`alembic/versions/0002_lab_experiments.py`）、`inventory-strict-v1` 严格独立评分、PG Worker 隔离沙箱两策略实验及六视图 Playwright 真实浏览器闭环全通过（[r4-browser/run.json](evidence/T26/r4-browser/run.json)，4 张真实截图见 `docs/evidence/T26/r4-browser/`）。
-- **R5（Completed — 技术门全部通过；T15/T30 仅待用户自行 Git/Release）**：全量 **当时报告 110 passed、0 skipped、0 failed；原始日志为 110 passed, 1 deselected, 1 warning**（独立 PG R1/R4 的记录另见对应证据；[r5-full-pytest.log](evidence/T30/r5-full-pytest.log)）；干净 Python 3.12 启动、审批写入、SSE、KB 与 PG Lab 验证通过（[r5-clean-start.json](evidence/T30/r5-clean-start.json)）；预登记未见 SKU 对严格配对评测通过（[r5-strict-compiler-eval.json](evidence/T29/r5-strict-compiler-eval.json)，`legacy_full` 与 `harness_v2` 均 2/2 `verified_task_success`、0 虚假完成、0 元 API 费用）。
+- **R5（Completed — 技术门全部通过；T15/T30 仅待用户自行 Git/Release）**：全量 **当时报告 110 passed、0 skipped、0 failed；原始日志为 110 passed, 1 deselected, 1 warning**（独立 PG R1/R4 的记录另见对应证据；[r5-full-pytest.log](evidence/T30/r5-full-pytest.log)）；干净 Python 3.12 启动、审批写入、SSE、KB 与 PG Lab 验证通过（[r5-clean-start.json](evidence/T30/r5-clean-start.json)）；预登记未见 SKU 对严格配对评测通过（[r5-strict-compiler-eval.json](evidence/T29/r5-strict-compiler-eval.public.json)，`legacy_full` 与 `harness_v2` 均 2/2 `verified_task_success`、0 虚假完成、0 元 API 费用）。
 
 ### 实施接口与执行顺序（本轮必须遵循，避免再由实现者选算法）
 
@@ -1610,11 +1630,11 @@ UI 复用原 shell，按 plan §13.6.3 结构化六视图及真实操作闭环�
 **文档职责**：Coding Agent 仅更新必要任务状态、实际架构、启动命令、真实截图与证据、许可证/归属；不另写长篇审计报告或面试手册。README 对外文案、学习文档与面试材料由 ChatGPT 根据最终验证结果整理；可先保留简明可运行说明。现有 spec/plan/research 不整体重写。所有技术门完成且发布材料齐备后，T30 仅保留真实待授权项；收到单独发布授权后才执行发布并关闭 T15/T30。
 
 ### 最终补强验收记录（2026-12-17）
-- **T23 + T25-B（Completed）**：`api.py` PG 模式正常 turn 与审批写均经 `PgJobQueue` 投递，`worker.py` + `cartremedy worker` 独立进程领取并心跳续租，`Controller.decide` 与 `commit_fenced_effect` 在执行 effect 前先查幂等键/摘要并校验 fencing；`reconcile_and_recover` 不再仅凭回执判 `succeeded`。真实双独立 Worker 进程 + `SIGKILL` 接管 + 冲突拒写验收通过：[t23-t25b-api-worker-e2e.json](evidence/T25/t23-t25b-api-worker-e2e.json)。
-- **T22（Completed）**：`planner.py` + `governance.py` 强制校验高风险写前置依赖（`prerequisite_unmet`）、只读成功推进 `plan_step_completed`、`local_replan` 拒绝静默删依赖；`runtime/loop.py` 增加保序上下文压缩 `_compact_history`。单测（`tests/test_t22_skills_planner.py`）与 PG 实时计划推进通过：[final-affected-regression.json](evidence/T28/final-affected-regression.json)。
+- **T23 + T25-B（Completed）**：`api.py` PG 模式正常 turn 与审批写均经 `PgJobQueue` 投递，`worker.py` + `cartremedy worker` 独立进程领取并心跳续租，`Controller.decide` 与 `commit_fenced_effect` 在执行 effect 前先查幂等键/摘要并校验 fencing；`reconcile_and_recover` 不再仅凭回执判 `succeeded`。真实双独立 Worker 进程 + `SIGKILL` 接管 + 冲突拒写验收通过：[t23-t25b-api-worker-e2e.json](evidence/T25/t23-t25b-api-worker-e2e.public.json)。
+- **T22（Completed）**：`planner.py` + `governance.py` 强制校验高风险写前置依赖（`prerequisite_unmet`）、只读成功推进 `plan_step_completed`、`local_replan` 拒绝静默删依赖；`runtime/loop.py` 增加保序上下文压缩 `_compact_history`。单测（`tests/test_t22_skills_planner.py`）与 PG 实时计划推进通过：[final-affected-regression.json](evidence/T28/final-affected-regression.public.json)。
 - **T24（Completed）**：`medusa.py` 写工具标记 `remote=True` 并提供真实接口读回对账，`Controller.decide` 先落盘 `operation_intent` 再于本地事务外执行远端 HTTP，响应丢失可对账确认、无法确认停在 `effect_unknown` / `manual_action_required`（零盲重试）。单测 `tests/test_t24_medusa_reconcile.py` 通过，保留真实 Medusa v2.18.0 E2E 证据。
-- **T26（Completed）**：`lab.py` 新增按主体过滤的 `capture_scoped_snapshot` 与 `mode="historical_checkpoint"`，旧无快照 checkpoint 显式拒绝 `historical_snapshot_unavailable`；单测 `tests/test_t26_historical_fork.py` 与 PG 17 实测（State A=3 vs 现时 PG State B=17）全部通过：[final-affected-regression.json](evidence/T28/final-affected-regression.json)。
-- **T28 / T29（Completed）**：保留全部历史 15/15 Retail、Medusa、T18/T19/T29 原始结果，81 项离线回归与 PG 受影响路径回归通过：[final-affected-regression.json](evidence/T28/final-affected-regression.json)。
+- **T26（Completed）**：`lab.py` 新增按主体过滤的 `capture_scoped_snapshot` 与 `mode="historical_checkpoint"`，旧无快照 checkpoint 显式拒绝 `historical_snapshot_unavailable`；单测 `tests/test_t26_historical_fork.py` 与 PG 17 实测（State A=3 vs 现时 PG State B=17）全部通过：[final-affected-regression.json](evidence/T28/final-affected-regression.public.json)。
+- **T28 / T29（Completed）**：保留全部历史 15/15 Retail、Medusa、T18/T19/T29 原始结果，81 项离线回归与 PG 受影响路径回归通过：[final-affected-regression.json](evidence/T28/final-affected-regression.public.json)。
 - **T15 / T30（Blocked — 仅待 `git commit / push / release` 授权）**：GNU 官方 `LICENSE`（`AGPL-3.0-only`）、`pyproject.toml`、`THIRD_PARTY_NOTICES.md`、`README.md`、`scripts/run-local.sh`、UI AGPL 页脚与真实双端浏览器截图（Shopping/Merchant/Lab）已全部落盘并通过；未获授权不执行提交或公开发布。证据：[T30](evidence/T30/README.md)。
 
 ## 历史任务与实测记录
