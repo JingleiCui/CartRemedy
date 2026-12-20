@@ -150,6 +150,23 @@ def scope(actor):
     return actor.tenant_id, actor.actor_id
 
 
+def frozen_dataset_digest(cases, version):
+    if len(cases) == 1:
+        case = cases[0]
+        return digest({
+            "fixture": case["fixture_digest"], "input": json.loads(case["input_json"]),
+            "oracle": json.loads(case["oracle_json"]), "version": version,
+        })
+    return digest({
+        "protocol": "multi-case-v1", "version": version,
+        "cases": [
+            {"case_id": case["case_id"], "fixture": case["fixture_digest"],
+             "input": json.loads(case["input_json"]), "oracle_digest": case["oracle_digest"]}
+            for case in cases
+        ],
+    })
+
+
 class PgLabStore:
     def __init__(self, storage):
         self.storage = storage
@@ -296,24 +313,7 @@ class PgLabStore:
             for c in cases:
                 if not c["oracle_json"] or not c["oracle_digest"]:
                     raise Conflict(f"oracle_missing:{c['case_id']}")
-            if len(cases) == 1:
-                c0 = cases[0]
-                dataset_digest = digest({
-                    "fixture": c0["fixture_digest"],
-                    "input": json.loads(c0["input_json"]),
-                    "oracle": json.loads(c0["oracle_json"]),
-                    "version": version,
-                })
-            else:
-                dataset_digest = digest({
-                    "protocol": "multi-case-v1",
-                    "version": version,
-                    "cases": [
-                        {"case_id": c["case_id"], "fixture": c["fixture_digest"],
-                         "input": json.loads(c["input_json"]), "oracle_digest": c["oracle_digest"]}
-                        for c in cases
-                    ],
-                })
+            dataset_digest = frozen_dataset_digest(cases, version)
             conn.execute(
                 "UPDATE lab_dataset_versions SET status='frozen', digest=?, reviewed_at=NOW() "
                 "WHERE tenant_id=? AND owner_id=? AND dataset_id=? AND version=?",
@@ -382,6 +382,7 @@ class PgLabStore:
         candidate_recipe_digest: str | None = None,
     ):
         from .runtime.model_profile import DEFAULT_MODEL_PROFILES
+        from .runtime_control import check_pg_admission_capacity
 
         if comparison_axis not in ("compiler", "skill_recipe"):
             raise Conflict("invalid_comparison_axis")
@@ -393,6 +394,7 @@ class PgLabStore:
         except ValueError as exc:
             raise Conflict(str(exc)) from exc
         with self.storage.connection(write=True) as conn:
+            conn.execute("SELECT pg_advisory_xact_lock(hashtextextended('cartremedy:admission', 0))")
             row = conn.execute(
                 "SELECT status,digest FROM lab_dataset_versions WHERE tenant_id=? AND owner_id=? AND dataset_id=? "
                 "AND version=? FOR UPDATE", (*scope(actor), dataset, version),
@@ -401,12 +403,23 @@ class PgLabStore:
                 raise Missing(dataset)
             if row["status"] != "frozen":
                 raise Conflict("dataset_not_frozen")
-            conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(?,0))",
-                         (encode([*scope(actor), key]),))
-            case_cnt = conn.execute(
-                "SELECT COUNT(*) AS c FROM lab_cases WHERE tenant_id=? AND owner_id=? AND dataset_id=? AND version=?",
+            cases = conn.execute(
+                "SELECT case_id, input_json, fixture_json, fixture_digest, oracle_json, oracle_digest "
+                "FROM lab_cases WHERE tenant_id=? AND owner_id=? AND dataset_id=? AND version=? ORDER BY case_id",
                 (*scope(actor), dataset, version),
-            ).fetchone()["c"]
+            ).fetchall()
+            try:
+                valid = cases and all(
+                    case["oracle_json"]
+                    and digest(json.loads(case["oracle_json"])) == case["oracle_digest"]
+                    and digest(json.loads(case["fixture_json"])) == case["fixture_digest"]
+                    for case in cases
+                ) and frozen_dataset_digest(cases, version) == row["digest"]
+            except (TypeError, ValueError):
+                valid = False
+            if not valid:
+                raise Conflict("dataset_digest_mismatch")
+            case_cnt = len(cases)
             run_strategies = ["baseline_recipe", "candidate_recipe"] if comparison_axis == "skill_recipe" else list(STRATEGIES)
             config = {
                 "comparison_axis": comparison_axis,
@@ -434,8 +447,9 @@ class PgLabStore:
                 ):
                     raise Conflict("experiment_idempotency_conflict")
                 return existing["id"]
-            session = self.storage.create_session(actor, "full")
-            task = self.storage.create_task(session.id, actor)
+            check_pg_admission_capacity(conn, tenant_id=actor.tenant_id, actor_id=actor.actor_id, kind="lab_experiment")
+            session = self.storage._create_session(conn, actor, "full")
+            task = self.storage._create_task(conn, session.id, actor)
             run = uuid4().hex
             job = PgJobQueue._enqueue(conn, task.id, session.id, f"lab:{run}",
                                       {"kind": "lab_experiment", "principal": actor.model_dump(mode="json"),
@@ -472,6 +486,7 @@ class PgLabStore:
                 "SELECT id,reviewer,decision,reason FROM lab_annotations WHERE run_id=? ORDER BY created_at", (run,),
             )]
         return {"id": run, "status": status, "dataset_id": row["dataset_id"], "version": row["version"],
+                "job_id": row["job_id"], "control_task": row["control_task"],
                 "config": json.loads(row["config_json"]), "samples": samples, "annotations": reviews}
 
     def cancel(self, actor, run):

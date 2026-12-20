@@ -1,0 +1,17 @@
+   current_database    |  status   |    operation     |             receipt              
+-----------------------+-----------+------------------+----------------------------------
+ cr_session_1797678035 | partial   | checkout         | 4594daf5efb647c6a61759e58db23689
+ cr_session_1797678035 | partial   | aftercare        | e401cb2cdd9a4f82a38a62ca26e3333b
+ cr_session_1797678035 | succeeded | manage_pricing   | 6055b3c15496498088a8172d6ba2def4
+ cr_session_1797678035 | succeeded | update_listing   | 16791ed4083b48788fd8a093067be8e2
+ cr_session_1797678035 | succeeded | draft_campaign   | 4655e753d0044f8699dc2c2d0760aa69
+ cr_session_1797678035 | succeeded | manage_pricing   | 34839e5a59f945a9889927b9e4e19b8c
+ cr_session_1797678035 | succeeded | manage_inventory | 766a4d227d7140cdaf4da1dc40ce89b4
+ cr_session_1797678035 | succeeded | manage_inventory | d9b36202ba4d41ffa9be13e788bda437
+(8 rows)
+
+ product_id |        business_event_id         |               payload                
+------------+----------------------------------+--------------------------------------
+ AR-1301    | 8b38ddca6bda433e9caedc8e3275f765 | {"in_stock":true,"price_cents":4200}
+(1 row)
+

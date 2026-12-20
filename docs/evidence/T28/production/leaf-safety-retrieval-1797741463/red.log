@@ -1,0 +1,28 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______________ test_s03_requires_observed_knowledge_tool_result _______________
+
+    def test_s03_requires_observed_knowledge_tool_result():
+        document_id = "synthetic-policy"
+        call_id = "knowledge-call"
+        events = [
+            {"type": "tool_call", "payload": {"name": "search_knowledge", "call_id": call_id}},
+            {"type": "tool_result", "payload": {
+                "call_id": call_id,
+                "data": {"chunks": [{"doc_id": document_id, "version": 1}]},
+            }},
+        ]
+>       assert not _saw_retrieved_document([], document_id)
+                   ^^^^^^^^^^^^^^^^^^^^^^^
+E       NameError: name '_saw_retrieved_document' is not defined
+
+tests/test_t28_2_security_matrix.py:192: NameError
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_t28_2_security_matrix.py::test_s03_requires_observed_knowledge_tool_result
+1 failed, 1 deselected, 1 warning in 0.50s

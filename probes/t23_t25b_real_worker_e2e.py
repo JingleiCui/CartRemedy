@@ -219,7 +219,7 @@ def main() -> int:
             w2_proc.wait(timeout=5)
 
             conf_job_id = queue.enqueue(
-                crash_task.id, sid, dedup_key=f"idem-conf:{uuid4().hex}", input_data={"kind": "manual"},
+                crash_task.id, sid, dedup_key=f"idem-conf:{uuid4().hex}", input_data={"kind": "apply_proposal"},
             )
             claimed_for_conf = queue.claim_next("probe-conf", ttl_seconds=15)
             assert claimed_for_conf is not None and claimed_for_conf.job_id == conf_job_id

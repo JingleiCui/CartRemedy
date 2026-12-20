@@ -1,0 +1,26 @@
+{
+  "tag": "e0428613",
+  "steps": [
+    {
+      "turns_full_approval": 202
+    },
+    {
+      "apply_full": 429,
+      "retry_after": "2"
+    },
+    {
+      "apply_121s_status": "ready"
+    },
+    {
+      "expired_pre_approve": 409
+    },
+    {
+      "expired_worker": {
+        "job": "failed",
+        "receipts": 0,
+        "task": "failed",
+        "stock": 40
+      }
+    }
+  ]
+}

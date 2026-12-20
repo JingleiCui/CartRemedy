@@ -1,0 +1,8 @@
+.cache/history_1797679058
+WARN `playwright==1.66.0` needs to be downloaded from a registry
+WARN playwright needs to be downloaded from a registry
+three_selected_fourth_denied
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_async_browser.py", line 101, in <module>
+    assert not failures, failures
+AssertionError: ['parent selectable', 'missing comparison refresh', 'implicit budget', 'invalid budget accepted: 1e2', 'invalid budget accepted: -1', 'invalid budget accepted: 10.001', 'processed line has no reason', 'processed line still actionable']

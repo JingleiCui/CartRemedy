@@ -1,0 +1,2 @@
+{"stage": "partial_task_applied_receipt", "task": "d03e396de7674ba1a2d444696ab5f2dd", "receipt": "e401cb2cdd9a4f82a38a62ca26e3333b"}
+{"stage": "task_receipt", "task": "d03e396de7674ba1a2d444696ab5f2dd", "status": "partial", "receipt": "e401cb2cdd9a4f82a38a62ca26e3333b", "effect": "applied"}

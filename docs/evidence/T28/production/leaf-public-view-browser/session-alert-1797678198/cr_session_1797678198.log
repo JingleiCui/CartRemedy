@@ -1,0 +1,24 @@
+   current_database    |  status   |   operation    |             receipt              
+-----------------------+-----------+----------------+----------------------------------
+ cr_session_1797678198 | succeeded | manage_pricing | 1e76867bdc7a462e91d79631757e7492
+ cr_session_1797678198 | succeeded | manage_pricing | 48699ebe2c5241e3b0639edc9bfed426
+ cr_session_1797678198 | succeeded | manage_pricing | eda85480163b4b8c82b0db91d3829757
+ cr_session_1797678198 | succeeded | manage_pricing | 8393990512934aa08378ef1779030270
+ cr_session_1797678198 | succeeded | manage_pricing | a0c21b00c70941689704cac56db44e50
+ cr_session_1797678198 | succeeded | manage_pricing | 8ccc363187b74d33a06fc2addfa07b0f
+ cr_session_1797678198 | succeeded | manage_pricing | 079b6761d79e4c1e80268c2511d8a6a9
+ cr_session_1797678198 | succeeded | manage_pricing | cc3f3bfef27a4511ad139ab90f2df349
+ cr_session_1797678198 | succeeded | manage_pricing | 93ea3840c16f46d1af11d1daaba818cb
+ cr_session_1797678198 | succeeded | manage_pricing | 8387bf60c72c4f648f000157abfc404e
+ cr_session_1797678198 | succeeded | manage_pricing | 91c5765300c444fa8b35608af83ab674
+ cr_session_1797678198 | succeeded | manage_pricing | a978e0e2cbb5454a839e0ec5632493cb
+ cr_session_1797678198 | succeeded | manage_pricing | 6272276de4314c5296983677f8ba5f68
+ cr_session_1797678198 | succeeded | manage_pricing | f38e54376427442c81e3038155291673
+(14 rows)
+
+ product_id |        business_event_id         |               payload                
+------------+----------------------------------+--------------------------------------
+ AR-1306    | 6e9ac0a1ea1148fea862b6916f4a85d0 | {"in_stock":true,"price_cents":1500}
+ AR-1306    | df37cffc55c642ad945ffeaca0250b51 | {"in_stock":true,"price_cents":1500}
+(2 rows)
+

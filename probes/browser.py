@@ -82,6 +82,7 @@ def checkout(page):
     page.get_by_role("button", name="Add to cart", exact=True).click()
     expect(page.get_by_text("Cart updated")).to_be_visible()
     page.get_by_role("navigation").get_by_role("button", name="Cart", exact=True).click()
+    page.get_by_label("Maximum total", exact=False).fill("47.99")
     page.get_by_role("button", name="Review demo checkout").click()
     expect(page.get_by_text("Total $47.99")).to_be_visible()
     page.get_by_role("button", name="Approve proposal").click()
@@ -117,11 +118,18 @@ def shopper_preferences_alert(page):
     expect(page.get_by_role("button", name="Cancel alert")).to_be_visible()
 
 
+def fixture_headers(api, merchant):
+    headers = token_headers(merchant)
+    if api.base_url.host in {"localhost", "127.0.0.1", "::1"} and os.getenv("CARTREMEDY_OPERATOR_TOKEN"):
+        headers["X-Operator-Token"] = os.environ["CARTREMEDY_OPERATOR_TOKEN"]
+    return headers
+
+
 def shopper_aftercare(page, api, buyer, merchant):
-    buyer_headers, merchant_headers = token_headers(buyer), token_headers(merchant)
+    buyer_headers = token_headers(buyer)
     orders = require(api.get("/retail/orders", headers=buyer_headers))
     current = next(order["order_id"] for order in orders if order["order_id"].startswith("CR-"))
-    require(api.post(f"/merchant/fixtures/orders/{current}/delivery", headers=merchant_headers))
+    require(api.post(f"/merchant/fixtures/orders/{current}/delivery", headers=fixture_headers(api, merchant)))
     page.get_by_role("navigation").get_by_role("button", name="Orders", exact=True).click()
     page.get_by_role("button", name=current).click()
     page.locator("select[name=action]").select_option("refund")
@@ -254,3 +262,188 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def exchange_journey(shop, ops, api, buyer, merchant, record, *, expired_only=False, cancel_only=False):
+    """New two-line purchase, actual exchange and an explicit shortage fallback."""
+    headers = token_headers(buyer)
+    operator = fixture_headers(api, merchant)
+    sku, other = "AR-1008-12LB", "AR-1008-15LB"
+
+    def stock():
+        return require(api.get("/merchant/listings", params={"sku": other},
+                               headers=token_headers(merchant)))["listing"]["stock"]
+
+    def purchase(lines, *, deliver=True):
+        for product in lines:
+            revision = require(api.get("/retail/cart", headers=headers))["revision"]
+            require(api.put("/retail/cart/" + product, headers=headers | {"Idempotency-Key": secrets.token_hex(16)},
+                            json={"expected_revision": revision, "quantity": 1}))
+        shop.reload()
+        sign_in(shop, shop.url, buyer)
+        shop.get_by_role("button", name="Cart", exact=True).click()
+        shop.get_by_label("Maximum total", exact=False).fill("300.00")
+        shop.get_by_role("button", name="Review demo checkout").click()
+        shop.get_by_role("button", name="Approve proposal").click()
+        expect(shop.get_by_text("Applied · Receipt")).to_be_visible(timeout=15000)
+        order = next(row for row in require(api.get("/retail/orders", headers=headers))
+                     if row["order_id"].startswith("CR-") and row["status"] == "processing")
+        oid = order["order_id"]
+        ops.get_by_role("button", name="Orders", exact=True).click()
+        ops.get_by_label("Order status").select_option("processing")
+        ops.get_by_role("button", name=oid, exact=True).click()
+        expect(ops.get_by_label("Order facts")).to_contain_text(sku)
+        ops.get_by_role("button", name="Overview", exact=True).click()
+        if deliver:
+            require(api.post(f"/merchant/fixtures/orders/{oid}/delivery", headers=operator))
+        shop.get_by_role("button", name="Orders", exact=True).click()
+        shop.get_by_role("button", name=oid, exact=True).click()
+        shop.locator("select[name=item]").select_option(sku)
+        return oid
+
+    if cancel_only:
+        merchant_headers = token_headers(merchant)
+
+        def original_stock():
+            return require(api.get("/merchant/listings", params={"sku": sku},
+                                   headers=merchant_headers))["listing"]["stock"]
+
+        before = original_stock()
+        oid = purchase([sku], deliver=False)
+        assert original_stock() == before - 1
+        shop.locator("select[name=action]").select_option("cancel")
+        with shop.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/proposals")) as staged:
+            shop.get_by_role("button", name="Review after-sales action").click()
+        assert staged.value.status == 201
+        draft = staged.value.json()
+        expect(shop.get_by_text("cancel · Order " + oid, exact=False)).to_be_visible()
+        shop.get_by_role("button", name="Approve proposal").click()
+        expect(shop.get_by_text("Applied · Receipt")).to_be_visible(timeout=15000)
+        pid = draft["proposal_id"]
+        effect = require(api.get(f"/proposals/{pid}/application", headers=headers))
+        order = require(api.get("/retail/orders/" + oid, headers=headers))
+        line = order["items"][0]
+        assert order["status"] == "cancelled" and line["product_id"] == sku
+        disposition = line["aftercare"]
+        assert disposition["action"] == "cancel" and disposition["quantity"] == 1
+        assert disposition["amount_cents"] == round(line["price"] * 100)
+        assert disposition["replacement_id"] is None and original_stock() == before
+        replay = require(api.post(f"/proposals/{pid}/approve", headers=headers | {"Prefer": "respond-async"},
+                                  json={"digest": draft["digest"]}))
+        assert replay["receipt_id"] == effect["receipt_id"]
+        expect(shop.get_by_text("Already processed · cancel")).to_be_visible()
+        expect(shop.get_by_role("button", name="Review after-sales action")).to_be_disabled()
+        sid = shop.get_by_role("combobox", name="Conversation", exact=True).input_value()
+        duplicate = api.post(f"/sessions/{sid}/proposals",
+                             headers=headers | {"Idempotency-Key": secrets.token_hex(16)},
+                             json={"tool": "aftercare", "arguments": {"order_id": oid,
+                                   "product_id": sku, "action": "cancel"}})
+        assert duplicate.status_code == 409 and duplicate.json()["detail"] == "already_processed"
+        assert require(api.get("/retail/orders/" + oid, headers=headers)) == order
+        assert original_stock() == before
+        record("order_cancelled_once", order=oid, proposal=pid, receipt=effect["receipt_id"],
+               sku=sku, cents=disposition["amount_cents"], stock=before, duplicate=409)
+        return
+
+    if expired_only:
+        oid = purchase([sku])
+        # Alter only the delivery fact of the order created by this isolated probe.
+        subprocess.run([str(ROOT / ".venv/bin/python"),
+                        "-c", """
+import json, os, sys
+from datetime import date, timedelta
+from cartremedy.storage.postgres import PostgresStorage
+storage = PostgresStorage(os.environ["CARTREMEDY_DATABASE_URL"])
+with storage.connection(write=True) as conn:
+    assert conn.execute("SELECT current_database() AS name").fetchone()["name"].startswith("cr_last_unit_")
+    changed = conn.execute("UPDATE retail_state SET body=? WHERE kind='fulfillment' AND id=?",
+                           (json.dumps({"delivered_at": (date.today() - timedelta(days=31)).isoformat()}), sys.argv[1]))
+    assert changed.rowcount == 1
+""", oid], check=True)
+        shop.reload()
+        sign_in(shop, shop.url, buyer)
+        shop.get_by_role("button", name="Orders", exact=True).click()
+        shop.get_by_role("button", name=oid, exact=True).click()
+        expect(shop.get_by_text("This item is outside the after-sales policy window.", exact=True)).to_be_visible()
+        options = require(api.get(f"/retail/orders/{oid}/aftercare-options", headers=headers,
+                                  params={"product_id": sku}))
+        source = options["policy_source"]
+        assert source["source"] == "retail:policy:returns" and source["version"] == options["policy_version"]
+        expect(shop.get_by_text(source["source"], exact=True)).to_be_visible()
+
+        for action in ("return", "refund", "exchange"):
+            expect(shop.locator(f"select[name=action] option[value={action}]")).to_be_disabled()
+        expect(shop.get_by_role("button", name="Review after-sales action")).to_be_disabled()
+        expect(shop.get_by_role("button", name="Approve proposal")).to_have_count(0)
+        order = require(api.get("/retail/orders/" + oid, headers=headers))
+        assert order["status"] == "delivered" and order["items"][0]["aftercare"] is None
+        record("aftercare_window_closed", order=oid, days=31, line_effect=None)
+        subprocess.run([str(ROOT / ".venv/bin/python"), "-c", """
+import os, sys
+from cartremedy.storage.postgres import PostgresStorage
+storage = PostgresStorage(os.environ["CARTREMEDY_DATABASE_URL"])
+with storage.connection(write=True) as conn:
+    assert conn.execute("SELECT current_database() AS name").fetchone()["name"].startswith("cr_last_unit_")
+    changed = conn.execute("DELETE FROM retail_state WHERE kind='fulfillment' AND id=?", (sys.argv[1],))
+    assert changed.rowcount == 1
+""", oid], check=True)
+        shop.reload()
+        sign_in(shop, shop.url, buyer)
+        shop.get_by_role("button", name="Orders", exact=True).click()
+        shop.get_by_role("button", name=oid, exact=True).click()
+        expect(shop.get_by_text("The delivery date is unverified.", exact=False)).to_be_visible()
+        expect(shop.get_by_role("button", name="Review after-sales action")).to_be_disabled()
+        record("order_policy_source", order=oid, policy=source, delivery="unverified")
+
+        return
+
+    for shortage in (False, True):
+        if shortage:
+            oid = purchase([sku])
+            shop.locator("select[name=action]").select_option("exchange")
+            shop.get_by_label("Replacement option").select_option(other)
+            shop.get_by_label("Item is in original condition").check()
+            with shop.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/proposals")) as staged:
+                shop.get_by_role("button", name="Review after-sales action").click()
+            assert staged.value.status == 201
+            old = staged.value.json()
+            expect(shop.get_by_text("exchange · Order " + oid, exact=False)).to_be_visible()
+            require(api.post("/merchant/incidents", headers=operator,
+                             json={"product_id": other, "remaining": 0}), 201)
+            shop.get_by_role("button", name="Approve proposal").click()
+            expect(shop.get_by_text("Business data changed. Review a fresh proposal.")).to_be_visible(timeout=15000)
+            effect = require(api.get(f"/proposals/{old['proposal_id']}/application", headers=headers))
+            assert effect["status"] == "failed" and effect["error"] == "stale_state"
+            assert not effect.get("receipt_id")
+            unchanged = require(api.get("/retail/orders/" + oid, headers=headers))
+            assert unchanged["status"] == "delivered" and not unchanged["items"][0]["aftercare"]
+            record("stale_exchange", order=oid, proposal=old["proposal_id"], result=effect, stock=stock())
+        else:
+            oid = purchase([sku, "AR-1304"])
+        before = stock()
+        shop.locator("select[name=action]").select_option("exchange")
+        shop.get_by_label("Replacement option").select_option(other)
+        review = shop.get_by_role("button", name="Review after-sales action")
+        expect(review).to_be_disabled()
+        shop.get_by_label("Item is in original condition").check()
+        if shortage:
+            expect(review).to_be_disabled()
+            shop.get_by_label("Refund if exchange is unavailable").check()
+        review.click()
+        expected = "refund" if shortage else "exchange"
+        expect(shop.get_by_text(expected + " · Order " + oid, exact=False)).to_be_visible()
+        shop.get_by_role("button", name="Approve proposal").click()
+        expect(shop.get_by_text("Applied · Receipt")).to_be_visible(timeout=15000)
+        result = require(api.get("/retail/orders/" + oid, headers=headers))
+        line = next(item for item in result["items"] if item["product_id"] == sku)
+        applied = line["aftercare"]
+        assert applied["action"] == expected and applied["quantity"] == 1
+        assert applied["amount_cents"] == round(line["price"] * 100)
+        assert applied["replacement_id"] == (None if shortage else other)
+        assert stock() == before - (0 if shortage else 1)
+        if not shortage:
+            shop.locator("select[name=item]").select_option("AR-1304")
+            expect(shop.locator("select[name=action] option[value=refund]")).to_be_enabled()
+            assert not next(item for item in result["items"] if item["product_id"] == "AR-1304")["aftercare"]
+        record("aftercare_line", order=oid, action=expected, cents=applied["amount_cents"],
+               stock_before=before, stock_after=stock())

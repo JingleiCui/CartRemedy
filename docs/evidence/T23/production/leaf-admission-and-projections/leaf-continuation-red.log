@@ -1,0 +1,21 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_async_new_turn_and_two_tabs_answer_one_parent ______________
+tests/test_t23_6_l_d_continuation.py:56: in test_async_new_turn_and_two_tabs_answer_one_parent
+    asyncio.run(verify())
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py:194: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/base_events.py:684: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/test_t23_6_l_d_continuation.py:42: in verify
+    assert created.status_code == 202 and created.json()["task"]["pending_questions"] == []
+E   assert (201 == 202)
+E    +  where 201 = <Response [201 Created]>.status_code
+=========================== short test summary info ============================
+FAILED tests/test_t23_6_l_d_continuation.py::test_async_new_turn_and_two_tabs_answer_one_parent
+1 failed in 1.23s

@@ -1,0 +1,2 @@
+{"pid": 13236, "stage": "embedding-start", "observed": {"state": "busy", "owner_request_id": "leaf-generation:slot", "slot_epoch": 1, "boot_id": "local:11434:10932:e4203044a4bacef32b8daa9b6c7c26ac"}}
+{"stage": "embedding-finish", "dimensions": 1024, "digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d", "slot": {"state": "free", "owner_request_id": null, "slot_epoch": 2, "boot_id": "local:11434:10932:e4203044a4bacef32b8daa9b6c7c26ac"}}

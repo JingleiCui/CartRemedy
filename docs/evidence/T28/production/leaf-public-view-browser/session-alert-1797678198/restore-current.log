@@ -1,0 +1,25 @@
+/Users/cuijinglei/PycharmProjects/CartRemedy/.cache/local-restore.OclsMbmb
+port conflict rejected
+Child exited during startup. Inspect local run logs.
+invalid profile refused
+ready api, worker 80b21faaf56681150e5bfebe9a64ac80
+ready
+ready storefront, merchant 3f29df9a99bb1dbb8a07974234d8de37
+api already running; no changes
+WARN `playwright==1.66.0` needs to be downloaded from a registry
+WARN playwright needs to be downloaded from a registry
+stopped merchant
+stopped storefront
+stopped api
+stopped worker
+order and receipt identical after restore
+ready api, worker f2677f6e368d82b7eeace1fceff0bdcd
+ready
+ready storefront, merchant 0ccb48119cbf9e1a7b3582a6ad92b948
+WARN `playwright==1.66.0` needs to be downloaded from a registry
+WARN playwright needs to be downloaded from a registry
+stopped merchant
+stopped storefront
+stopped api
+stopped worker
+new checkout verified; no role tokens in logs

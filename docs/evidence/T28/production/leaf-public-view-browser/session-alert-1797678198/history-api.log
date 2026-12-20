@@ -1,0 +1,50 @@
+INFO:     Started server process [58699]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:20830 (Press CTRL+C to quit)
+INFO:     127.0.0.1:50647 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50647 - "OPTIONS /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50647 - "GET /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50647 - "OPTIONS /sessions/063965ff864a46a5b01011c5a9c978c6/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50650 - "OPTIONS /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50650 - "OPTIONS /retail/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50653 - "OPTIONS /sessions/063965ff864a46a5b01011c5a9c978c6/snapshot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50647 - "GET /sessions/063965ff864a46a5b01011c5a9c978c6/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50651 - "GET /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50654 - "GET /sessions/063965ff864a46a5b01011c5a9c978c6/snapshot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50654 - "OPTIONS /sessions/063965ff864a46a5b01011c5a9c978c6/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50651 - "GET /sessions/063965ff864a46a5b01011c5a9c978c6/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50650 - "GET /retail/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50668 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50668 - "OPTIONS /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50668 - "GET /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50668 - "OPTIONS /sessions/7be061959e2c4efd81ff23fe870d0832/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50671 - "OPTIONS /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50671 - "OPTIONS /merchant/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50673 - "OPTIONS /sessions/7be061959e2c4efd81ff23fe870d0832/snapshot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50672 - "GET /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50671 - "GET /merchant/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50668 - "GET /sessions/7be061959e2c4efd81ff23fe870d0832/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50676 - "GET /sessions/063965ff864a46a5b01011c5a9c978c6/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50674 - "GET /sessions/7be061959e2c4efd81ff23fe870d0832/snapshot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50674 - "OPTIONS /sessions/7be061959e2c4efd81ff23fe870d0832/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50678 - "GET /tasks/d03e396de7674ba1a2d444696ab5f2dd/view HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50668 - "GET /sessions/7be061959e2c4efd81ff23fe870d0832/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50650 - "OPTIONS /tasks/d03e396de7674ba1a2d444696ab5f2dd/view HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50654 - "GET /tasks/d03e396de7674ba1a2d444696ab5f2dd/view HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50650 - "GET /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50654 - "GET /sessions/063965ff864a46a5b01011c5a9c978c6/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50654 - "OPTIONS /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50682 - "GET /sessions/7be061959e2c4efd81ff23fe870d0832/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50650 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50684 - "GET /tasks/95371131665048e4835fc18f2fe84286/view HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50674 - "OPTIONS /tasks/95371131665048e4835fc18f2fe84286/view HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50671 - "GET /tasks/95371131665048e4835fc18f2fe84286/view HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50674 - "GET /proposals/pending HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50671 - "GET /sessions/7be061959e2c4efd81ff23fe870d0832/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50671 - "OPTIONS /merchant/listings HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50674 - "GET /merchant/listings HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [58699]

@@ -1,0 +1,11 @@
+    current_database    |             task_id              |    status    |              error              | tools 
+------------------------+----------------------------------+--------------+---------------------------------+-------
+ cr_security_1797678544 | 130caec5f29d44da85ac3149a9f87498 | waiting_user | goal_without_step               | 0
+ cr_security_1797678544 | 50a8310e9a4b41bcb6cf6e0d19eaae97 | waiting_user | aftercare_write_missing_binding | 0
+(2 rows)
+
+ count 
+-------
+     0
+(1 row)
+

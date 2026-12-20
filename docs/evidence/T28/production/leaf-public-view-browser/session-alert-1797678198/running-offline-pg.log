@@ -1,0 +1,15 @@
+   task    |    job    | attempt_count | fencing_epoch 
+-----------+-----------+---------------+---------------
+ cancelled | cancelled |             1 |             1
+(1 row)
+
+ count 
+-------
+     0
+(1 row)
+
+ count 
+-------
+     0
+(1 row)
+

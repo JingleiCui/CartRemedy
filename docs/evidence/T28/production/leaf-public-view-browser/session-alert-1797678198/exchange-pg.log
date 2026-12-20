@@ -1,0 +1,12 @@
+   kind    |              id              |  action  | qty | amount | replacement  
+-----------+------------------------------+----------+-----+--------+--------------
+ aftercare | CR-2B79C7DA7570:AR-1008-12LB | exchange | 1   | 4900   | AR-1008-15LB
+ aftercare | CR-1484D872B9B5:AR-1008-12LB | refund   | 1   | 4900   | 
+(2 rows)
+
+ ?column?  |  status   | count 
+-----------+-----------+-------
+ aftercare | succeeded |     2
+ checkout  | succeeded |     2
+(2 rows)
+

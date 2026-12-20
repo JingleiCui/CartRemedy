@@ -1,0 +1,5 @@
+{"stage": "approval_http", "url": "/sessions/cb58a1f83bbf405faf66ca5a261e0c52/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/b23a298c998942e88d6f286c9ea6a583/approve", "status": 202}
+{"stage": "approval_http", "url": "/proposals/a6ebc86e7169426fb01babcb5345eeeb/approve", "status": 202}
+{"stage": "stale_task_terminal", "task": "55387abe757b4253b199435eda96c587", "status": "failed"}
+{"stage": "stale_listing", "old": "a6ebc86e7169426fb01babcb5345eeeb", "applied": "b23a298c998942e88d6f286c9ea6a583", "result": {"status": "failed", "error": "stale_state"}, "current": "Current description from second session"}

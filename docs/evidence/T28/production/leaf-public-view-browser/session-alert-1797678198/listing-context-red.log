@@ -1,0 +1,137 @@
+.cache/cr_session_1797740541
+WARN `playwright==1.66.0` needs to be downloaded from a registry
+WARN playwright needs to be downloaded from a registry
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_async_browser.py", line 578, in <module>
+    expect(ops.get_by_label("Select product")).to_have_value(sku)
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/sync_api/_generated.py", line 15600, in to_have_value
+    self._sync(
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/_sync_base.py", line 124, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/assertions.py", line 580, in to_have_value
+    await self._expect_impl(
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/assertions.py", line 122, in _expect_impl
+    _record_soft_or_raise(
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/_assertions.py", line 50, in _record_soft_or_raise
+    raise error
+AssertionError: Locator expected to have Value 'AR-1301'
+Actual value: AR-1601 
+Call log:
+  - Expect "to_have_value" get_by_label("Select product") with timeout 5000ms
+  - waiting for get_by_label("Select product")
+    - locator resolved to <select name="sku" required=""></select>
+    - unexpected value ""
+    13 × locator resolved to <select name="sku" required="">…</select>
+       - unexpected value "AR-1601"
+
+Aria snapshot:
+- combobox "Select product":
+  - option "ACME Glow Fast-Dry Hair Dryer (AR-1601 · $89.00 · stock 31)" [selected]
+  - option "ACME Daily Sonic Electric Toothbrush, 2-Pack (AR-1602 · $69.00 · stock 40)"
+  - option "ACME Glow Vitamin C Brightening Serum Duo (AR-1603 · $48.00 · stock 40)"
+  - option "ACME Daily Precision Beard Trimmer Kit (AR-1604 · $54.00 · stock 40)"
+  - option "ACME Glow Mineral SPF 50 Sunscreen, 3-Pack (AR-1605 · $36.00 · stock 48)"
+  - option "ACME Rest Mulberry Silk Pillowcase (AR-1606 · $29.00 · stock 280)"
+  - option "ACME Rest Mulberry Silk Pillowcase (AR-1606-STANDARD-IVORY · $29.00 · stock 40)"
+  - option "ACME Rest Mulberry Silk Pillowcase (AR-1606-STANDARD-SLATE · $29.00 · stock 40)"
+  - option "ACME Rest Mulberry Silk Pillowcase (AR-1606-STANDARD-BLUSH · $29.00 · stock 40)"
+  - option "ACME Rest Mulberry Silk Pillowcase (AR-1606-STANDARD-SAGE · $29.00 · stock 40)"
+  - option "ACME Rest Mulberry Silk Pillowcase (AR-1606-KING-IVORY · $37.00 · stock 40)"
+  - option "ACME Rest Mulberry Silk Pillowcase (AR-1606-KING-SLATE · $37.00 · stock 40)"
+  - option "ACME Rest Mulberry Silk Pillowcase (AR-1606-KING-BLUSH · $37.00 · stock 0)"
+  - option "ACME Rest Mulberry Silk Pillowcase (AR-1606-KING-SAGE · $37.00 · stock 40)"
+  - option "ACME Daily Salon-Grade Manicure Set, 18 Pieces (AR-1607 · $25.00 · stock 40)"
+  - option "ACME Beauty Eye Palette (AR-1721 · $34.00 · stock 40)"
+  - option "ACME Beauty Tinted Moisturizer SPF 30 (AR-1722 · $28.00 · stock 240)"
+  - option "ACME Beauty Tinted Moisturizer SPF 30 (AR-1722-PORCELAIN · $28.00 · stock 40)"
+  - option "ACME Beauty Tinted Moisturizer SPF 30 (AR-1722-SAND · $28.00 · stock 40)"
+  - option "ACME Beauty Tinted Moisturizer SPF 30 (AR-1722-HONEY · $28.00 · stock 40)"
+  - option "ACME Beauty Tinted Moisturizer SPF 30 (AR-1722-AMBER · $28.00 · stock 40)"
+  - option "ACME Beauty Tinted Moisturizer SPF 30 (AR-1722-CHESTNUT · $28.00 · stock 40)"
+  - option "ACME Beauty Tinted Moisturizer SPF 30 (AR-1722-ESPRESSO · $28.00 · stock 40)"
+  - option "ACME Beauty Long-Wear Mascara (AR-1723 · $19.00 · stock 40)"
+  - option "ACME Fit 6mm Non-Slip Yoga Mat (AR-1301 · $42.00 · stock 40)"
+  - option "ACME Fit Adjustable Dumbbells, 5-50 lb Pair (AR-1302 · $429.00 · stock 40)"
+  - option "ACME Fit Cast Iron Kettlebell, 35 lb (AR-1303 · $54.00 · stock 40)"
+  - option "ACME Fit Resistance Band Set with Door Anchor (AR-1304 · $29.00 · stock 40)"
+  - option "ACME Fit High-Density Foam Roller (AR-1305 · $24.00 · stock 40)"
+  - option "ACME Fit Speed Rope with Ball Bearings (AR-1306 · $19.00 · stock 40)"
+  - option "ACME Fit Indoor Exercise Bike (AR-1307 · $549.00 · stock 40)"
+  - option "ACME Fit Percussion Massage Gun (AR-1308 · $119.00 · stock 40)"
+  - option "ACME Sleep Queen Platform Bed Frame (AR-1901 · $379.00 · stock 40)"
+  - option "ACME Sleep Hybrid Mattress (AR-1902 · $349.00 · stock 65)"
+  - option "ACME Sleep Hybrid Mattress (AR-1902-TWIN · $349.00 · stock 40)"
+  - option "ACME Sleep Hybrid Mattress (AR-1902-FULL · $449.00 · stock 0)"
+  - option "ACME Sleep Hybrid Mattress (AR-1902-QUEEN · $549.00 · stock 22)"
+  - option "ACME Sleep Hybrid Mattress (AR-1902-KING · $699.00 · stock 3)"
+  - option "ACME Sleep Washed-Cotton Duvet Set, Queen (AR-1903 · $89.00 · stock 35)"
+  - option "ACME Pantry Atlantic Salmon Fillets (2 lb, frozen) (AR-2001 · $18.00 · stock 40)"
+  - option "ACME Pantry Lemon-Herb Marinade & Glaze (AR-2002 · $6.00 · stock 40)"
+  - option "ACME Pantry Weeknight Stir-Fry Dinner Kit (AR-2003 · $12.00 · stock 40)"
+  - option "ACME Pantry 90% Lean Ground Beef (1.5 lb) (AR-2004 · $11.00 · stock 40)"
+  - option "ACME Pantry Fresh Pasta Duo — Rigatoni & Fettuccine (AR-2005 · $9.00 · stock 40)"
+  - option "ACME Pantry Slow-Simmered Tomato-Basil Sauce (AR-2006 · $8.00 · stock 40)"
+  - option "ACME Pantry Garlic Brioche Dinner Rolls (8 pc) (AR-2007 · $5.00 · stock 40)"
+  - option "ACME Pantry Rainbow Veggie Roasting Mix (2 lb) (AR-2008 · $8.00 · stock 40)"
+  - option "ACME Pantry Caesar Salad Kit (family size) (AR-2009 · $7.00 · stock 40)"
+  - option "ACME Pantry Weekend Brownie Skillet Kit (AR-2010 · $9.00 · stock 40)"
+  - option "ACME Everyday 12-Cup Programmable Drip Coffee Maker (AR-1001 · $79.00 · stock 27)"
+  - option "ACME Signature 15-Bar Espresso Machine with Steam Wand (AR-1002 · $329.00 · stock 0)"
+  - option "ACME Signature 8-Inch Forged Chef's Knife (AR-1003 · $64.00 · stock 40)"
+  - option "ACME Signature 6-Quart Enameled Cast Iron Dutch Oven (AR-1004 · $89.00 · stock 22)"
+  - option "ACME Everyday Ceramic Nonstick 10-Piece Cookware Set (AR-1005 · $149.00 · stock 40)"
+  - option "ACME Home HEPA Air Purifier for Large Rooms (AR-1006 · $189.00 · stock 13)"
+  - option "ACME Everyday Robot Vacuum with Self-Empty Base (AR-1007 · $399.00 · stock 40)"
+  - option "ACME Rest Weighted Blanket, Queen (AR-1008 · $49.00 · stock 120)"
+  - option "ACME Rest Weighted Blanket, Queen (AR-1008-12LB · $49.00 · stock 40)"
+  - option "ACME Rest Weighted Blanket, Queen (AR-1008-15LB · $59.00 · stock 40)"
+  - option "ACME Rest Weighted Blanket, Queen (AR-1008-20LB · $69.00 · stock 40)"
+  - option "ACME Kids Under-the-Sea Twin Bedding Set (AR-2101 · $54.00 · stock 21)"
+  - option "ACME Kids Peel-and-Stick Ocean Wall Decals (36 pc) (AR-2102 · $24.00 · stock 3)"
+  - option "ACME Kids Tide-Pool Print Area Rug 4x5 ft (AR-2103 · $49.00 · stock 17)"
+  - option "ACME Makers 300-Piece Meadow Puzzle (AR-2104 · $27.00 · stock 26)"
+  - option "ACME Playroom Storybook Bear (14 in) (AR-2105 · $32.00 · stock 33)"
+  - option "ACME Kids Toy Storage Bins (Set of 3) (AR-2106 · $29.00 · stock 4)"
+  - option "ACME Kids Rocket Table Lamp (AR-2107 · $22.00 · stock 19)"
+  - option "ACME Playroom Solar System Poster Set (4 pc) (AR-2108 · $18.00 · stock 44)"
+  - option "ACME Kids Deep Sea Blackout Curtains (2 panels) (AR-2109 · $36.00 · stock 23)"
+  - option "ACME Select 27\" 4K IPS Monitor with USB-C (AR-1101 · $349.00 · stock 40)"
+  - option "ACME Studio Mesh Office Chair (AR-1102 · $289.00 · stock 40)"
+  - option "ACME Studio 48\" Electric Standing Desk (AR-1103 · $379.00 · stock 40)"
+  - option "ACME Select Low-Profile Mechanical Keyboard (AR-1104 · $99.00 · stock 40)"
+  - option "ACME Select Noise-Cancelling Headphones (AR-1105 · $249.00 · stock 40)"
+  - option "ACME Select 1080p Webcam with Auto-Framing (AR-1106 · $69.00 · stock 40)"
+  - option "ACME Studio Adjustable Aluminum Laptop Stand (AR-1107 · $39.00 · stock 40)"
+  - option "ACME Select LED Desk Lamp with Wireless Charger (AR-1108 · $54.00 · stock 40)"
+  - option "ACME Basecamp 2-Person Backpacking Tent (AR-1201 · $149.00 · stock 16)"
+  - option "ACME Basecamp 4-Person Family Tent (AR-1202 · $219.00 · stock 40)"
+  - option "ACME Basecamp 20°F Insulated Sleeping Bag (AR-1203 · $89.00 · stock 40)"
+  - option "ACME Signature Two-Burner Camp Stove (AR-1204 · $64.50 · stock 40)"
+  - option "ACME Journey 45L Hard Cooler (AR-1205 · $199.00 · stock 40)"
+  - option "ACME Basecamp 400-Lumen Rechargeable Headlamp (AR-1206 · $34.00 · stock 52)"
+  - option "ACME Journey 55L Hiking Backpack (AR-1207 · $159.00 · stock 64)"
+  - option "ACME Basecamp Gravity Water Filter, 3L (AR-1208 · $74.00 · stock 40)"
+  - option "ACME Paws Orthopedic Memory Foam Dog Bed, Large (AR-1501 · $79.00 · stock 40)"
+  - option "ACME Paws 5-Level Cat Tree with Scratching Posts (AR-1502 · $119.00 · stock 40)"
+  - option "ACME Paws Automatic Pet Feeder (AR-1503 · $89.00 · stock 40)"
+  - option "ACME Paws Retractable Leash, 5 m (AR-1504 · $24.00 · stock 40)"
+  - option "ACME Paws Hooded Litter Box with Carbon Filter (AR-1505 · $44.00 · stock 40)"
+  - option "ACME Paws Insulated Dog Jacket (AR-1506 · $39.00 · stock 40)"
+  - option "ACME Paws Interactive Feather Wand Bundle (AR-1507 · $16.00 · stock 40)"
+  - option "ACME Paws 10-Gallon Aquarium Starter Kit (AR-1508 · $99.00 · stock 0)"
+  - option "ACME Playroom Stacking Wooden Block Set (54 pc) (AR-1401 · $34.00 · stock 38)"
+  - option "ACME Makers 540-Piece Building Brick Set (AR-1402 · $49.00 · stock 40)"
+  - option "ACME Makers Coding Robot Kit (AR-1403 · $89.00 · stock 40)"
+  - option "ACME Playroom Family Trail Board Game (AR-1404 · $32.00 · stock 40)"
+  - option "ACME Makers 86-Piece Art Studio Kit (AR-1405 · $27.00 · stock 40)"
+  - option "ACME Playroom Otter Plush, 40 cm (AR-1406 · $22.00 · stock 40)"
+  - option "ACME Playroom National Parks 1000-Piece Puzzle (AR-1407 · $19.00 · stock 40)"
+  - option "ACME Makers 3-Wheel Kids Scooter (AR-1408 · $59.00 · stock 40)"
+  - option "ACME Journey 22\" Carry-On Spinner (AR-1801 · $179.00 · stock 18)"
+  - option "ACME Journey 28\" Checked Spinner (AR-1802 · $229.00 · stock 40)"
+  - option "ACME Journey Compression Packing Cubes, Set of 6 (AR-1803 · $39.00 · stock 41)"
+  - option "ACME Rest Memory Foam Travel Pillow (AR-1804 · $32.00 · stock 57)"
+  - option "ACME Select Universal Travel Adapter with 65W GaN Charging (AR-1805 · $49.00 · stock 40)"
+  - option "ACME Journey Hanging Toiletry Bag (AR-1806 · $27.00 · stock 40)"
+  - option "ACME Select Item Tracker, 4-Pack (AR-1807 · $79.00 · stock 40)"

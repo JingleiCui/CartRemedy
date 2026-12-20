@@ -1,0 +1,2 @@
+{"stage": "ready", "data": {"status": "ready", "checks": {"storage": "ok", "provider": "ok", "worker": "ok", "migration": "0003_runtime_control", "fresh_workers": 1, "model": "qwen3.5:9b", "model_digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90", "daemon_version": "0.40.4", "provider_kind": "ollama", "profile_id": "qwen3.5-9b-16k", "profile_digest": "495e1a37b5ee42e41d43995b5c0b815e6496c71167dd8269a94b2d8c63ca5b5f", "vision": true}, "retail": true}}
+{"stage": "stock_before", "data": 40}

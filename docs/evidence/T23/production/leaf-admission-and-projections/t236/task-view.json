@@ -1,0 +1,10 @@
+{
+  "tag": "a74ce5fb",
+  "waiting_user_actions": [
+    "continue"
+  ],
+  "partial_view_effect": "partial",
+  "partial_receipt_ref": "baf453ef4b4346a68fe72fefa2d595e5",
+  "unknown_phase": "attention",
+  "public_price_card": 42.0
+}

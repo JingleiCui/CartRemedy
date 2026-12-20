@@ -104,7 +104,7 @@ def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=
         if prof.provider == "mlx_openai":
             prov.verify_live_identity()
         else:
-            prov.endpoint.metadata()
+            prov.verify_pinned_digest()
     except ProviderError as exc:
         print(f"Local {prof.provider} preflight failed ({prof.profile_id}): {exc.code}", file=sys.stderr)
         return 1
@@ -182,8 +182,19 @@ def run_worker(retail_path, *, database_url=None, backend="retail", worker_id=No
     )
     print(json.dumps({"event": "worker_started", "worker_id": worker.worker_id, "pid": os.getpid(),
                       "backend": backend, "model_profile": prof.profile_id, "dsn": redact_dsn(url)}), flush=True)
+    async def serve_until_stopped():
+        import signal
+
+        stop = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        loop.add_signal_handler(signal.SIGTERM, stop.set)
+        try:
+            await worker.run_forever(stop_event=stop)
+        finally:
+            loop.remove_signal_handler(signal.SIGTERM)
+
     try:
-        asyncio.run(worker.run_forever())
+        asyncio.run(serve_until_stopped())
     except KeyboardInterrupt:
         return 0
     return 0

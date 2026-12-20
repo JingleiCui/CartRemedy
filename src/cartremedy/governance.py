@@ -340,10 +340,17 @@ class Controller:
         return None
 
     def _stage(self, tool, call, publish_for_host):
+        if getattr(self.storage, "dialect", "sqlite") == "postgresql":
+            pass
+        with self.storage.connection(write=True) as conn:
+            return self._stage_conn(conn, tool, call, publish_for_host)
+
+    def _stage_conn(self, conn, tool, call, publish_for_host, *, reject_invalid_batch=False):
+        """Connection-bound structured stage used by both worker path and atomic PG API transaction."""
         from .durable import PgJobQueue
 
         is_pg = getattr(self.storage, "dialect", "sqlite") == "postgresql"
-        with self.storage.connection(write=True) as conn:
+        if True:
             if self.job is not None and is_pg:
                 PgJobQueue.verify_fence(conn, self.job)
             task = self.storage._task(conn, self.task_id, self.principal)
@@ -357,6 +364,8 @@ class Controller:
                     return {"status": "idempotency_conflict"}
                 return self._existing(conn, prior)
             preview = tool.authorize(conn, self.principal, call.arguments) if tool.authorize else None
+            if reject_invalid_batch and isinstance(preview, dict) and preview.get("status") == "partial":
+                return {"status": "invalid_batch", "preview": preview}
             versions = tool.version(conn, self.principal, call.arguments)
             if not versions:
                 raise Rejected("unverified")
@@ -452,6 +461,8 @@ class Controller:
                 raise Conflict("fenced_worker")
             if job is not None and is_pg:
                 PgJobQueue.verify_fence(conn, job)
+            if is_pg:
+                conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", (f"proposal:{proposal_id}",))
             task = self.storage._task(conn, self.task_id, self.principal)
             proposal = conn.execute(
                 "SELECT * FROM proposals WHERE id = ? AND task_id = ?", (proposal_id, self.task_id),
@@ -528,6 +539,14 @@ class Controller:
                 if body.get("plan_revision") is not None and state.plan_revision != body["plan_revision"]:
                     raise Rejected("stale_plan")
                 if not approved:
+                    if is_pg:
+                        accepted = conn.execute(
+                            "SELECT id FROM task_jobs WHERE dedup_key = ? AND status IN "
+                            "('ready','running','succeeded','effect_unknown','failed') LIMIT 1",
+                            (f"approve:{proposal_id}",),
+                        ).fetchone()
+                        if accepted is not None:
+                            raise Rejected("approval_accepted")
                     conn.execute("INSERT INTO approvals VALUES (?, ?, ?)", (proposal_id, "rejected", now.isoformat()))
                     self.storage._append(conn, task, uuid4().hex, "proposal_rejected",
                                          {"proposal_id": proposal_id}, allow_duplicate=False)
@@ -538,6 +557,9 @@ class Controller:
                             (job.job_id,),
                         )
                     return {"status": "rejected", "proposal_id": proposal_id}
+                if not tool.remote:
+                    from .adapters.commerce import lock_retail_write
+                    lock_retail_write(conn)
                 if canonical(tool.version(conn, self.principal, arguments)) != canonical(body["expected_versions"]):
                     raise Rejected("stale_state")
                 if tool.authorize:
@@ -557,6 +579,8 @@ class Controller:
                     remote_ctx = (tool, arguments, body, proposal["idempotency_key"], False)
                 else:
                     conn.execute("INSERT INTO approvals VALUES (?, ?, ?)", (proposal_id, "approved", now.isoformat()))
+                    from .adapters.commerce import lock_retail_write
+                    lock_retail_write(conn)
                     data = tool.handler(conn, self.principal, arguments)
                     receipt = {
                         "status": "applied", "receipt_id": uuid4().hex, "proposal_id": proposal_id,
@@ -575,7 +599,16 @@ class Controller:
                                          {"proposal_id": proposal_id, "receipt_id": receipt["receipt_id"]},
                                          allow_duplicate=False)
                     verified_goals = None
-                    if body.get("plan_step_id"):
+                    # Host checkout/aftercare steps are created at proposal publication.
+                    # Their id is the proposal id, absent from the pre-publication body.
+                    current_step = body.get("plan_step_id")
+                    host_goal = any(goal.predicate.get("operation") == tool.name for goal in state.goals)
+                    if not current_step and host_goal and tool.name in {"checkout", "aftercare"} and any(
+                        step.id == proposal_id and step.action_type == tool.name
+                        and step.condition.get("proposal_id") == proposal_id for step in state.plan
+                    ):
+                        current_step = proposal_id
+                    if current_step:
                         from .verification import verify_domain_approval
 
                         verified_goals = verify_domain_approval(conn, self.principal, tool, state, body, data)
@@ -590,7 +623,7 @@ class Controller:
                     )
                     pending_write_steps = any(
                         step.status == "pending"
-                        and step.id != body.get("plan_step_id")
+                        and step.id != current_step
                         and step.action_type in ("set_cart_quantity", "checkout", "aftercare")
                         for step in state.plan
                     )

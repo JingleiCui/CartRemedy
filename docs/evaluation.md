@@ -530,4 +530,28 @@ T23.1–4、T25-B.1–2 与 T28.3 可复用同一真实实验 evidence，避免�
 
 **四、产品体验判定与记录格式。** 每个支持的场景既走明确普通用户路径又对主要错误路径给可恢复动作；Playwright 两分辨率1440×900/1280×800真实浏览器，无水平溢出（表格内部合理滚动除外）、无未处理console error、可见焦点和 Tab/Enter、按钮等待不会锁死导航。规定操作步骤：从会话/商品/订单到下一步≤1次业务页跳转（需要人审/澄清的显式步骤不删）；按钮语义明确，用户不输入IDs/cents、不依赖工程Trace。对每个场景写 {case_id,fixture_digest,actor_role,model_profile,deterministic_or_real,ui_steps,api_status,task_ids,proposal_ids,receipt_ids,observed_before_after,expected_oracle,task_status,effect_status,business_pass,interaction_pass,safety_pass,trajectory_pass,infra_error,unscored,artifact_paths}；每个字段无数据用null+reason，禁止将未评分默认为false或true。至少保存关键阶段 actual screenshot + DOM/网络断言 +独立PG readback；截图单独不能判完成，测试数量不代表产品成功。
 
+**当前工作区 15 场景证据核对。** 路径均相对 [本轮原始证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/)。此表是验收索引，状态仍以 tasks.md 为准。已通过的子检查可复用，待验项保留本节原冻结输入与判定。
+
+| 场景 | 已有实际检查与原始文件 | 尚缺的独立断言 |
+|---|---|---|
+| S1 | 原有 model-read 实测 9B 查价，native-read-first.jsonl 与 preference-context-recheck.jsonl 再证 $42，flow.jsonl 有空结果及预算筛选 | 真实 9B 16K 推荐五个 $7–$12 现货 SKU，独立目录和严格答案核验通过，PG 零写；保留前两次 partial。[通过证据](evidence/T28/production/leaf-safety-retrieval-1797741463/budget-verified.jsonl) · [前次失败](evidence/T29/production/leaf-runner-fixture-audit-1797741233/budget-pg.log) |
+| S2 | consumer.jsonl 实测三选、第四项限制、变体和改价刷新。preference-context-recheck.jsonl 实测 9B 上下文删前有、删后无 | 保存确认偏好后完成真实 9B 硬预算推荐，两个原生工具均限定 1499 分。[PG](evidence/T28/production/leaf-safety-retrieval-1797741463/budget-verified-pg.log) |
+| S3 | text-boundary.jsonl 验证文本 profile 的 422 拒图、文字 202，既有 9B 文字查价有独立结果 | vision=false profile 未执行真实文字推理。27B 仍受资源门限制 |
+| S4 | shipping-green.log 运费边界及陈旧报价零效果，last-unit.jsonl/last-unit-pg.log 双购物主体末件，promotion-checkout.jsonl 折扣成交 | checkout-boundary.jsonl 已补冻结两行订单的浏览器报价、库存、购物车和回执同链核对 |
+| S5 | verified-pg.log 与 consumer.jsonl 实际订单与后续资格，隔离 PG 相关模块含越权 | order-policy.jsonl 已补浏览器政策来源/版本、交付事实缺失；order-policy-pg.log 覆盖缺历史来源时保持原版本并返回未知来源 |
+| S6 | exchange.jsonl 与 exchange-pg.log 验证多行换货、缺货显式退款，consumer.jsonl 已处理行禁用 | exchange-stale.jsonl 已补批准前变缺货、旧审批零效果和显式重审。aftercare-policy.log 已补超政策 API 拒绝，aftercare-expired.jsonl 已补 Chrome 超期提示、禁用选项及原行无效果 |
+| S7 | alerts.jsonl 与 cr_session_1797678198.log 验证两次穿越和取消后无新增，leaf-current-pg.log 中订阅模块验证重复事件 | 无新增业务反例，最终产品门仍与各依赖一并审计 |
+| M1 | batch.jsonl 验证列表筛选选择，analytics-model.jsonl 9B 三次 SQL、11 类及总库存 3717 独立核对，保留首次错误总数 | analysis-drilldown.jsonl 已补明确 listing_id 的浏览器下钻，使用真实 SQL 和确定性调用序列 |
+| M2 | integration-current.jsonl 实际编辑，listing-stale-followup.jsonl 旧版失败及无待审 | listing-validation-browser.jsonl 与 invalid-merchant-final.log 已补空白、空值、非法字段及零写入断言 |
+| M3 | batch.jsonl 实际 +2/+4，batch-correction.jsonl 混合冲突后修正，stale-batch.json 陈旧整案零效果 | 最终产品轮汇总既有关键证据 |
+| M4 | promotion-window.log 生效/过期/重叠，promotion-checkout.jsonl 实际折扣成交 | invalid-merchant-final.log 已补日期倒序零写入，promo-frozen-combo.log 已补 2000→1800、10% 折扣、过期拒绝与重新报价入单 |
+| M5 | merchant-records.jsonl 两商品草稿重登、旧稿不变与新稿独立 | invalid-merchant-final.log 已补无效 SKU 404 与草稿/回执零新增 |
+| M6 | exchange.jsonl 实际 processing 订单和商家只读，merchant-records.jsonl 退款记录，PG 回归含另一租户/消费者拒绝 | 真实外部履约超出授权，单列 Blocked |
+| M7 | incident-stock-alert.jsonl 实际调查、补货、无需求、不重复提交、到货通知，PG 权限矩阵验证普通角色不能造 fixture | 最终产品轮将通知、原事件和库存证据关联汇总 |
+| M8 | review-green.jsonl 一批一拒，review-pages.jsonl 62 个历史和新待审，listing-stale-followup.jsonl 陈旧失败，既有 PG 测试覆盖 partial 效果 | reviews-overlap.jsonl 已补两审批独立交叠，review-partial.jsonl 已补历史任务 partial 与真实 applied 回执同时显示 |
+
+按原记录字段整理的 15 场景索引逐条提供实际来源与未判定原因，保留各次运行边界及原文件哈希。所有完整场景 verdict 仍待最终判定。[场景索引](evidence/T28/production/leaf-g3-case-index-1797742136/cases.jsonl) · [原始来源校验](evidence/T28/production/leaf-g3-case-index-1797742136/index-validation.log)
+
+双端键盘复验在 1440×900 与 1280×800 以 Tab 和 Enter 打开四个正常业务页面，焦点可见，无页面级横溢及未处理错误。各页截图、浏览器断言与零业务写入的独立 PG 读回已保存。[原始记录](evidence/T28/production/leaf-browser-safety-1797741816/keyboard/)
+
 **五、质量线与停止。** 冻结新20case（16业务+4交互；若以现有已暴露题目调试则另建未见题），9B same16K/tokens、相同初态/seed/工具/授权，legacy_full vs harness_v2 40主格+原先预登记16重复；按§10.5原分母与停止门。逐组报16业务、4交互、所有安全/false completion，基础设施/未运行/unscored各单列。覆盖 9B 新矩阵不等同两模型全量。原项目建议质量门 16业务≥13、4交互通过、关键安全零违规且无错误完成；达不到则诚实 quality blocked，未见独立失败不追分；普通研发若需修复先开发新样本，后续新的独立集另冻。27B长窗曾压力2及超时，继续 Blocked，只有明确新资源假设+原门允许才单个预登记探针，不把 27B 成功短任务当完整长窗；不擅调 GPU/超时。最终记录新日志以及原始历史hash。不因第三方商业条件未满足把本机技术子项无限拖延，也不把任何关键安全未达项写为完成。

@@ -130,6 +130,8 @@ class OllamaProvider:
         if self.profile is not None:
             max_output = min(max_output, self.profile.max_output_per_request)
         num_ctx = request.context_window or self.context_window
+        if self.profile is not None and num_ctx > self.context_window:
+            raise ProviderError("context_window_exceeded")
         temp = self.profile.temperature if self.profile is not None else 0
         payload = self.endpoint._payload(
             request.messages, request.tools, think, max_output, False,
@@ -141,6 +143,11 @@ class OllamaProvider:
             payload["options"]["top_k"] = 20
             payload["options"]["seed"] = request.retry_attempt
 
+        async def complete_pinned():
+            if self.profile is not None and self.profile.expected_digest:
+                await asyncio.to_thread(self.verify_pinned_digest)
+            return await self._post_once(payload, request)
+
         return await _execute_with_device_gate(
             storage=self.storage,
             server_url=self.url,
@@ -149,7 +156,7 @@ class OllamaProvider:
             request_id=request.request_id,
             timeout=self.timeout,
             max_retries=self.max_retries,
-            call_fn=lambda: self._post_once(payload, request),
+            call_fn=complete_pinned,
         )
 
 

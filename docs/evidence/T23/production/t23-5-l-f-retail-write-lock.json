@@ -1,0 +1,71 @@
+{
+  "case": "last_unit_queued_checkout",
+  "tag": "6f4fa764",
+  "sku": "AR-1301",
+  "steps": [
+    {
+      "step": "seed_stock",
+      "stock": 1,
+      "original": 39
+    },
+    {
+      "step": "staged",
+      "a_quote": {
+        "quote": {
+          "cart_revision": 1,
+          "currency": "USD",
+          "lines": [
+            {
+              "line_total_cents": 4200,
+              "offers": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+              "product_id": "AR-1301",
+              "quantity": 1,
+              "revision": 25,
+              "stock": 1,
+              "unit_cents": 4200
+            }
+          ],
+          "shipping_cents": 599,
+          "total_cents": 4799
+        }
+      },
+      "b_quote": {
+        "quote": {
+          "cart_revision": 1,
+          "currency": "USD",
+          "lines": [
+            {
+              "line_total_cents": 4200,
+              "offers": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+              "product_id": "AR-1301",
+              "quantity": 1,
+              "revision": 25,
+              "stock": 1,
+              "unit_cents": 4200
+            }
+          ],
+          "shipping_cents": 599,
+          "total_cents": 4799
+        }
+      }
+    },
+    {
+      "step": "race_results",
+      "a": {
+        "ok": true,
+        "receipt_id": "63e5703a77904aada76c394f9d7f1600",
+        "order_id": "CR-01E80613FEC2"
+      },
+      "b": {
+        "ok": false,
+        "reason": "stale_state"
+      }
+    },
+    {
+      "step": "after",
+      "stock": 0,
+      "receipts": 1,
+      "orders": 1
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{"stage": "three_selected_fourth_denied"}
+{"stage": "approval_http", "url": "/sessions/c7f289a373ec4d75a9e4300fdb9a464a/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/f30cbf97118f4bb3afedb1b4d0f76d69/approve", "status": 202}
+{"stage": "variant_and_price_refresh", "sku": "AR-1301", "price": 43}
+{"stage": "explicit_budget_and_processed_line"}

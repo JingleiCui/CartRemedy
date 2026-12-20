@@ -1,0 +1,16 @@
+.cache/cr_session_1797696019
+WARN `playwright==1.66.0` needs to be downloaded from a registry
+WARN playwright needs to be downloaded from a registry
+preference_context
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_async_browser.py", line 279, in <module>
+    run_read(False)
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_async_browser.py", line 264, in run_read
+    shop.wait_for_timeout(1000)
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/sync_api/_generated.py", line 21436, in wait_for_timeout
+    self._sync(self._impl_obj.wait_for_timeout(timeout=to_milliseconds(timeout)))
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/_sync_base.py", line 123, in _sync
+    wait_for_future(self._loop, self._dispatcher_fiber, task)
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/_greenlets.py", line 117, in wait_for_future
+    dispatcher_fiber.switch()
+KeyboardInterrupt

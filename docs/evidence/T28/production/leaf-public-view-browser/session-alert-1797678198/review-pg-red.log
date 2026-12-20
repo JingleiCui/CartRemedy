@@ -1,0 +1,140 @@
+FF.                                                                      [100%]
+=================================== FAILURES ===================================
+_____________ test_t23_6_l_a_projections_pagination_ties_and_scope _____________
+
+    def test_t23_6_l_a_projections_pagination_ties_and_scope():
+        storage = PostgresStorage(PG_TEST_URL)
+        retail = Retail(ROOT)
+        tag = uuid4().hex[:8]
+        actor = Principal(actor_id=f"proj-a-{tag}", role="shopping", tenant_id=TENANT)
+        other = Principal(actor_id=f"proj-b-{tag}", role="shopping", tenant_id=TENANT)
+        app = create_app(storage, {"a": actor, "b": other}, retail=retail, embedded_worker=False)
+        client = TestClient(app)
+        hdr = {"Authorization": "Bearer a"}
+        other_hdr = {"Authorization": "Bearer b"}
+        session = storage.create_session(actor, "full")
+        other_session = storage.create_session(other, "full")
+    
+        # 60 historical proposals + one current actionable, one queued, one applying, attention variants.
+        base = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
+        history_ids = []
+        history_modes = ["applied", "partial", "rejected", "expired", "superseded", "unknown_approved", "unknown_job", "failed_failed"]
+        for i in range(60):
+            mode = history_modes[i % len(history_modes)]
+            ts = (base + timedelta(seconds=i // 3)).isoformat()  # deliberate ties every 3 rows
+            seeded = _seed_proposal(storage, session.id, actor, mode=mode, ts=ts, idx=i)
+            history_ids.append(seeded["proposal_id"])
+        pending = _seed_proposal(storage, session.id, actor, mode="pending", ts=(base + timedelta(days=5)).isoformat())
+        queued = _seed_proposal(storage, session.id, actor, mode="queued", ts=(base + timedelta(days=4)).isoformat())
+        applying = _seed_proposal(storage, session.id, actor, mode="applying", ts=(base + timedelta(days=4, seconds=1)).isoformat())
+        other_pending = _seed_proposal(storage, other_session.id, other, mode="pending", ts=(base + timedelta(days=6)).isoformat())
+    
+        # Actionable limited to 30 must show the single current pending, not be hidden behind history.
+        r = client.get("/proposals/pending?status=actionable&limit=30", headers=hdr)
+        assert r.status_code == 200, r.text
+        assert [p["proposal_id"] for p in r.json()["proposals"]] == [pending["proposal_id"]]
+        assert r.json()["proposals"][0]["status"] == "pending"
+    
+        card = r.json()["proposals"][0]
+>       assert card["preview_rows"][0]["target"] == "AR-1302"
+               ^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'preview_rows'
+
+tests/test_t23_6_projections_safety_sse.py:164: KeyError
+___________ test_t23_6_l_b_task_view_partial_unknown_safe_and_scope ____________
+
+    def test_t23_6_l_b_task_view_partial_unknown_safe_and_scope():
+        storage = PostgresStorage(PG_TEST_URL)
+        retail = Retail(ROOT)
+        tag = uuid4().hex[:8]
+        actor = Principal(actor_id=f"view-m-{tag}", role="merchant", tenant_id=TENANT)
+        shopper = Principal(actor_id=f"view-s-{tag}", role="shopping", tenant_id=TENANT)
+        other = Principal(actor_id=f"view-o-{tag}", role="merchant", tenant_id=TENANT)
+        app = create_app(storage, {"m": actor, "s": shopper, "o": other}, retail=retail, embedded_worker=False)
+        client = TestClient(app)
+        mh = {"Authorization": "Bearer m"}
+        sh = {"Authorization": "Bearer s"}
+    
+        session = storage.create_session(shopper, "full")
+        task = storage.create_task(session.id, shopper)
+        question = ClarificationQuestion(id=uuid4().hex, intent_revision=1, missing_field="target_ref",
+                                         options=["AR-1301", "AR-1302"], prompt="Which product did you mean?")
+        task = storage.checkpoint(task.model_copy(update={
+            "status": "waiting_user", "pending_questions": [question], "intent_revision": 1,
+        }), shopper, uuid4().hex, "turn_started", {"text": "Find it under $20"})
+        secret = "SECRET-RAW-PROMPT-SENTINEL"
+        storage.append_event(task.id, shopper, uuid4().hex, "model_request", {"secret": secret, "html": "<script>alert(1)</script>"})
+        storage.append_event(task.id, shopper, uuid4().hex, "tool_call", {"call_id": "c1", "name": "get_product", "arguments": {"product_id": "AR-1301"}})
+        storage.append_event(task.id, shopper, uuid4().hex, "tool_result", {"call_id": "c1", "status": "ok",
+            "data": {"product_id": "AR-1301", "title": "<img src=x onerror=alert(1)>", "price": 1, "in_stock": True,
+                     "html_link": "javascript:alert(1)", "secret": secret}})
+        view = client.get(f"/tasks/{task.id}/view", headers=sh)
+        assert view.status_code == 200, view.text
+        body = view.json()
+        text = json.dumps(body)
+        assert secret not in text and "javascript:alert" not in text and "onerror" not in text
+        assert body["status"] == "waiting_user" and body["phase"] == "waiting_user"
+        assert body["questions"][0]["id"] == question.id and body["questions"][0]["options"] == ["AR-1301", "AR-1302"]
+        assert "next_actions" in body and body["last_event_seq"] > 0
+        product_cards = [r for r in body["results"] if r["type"] == "product"]
+        assert product_cards and product_cards[0]["stable_id"] == "AR-1301"
+        with storage.connection() as conn:
+            real_price = retail.product(conn, "AR-1301")["price"]
+        assert product_cards[0]["public_fields"]["price"] == real_price
+        # cross actor / cross tenant / wrong backend are 404
+        assert client.get(f"/tasks/{task.id}/view", headers={"Authorization": "Bearer o"}).status_code == 404
+        medusa = TestClient(create_app(storage, {"s": shopper}, retail=None, embedded_worker=False))
+        assert medusa.get(f"/tasks/{task.id}/view", headers=sh).status_code == 404
+    
+        # Real staged/approved restock receipt -> view; then represent remaining unverified goal (partial).
+        sess_m = storage.create_session(actor, "basic")
+        mtask = storage.create_task(sess_m.id, actor)
+        control = Controller(storage, retail.registry(), actor, mtask.id)
+        staged = asyncio.run(control.invoke(ToolCall(
+            call_id=uuid4().hex, name="manage_inventory",
+            arguments={"items": [{"listing_id": "AR-1303", "action": "restock", "quantity": 1}]},
+            task_id=mtask.id, revision=mtask.revision,
+        ), publish_for_host=True))
+        assert staged["status"] == "waiting_approval"
+        v_before = client.get(f"/tasks/{mtask.id}/view", headers=mh).json()
+        assert any(p["status"] == "pending" and p["id"] == staged["proposal_id"] for p in v_before["proposals"])
+        assert v_before["current_action_count"] == 1 and "revise" in v_before["next_actions"]
+        from cartremedy.worker import AgentWorker
+    
+        approval = client.post(f"/proposals/{staged['proposal_id']}/approve",
+                               headers=mh | {"Prefer": "respond-async"}, json={"digest": staged["digest"]})
+        assert approval.status_code == 202, approval.text
+        asyncio.run(AgentWorker(storage, None, retail.registry(), retail).run_once())
+        # Force a real applied receipt followed by remaining unverified goal state.
+        current = storage.get_task(mtask.id, actor)
+        storage.checkpoint(current.model_copy(update={"status": "partial"}), actor, uuid4().hex,
+                           "partial_remaining_goal", {"reason": "unverified_remaining"})
+        v_partial = client.get(f"/tasks/{mtask.id}/view", headers=mh).json()
+>       assert v_partial["status"] == "partial" and v_partial["effect_status"] == "applied", v_partial
+E       AssertionError: {'task_id': '070043fc48a347aa9f0d27b455802c4f', 'session_id': '5a71c258b4ee4562a5c6013b6587ba3c', 'continues_task': None, 'created_at': None, ...}
+E       assert ('partial' == 'partial'
+E         
+E           partial and 'queued' == 'applied'
+E         
+E         - applied
+E         + queued)
+
+tests/test_t23_6_projections_safety_sse.py:315: AssertionError
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/src/cartremedy/worker.py", line 682, in run_once
+    await self.process_job(job)
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/src/cartremedy/worker.py", line 569, in process_job
+    principal = Principal(**job.input_data["principal"])
+                            ~~~~~~~~~~~~~~^^^^^^^^^^^^^
+KeyError: 'principal'
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_t23_6_projections_safety_sse.py::test_t23_6_l_a_projections_pagination_ties_and_scope
+FAILED tests/test_t23_6_projections_safety_sse.py::test_t23_6_l_b_task_view_partial_unknown_safe_and_scope
+2 failed, 1 passed, 1 warning in 2.18s

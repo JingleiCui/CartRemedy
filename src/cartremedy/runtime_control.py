@@ -81,6 +81,11 @@ def check_turn_submission_idempotency(
     return str(row["task_id"])
 
 
+KNOWN_JOB_KINDS = ("turn", "apply_proposal", "lab_experiment")
+# Real task_jobs.input_json is TEXT written by json.dumps (spaces after ':'); classify ONLY via JSONB extraction.
+_JOB_KIND_SQL = "(input_json::jsonb->>'kind')"
+
+
 def check_pg_admission_capacity(
     conn,
     *,
@@ -89,11 +94,17 @@ def check_pg_admission_capacity(
     kind: str,
     limits: AdmissionLimits | None = None,
 ) -> None:
-    """Enforce real cross-process PG task_jobs capacity limits under advisory lock; approvals use dedicated reserved capacity."""
+    """Enforce real cross-process PG task_jobs capacity under the admission lock; each real kind counts independently."""
     lim = limits or AdmissionLimits()
-    if kind == "approval":
+    if kind == "approval":  # legacy alias for the real apply_proposal kind
+        kind = "apply_proposal"
+    if kind not in KNOWN_JOB_KINDS:
+        raise OverloadedError("unknown_job_kind", retry_after=2)
+
+    if kind == "apply_proposal":
         active_appr = conn.execute(
-            "SELECT COUNT(*) AS n FROM task_jobs WHERE status IN ('ready','running') AND STRPOS(input_json, '\"kind\":\"approval\"') > 0"
+            "SELECT COUNT(*) AS n FROM task_jobs WHERE status IN ('ready','running') "
+            f"AND {_JOB_KIND_SQL} = 'apply_proposal'"
         ).fetchone()["n"]
         if int(active_appr) >= lim.approval_reserved_slots:
             raise OverloadedError("approval_capacity_exhausted", retry_after=2)
@@ -101,46 +112,100 @@ def check_pg_admission_capacity(
 
     if kind == "lab_experiment":
         global_lab = conn.execute(
-            "SELECT COUNT(*) AS n FROM task_jobs WHERE status IN ('ready','running') AND STRPOS(input_json, '\"kind\":\"lab_experiment\"') > 0"
+            "SELECT COUNT(*) AS n FROM task_jobs WHERE status IN ('ready','running') "
+            f"AND {_JOB_KIND_SQL} = 'lab_experiment'"
         ).fetchone()["n"]
         if int(global_lab) >= lim.max_global_lab:
             raise OverloadedError("lab_global_capacity_exhausted", retry_after=2)
         actor_lab = conn.execute(
             "SELECT COUNT(*) AS n FROM task_jobs j JOIN sessions s ON s.id=j.session_id "
             "WHERE j.status IN ('ready','running') AND s.tenant_id=? AND s.actor_id=? "
-            "AND STRPOS(j.input_json, '\"kind\":\"lab_experiment\"') > 0",
+            f"AND (j.input_json::jsonb->>'kind') = 'lab_experiment'",
             (tenant_id, actor_id),
         ).fetchone()["n"]
         if int(actor_lab) >= lim.max_actor_lab:
             raise OverloadedError("lab_actor_capacity_exhausted", retry_after=2)
         return
 
-    # Interactive turn capacity (excludes approvals and waiting_user/waiting_approval tasks)
+    # Interactive turn capacity counts ONLY real turn jobs; apply/lab/unknown never consume turn slots.
     global_turns = conn.execute(
         "SELECT COUNT(*) AS n FROM task_jobs WHERE status IN ('ready','running') "
-        "AND STRPOS(input_json, '\"kind\":\"approval\"') = 0"
+        f"AND {_JOB_KIND_SQL} = 'turn'"
     ).fetchone()["n"]
     if int(global_turns) >= lim.max_global_turns:
         raise OverloadedError("global_turn_capacity_exhausted", retry_after=2)
     actor_turns = conn.execute(
         "SELECT COUNT(*) AS n FROM task_jobs j JOIN sessions s ON s.id=j.session_id "
         "WHERE j.status IN ('ready','running') AND s.tenant_id=? AND s.actor_id=? "
-        "AND STRPOS(j.input_json, '\"kind\":\"approval\"') = 0",
+        f"AND (j.input_json::jsonb->>'kind') = 'turn'",
         (tenant_id, actor_id),
     ).fetchone()["n"]
     if int(actor_turns) >= lim.max_actor_turns:
         raise OverloadedError("actor_turn_capacity_exhausted", retry_after=2)
 
 
-def expire_overdue_ready_jobs(conn, *, deadline_s: int = 120) -> int:
-    """Expire unstarted non-approval ready jobs older than queue_deadline_s (never drops authorized approval/write jobs)."""
+def list_unclassified_ready_jobs(storage, *, tenant_id: str | None = None) -> list[dict]:
+    """Doctor diagnostics: ready jobs with missing/unknown kind keep original bytes and are never auto-executed."""
+    with storage.connection() as conn:
+        if tenant_id is None:
+            rows = conn.execute(
+                "SELECT id, task_id, session_id, status, input_json, created_at FROM task_jobs "
+                f"WHERE status='ready' AND COALESCE({_JOB_KIND_SQL}, '') NOT IN ('turn','apply_proposal','lab_experiment') "
+                "ORDER BY created_at, id"
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT j.id, j.task_id, j.session_id, j.status, j.input_json, j.created_at FROM task_jobs j "
+                "JOIN sessions s ON s.id=j.session_id "
+                "WHERE j.status='ready' AND s.tenant_id=? "
+                f"AND COALESCE((j.input_json::jsonb->>'kind'), '') NOT IN ('turn','apply_proposal','lab_experiment') "
+                "ORDER BY j.created_at, j.id",
+                (tenant_id,),
+            ).fetchall()
+    return [
+        {"job_id": r["id"], "task_id": r["task_id"], "session_id": r["session_id"], "status": r["status"],
+         "kind": json.loads(r["input_json"]).get("kind"), "input_json": r["input_json"]}
+        for r in rows
+    ]
+
+
+def expire_overdue_ready_jobs(conn, *, deadline_s: int = 120, storage=None) -> int:
+    """Expire ONLY unstarted ready turn jobs past the queue deadline (DB clock).
+
+    apply_proposal/lab_experiment/unknown jobs are never swept. When storage is provided, the
+    corresponding unfinished TaskState checkpoint and turn_complete event commit in the SAME transaction.
+    """
+    # task_jobs has no error column; the explicit queue_deadline_exceeded reason lands in the
+    # same-transaction turn_complete event payload (and in the returned diagnostics below).
     cur = conn.execute(
-        "UPDATE task_jobs SET status='failed', last_error='queue_deadline_exceeded', updated_at=NOW() "
-        "WHERE status='ready' AND STRPOS(input_json, '\"kind\":\"approval\"') = 0 "
-        "AND created_at < NOW() - (? * INTERVAL '1 second')",
+        "UPDATE task_jobs SET status='failed', updated_at=NOW() "
+        f"WHERE status='ready' AND {_JOB_KIND_SQL} = 'turn' "
+        "AND created_at < NOW() - (? * INTERVAL '1 second') "
+        "RETURNING id, task_id, session_id",
         (deadline_s,),
     )
-    return cur.rowcount or 0
+    expired = cur.fetchall()
+    if storage is not None and expired:
+        from .runtime.state import TaskState
+
+        for job in expired:
+            row = conn.execute(
+                "SELECT t.*, s.actor_id, s.role, s.tenant_id FROM tasks t "
+                "JOIN sessions s ON s.id=t.session_id WHERE t.id=?",
+                (job["task_id"],),
+            ).fetchone()
+            if row is None:
+                continue
+            state = TaskState.model_validate_json(row["state"])
+            if state.status in ("succeeded", "failed", "cancelled", "partial", "budget_exhausted", "effect_unknown"):
+                continue  # terminal/receipted tasks must never be overwritten
+            failed = state.model_copy(update={"status": "failed"})
+            storage._checkpoint(
+                conn, row, failed, uuid4().hex, "turn_complete",
+                {"status": "failed", "error": "queue_deadline_exceeded", "job_id": job["id"],
+                 "deadline_s": deadline_s},
+            )
+    return len(expired)
 
 
 DEFAULT_DEVICE_SLOT_KEY = "local-apple-silicon-gpu"

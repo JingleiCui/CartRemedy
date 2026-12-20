@@ -1,0 +1,12 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_catalog_verifier_rejects_swapped_prices_and_accepts_exact_unbudgeted_fact _
+tests/test_shopping.py:336: in test_catalog_verifier_rejects_swapped_prices_and_accepts_exact_unbudgeted_fact
+    assert not asyncio.run(recommended(history))
+E   assert not True
+E    +  where True = <function run at 0x108050680>(<coroutine object business_goal.<locals>.verify at 0x10d6c7100>)
+E    +    where <function run at 0x108050680> = asyncio.run
+E    +    and   <coroutine object business_goal.<locals>.verify at 0x10d6c7100> = <function business_goal.<locals>.verify at 0x10b0fb7e0>([{'role': 'tool', 'tool_name': 'find_products', 'content': '{"status": "ok", "data": {"products": [{"product_id": "AR-...ice": 42}, {"product_id": "AR-1304", "price": 29}]}}'}, {'role': 'assistant', 'content': 'AR-1301: $29; AR-1304: $42'}])
+=========================== short test summary info ============================
+FAILED tests/test_shopping.py::test_catalog_verifier_rejects_swapped_prices_and_accepts_exact_unbudgeted_fact
+1 failed, 11 deselected in 0.72s

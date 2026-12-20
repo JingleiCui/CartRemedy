@@ -1,0 +1,54 @@
+WARN `playwright==1.66.0` needs to be downloaded from a registry
+WARN playwright needs to be downloaded from a registry
+comparison_and_preference_removal
+approval_http
+approval_http
+approval_http
+approval_http
+consumer_checkout_and_refund
+approval_http
+approval_http
+merchant_price_consumer_readback
+approval_http
+approval_http
+listing_edit_readback
+approval_http
+approval_http
+campaign_draft_readback
+approval_http
+approval_http
+price_alert_created_triggered_and_cancelled
+approval_http
+approval_http
+batch_restock_and_approval_replay
+approval_http
+approval_http
+fixture_incident_and_restock
+merchant_lab
+viewport
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_async_browser.py", line 209, in <module>
+    expect(ops.get_by_role("alert")).to_contain_text("Failed to fetch")
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/sync_api/_generated.py", line 14994, in to_contain_text
+    self._sync(
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/_sync_base.py", line 124, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/assertions.py", line 306, in to_contain_text
+    await self._expect_impl(
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/assertions.py", line 122, in _expect_impl
+    _record_soft_or_raise(
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/_assertions.py", line 50, in _record_soft_or_raise
+    raise error
+AssertionError: Locator expected to contain text 'Failed to fetch'
+Actual value: None
+Error: strict mode violation: get_by_role("alert") resolved to 2 elements:
+    1) <p role="alert" class="cr-error">Failed to fetch</p> aka get_by_text("Failed to fetch")
+    2) <div role="alert" aria-live="assertive" id="__next-route-announcer__"></div> aka locator("[id=\"__next-route-announcer__\"]")
+ 
+Call log:
+  - Expect "to_contain_text" get_by_role("alert") with timeout 5000ms
+  - waiting for get_by_role("alert")
+    2 × locator resolved to <div role="alert" aria-live="assertive" id="__next-route-announcer__"></div>
+      - unexpected value ""
+

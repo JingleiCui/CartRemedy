@@ -1,0 +1,7 @@
+{"stage": "approval_http", "url": "/sessions/0226b0e5365a435cb1a0ca62e215d197/proposals", "status": 409}
+{"stage": "blank_listing_rejected", "status": 409}
+{"stage": "approval_http", "url": "/sessions/0226b0e5365a435cb1a0ca62e215d197/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/1b6fe12d5ce549d7bff6be8e9d63e9ee/approve", "status": 202}
+{"stage": "approval_http", "url": "/proposals/d66f01eea10247fca4761689535ead40/approve", "status": 202}
+{"stage": "stale_task_terminal", "task": "e375979892ce4095a5bb3af0cc895e27", "status": "failed"}
+{"stage": "stale_listing", "old": "d66f01eea10247fca4761689535ead40", "applied": "1b6fe12d5ce549d7bff6be8e9d63e9ee", "result": {"status": "failed", "error": "stale_state"}, "current": "Current description from second session"}

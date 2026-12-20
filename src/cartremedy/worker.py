@@ -329,6 +329,13 @@ async def execute_turn_runtime(
         query=text if session.profile == "full" and not structured_contract else None, job=job,
     ) if registry is not None else _NoTools()
     verify = business_goal(effective_goal, storage, retail, principal) if effective_goal and retail else None
+    if effective_goal and effective_goal.kind == "catalog":
+        prompt += (
+            "\nRecommend only products with current tool evidence that meet the requested budget and stock constraints. "
+            "Put each recommendation on its own line with its exact SKU and current unit price. "
+            "Keep prices and stock claims on the corresponding product lines. "
+            "Start directly with the first SKU. Omit headings, introductions, and summaries."
+        )
     if structured_inventory and retail is not None and not has_write_intent(text) and not change:
         from .verification import verify_inventory_contract
 
@@ -338,9 +345,13 @@ async def execute_turn_runtime(
         from .verification import verify_analytics_contract
 
         verify = verify_analytics_contract(storage, retail, principal, task.goals)
-        prompt += ("\nYou MUST run analyze_sales to fetch BOTH total stock and stock grouped by category in descending order "
-                   "(e.g. SELECT category, SUM(stock) AS stock FROM listings GROUP BY category ORDER BY stock DESC). "
-                   "In your final answer, include BOTH 'Total stock: <count>' AND every category on its own line in descending order as '<category>: <count>'.")
+        metrics = {goal.predicate.get("metric") for goal in task.goals}
+        prompt += "\nUse read-only analyze_sales results for the requested stock metrics."
+        if "total_stock" in metrics:
+            prompt += (" Obtain the overall total from a database aggregate, separately from any grouped rows. "
+                       "Do not estimate or add up category counts yourself. Report 'Total stock: <count>'.")
+        if "category_stock" in metrics:
+            prompt += " Fetch the grouped counts and report each category on its own line as '<category>: <count>' in the requested order."
     elif verify is None and retail is not None and principal.role == "merchant" and not has_write_intent(text):
         from .verification import verify_catalog_name_lookup
 
@@ -623,10 +634,17 @@ class AgentWorker:
             self.queue.pause(job, "failed")
             return "failed"
         except Rejected as exc:
-            self.queue.fenced_append_event(
-                job, principal, uuid4().hex, "proposal_apply_error",
-                {"proposal_id": proposal_id, "error": str(exc), "worker_id": self.worker_id, "epoch": job.fencing_epoch},
-            )
+            error = str(exc)
+            detail = {"proposal_id": proposal_id, "error": error, "worker_id": self.worker_id, "epoch": job.fencing_epoch}
+            if error in {"expired", "stale_state"}:
+                task = self.storage.get_task(job.task_id, principal)
+                if task is not None and task.status == "waiting_approval" and task.pending_approval == proposal_id:
+                    updated = task.model_copy(update={"status": "failed", "pending_approval": None})
+                    self.queue.fenced_checkpoint(job, updated, principal, uuid4().hex, "proposal_apply_error", detail)
+                else:
+                    self.queue.fenced_append_event(job, principal, uuid4().hex, "proposal_apply_error", detail)
+            else:
+                self.queue.fenced_append_event(job, principal, uuid4().hex, "proposal_apply_error", detail)
             self.queue.pause(job, "failed")
             return "failed"
 
@@ -694,7 +712,7 @@ class AgentWorker:
                         if getattr(self.storage, "dialect", "sqlite") == "postgresql":
                             def _expire():
                                 with self.storage.connection(write=True) as conn:
-                                    expire_overdue_ready_jobs(conn)
+                                    expire_overdue_ready_jobs(conn, storage=self.storage)
                             await asyncio.to_thread(_expire)
                     except Exception:
                         pass

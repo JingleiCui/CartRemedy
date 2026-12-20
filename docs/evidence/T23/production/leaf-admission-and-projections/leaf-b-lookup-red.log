@@ -1,0 +1,21 @@
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+______ test_t23_5_l_b_concurrent_same_key_and_conflict_and_lost_response _______
+tests/test_t23_5_l_b_structured_proposal.py:114: in test_t23_5_l_b_concurrent_same_key_and_conflict_and_lost_response
+    asyncio.run(run())
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py:194: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/base_events.py:684: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/test_t23_5_l_b_structured_proposal.py:99: in run
+    assert lookup.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = <Response [404 Not Found]>.status_code
+=========================== short test summary info ============================
+FAILED tests/test_t23_5_l_b_structured_proposal.py::test_t23_5_l_b_concurrent_same_key_and_conflict_and_lost_response
+1 failed, 1 passed in 1.44s

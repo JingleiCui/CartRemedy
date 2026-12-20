@@ -1,0 +1,46 @@
+{
+  "tag": "c9c19627",
+  "steps": [
+    {
+      "processing_options": {
+        "cancel": {
+          "action": "cancel",
+          "available": true,
+          "reason": null,
+          "requires_condition_answer": false
+        },
+        "return": {
+          "action": "return",
+          "available": false,
+          "reason": "not_delivered",
+          "requires_condition_answer": false
+        },
+        "replacement_15lb_price": 5900
+      }
+    },
+    {
+      "refund_receipt": "9ad916432d954653bab8915ce54ec6a5",
+      "existing_aftercare": "refund"
+    },
+    {
+      "merchant_orders": {
+        "row": {
+          "order_id": "CR-DA2AA0E33CEC",
+          "status": "refunded",
+          "placed_at": "2026-12-18T13:48:47.440569+00:00",
+          "currency": "USD",
+          "total": 54.99,
+          "items": [
+            {
+              "product_id": "AR-1008-12LB",
+              "title": "ACME Rest Weighted Blanket, Queen",
+              "quantity": 1,
+              "price": 49.0
+            }
+          ]
+        },
+        "detail_aftercare": "refund"
+      }
+    }
+  ]
+}

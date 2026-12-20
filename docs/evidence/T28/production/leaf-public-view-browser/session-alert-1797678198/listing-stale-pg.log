@@ -1,0 +1,6 @@
+                id                |      status      | receipts 
+----------------------------------+------------------+----------
+ a0f3dccf0d5e4533a3a7ffcc2ab51630 | waiting_approval |        0
+ d1f82f1ffa1c4fb6b9f01c8ded012cdf | succeeded        |        1
+(2 rows)
+

@@ -1,0 +1,20 @@
+{
+  "tag": "b44211f9",
+  "steps": [
+    {
+      "concurrent": 8,
+      "proposal_id": "1645a0a06b4840d9b4c54fd1e3f5e085",
+      "digest": "919d3bd5f4909f26531ba5e10821b92be877403df74886df76c7a4ee596a4f23",
+      "counts": {
+        "tasks": 1,
+        "proposals": 1,
+        "submissions": 1,
+        "receipts": 0
+      }
+    }
+  ],
+  "final_status": {
+    "status": "waiting_approval",
+    "pending_approval": "1645a0a06b4840d9b4c54fd1e3f5e085"
+  }
+}

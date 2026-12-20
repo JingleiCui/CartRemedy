@@ -1,0 +1,12 @@
+.cache/cr_last_unit_1797696889_94061
+WARN `playwright==1.66.0` needs to be downloaded from a registry
+WARN playwright needs to be downloaded from a registry
+approval_http
+approval_http
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_async_browser.py", line 136, in <module>
+    exchange_journey(shop, ops, api, buyer, merchant, record, expired_only="--aftercare-expired" in sys.argv)
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/browser.py", line 325, in exchange_journey
+    source = options["policy_source"]
+             ~~~~~~~^^^^^^^^^^^^^^^^^
+KeyError: 'policy_source'

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import socket
 import threading
@@ -121,3 +122,23 @@ def test_provider_classifies_tool_call_parse_error_and_applies_retry_options(mon
     assert result.content == "ok"
     assert sent[0]["think"] is False and sent[0]["options"]["num_ctx"] == 16384 and sent[0]["options"]["temperature"] == 0
     assert sent[2]["think"] is True and sent[2]["options"]["temperature"] == 0.6 and sent[2]["options"]["seed"] == 1
+
+
+def test_pinned_product_provider_checks_live_weights_before_dispatch(monkeypatch):
+    from cartremedy.runtime.model_profile import DEFAULT_MODEL_PROFILES
+    from cartremedy.runtime.provider import ModelRequest, OllamaProvider
+
+    profile = DEFAULT_MODEL_PROFILES.resolve("qwen3.5-9b-16k")
+    provider = OllamaProvider(profile=profile)
+    monkeypatch.setattr(provider.endpoint, "metadata", lambda _model: {
+        "model": profile.model_tag, "digest": "different-weights", "version": "0.40.4",
+    })
+
+    async def unexpected_dispatch(*args):
+        pytest.fail("model request was dispatched with mismatched weights")
+
+    monkeypatch.setattr(provider, "_post_once", unexpected_dispatch)
+    with pytest.raises(ProviderError, match="model_version_mismatch"):
+        asyncio.run(provider.complete(ModelRequest(
+            messages=[{"role": "user", "content": "hello"}], tools=[], max_output=16, request_id="weight-check",
+        )))

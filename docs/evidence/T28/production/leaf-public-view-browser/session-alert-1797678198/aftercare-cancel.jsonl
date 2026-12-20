@@ -1,0 +1,5 @@
+{"stage": "approval_http", "url": "/sessions/9287249c3dae4252a64176bba68b1558/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/42b91576addc4901879195d3d1119f3a/approve", "status": 202}
+{"stage": "approval_http", "url": "/sessions/9287249c3dae4252a64176bba68b1558/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/4456866364d84ff088e832c573cc16d8/approve", "status": 202}
+{"stage": "order_cancelled_once", "order": "CR-055EDF3AC057", "proposal": "4456866364d84ff088e832c573cc16d8", "receipt": "201e7f96a75047c4944a148517104073", "sku": "AR-1008-12LB", "cents": 4900, "stock": 40, "duplicate": 409}

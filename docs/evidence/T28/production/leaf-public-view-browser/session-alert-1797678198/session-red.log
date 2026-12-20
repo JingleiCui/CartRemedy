@@ -1,0 +1,514 @@
+.cache/cr_session_1797677959
+WARN `playwright==1.66.0` needs to be downloaded from a registry
+WARN playwright needs to be downloaded from a registry
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_async_browser.py", line 50, in <module>
+    expect(selector).to_be_visible()
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/sync_api/_generated.py", line 14844, in to_be_visible
+    self._sync(
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/_sync_base.py", line 124, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/assertions.py", line 869, in to_be_visible
+    await self._expect_impl(
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/assertions.py", line 122, in _expect_impl
+    _record_soft_or_raise(
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/_assertions.py", line 50, in _record_soft_or_raise
+    raise error
+AssertionError: Locator expected to be visible
+Actual value: None
+Error: element(s) not found 
+Call log:
+  - Expect "to_be_visible" get_by_role("combobox", name="Conversation", exact=True) with timeout 5000ms
+  - waiting for get_by_role("combobox", name="Conversation", exact=True)
+
+Aria snapshot:
+- banner:
+  - link "CartRemedy":
+    - /url: /
+  - text: Shopping
+  - button "Sign out"
+- navigation "Workspace":
+  - button "Catalog"
+  - button "Cart"
+  - button "Orders"
+  - button "Preferences"
+  - button "Notifications"
+- main:
+  - heading "Catalog" [level=1]
+  - text: Find by name or SKU
+  - textbox "Find by name or SKU"
+  - text: Category
+  - combobox "Category":
+    - option "All categories" [selected]
+    - option "beauty-personal-care"
+    - option "fitness"
+    - option "furniture-bedroom"
+    - option "grocery"
+    - option "home-kitchen"
+    - option "kids-room"
+    - option "office-electronics"
+    - option "outdoor-camping"
+    - option "pet-supplies"
+    - option "toys-games"
+    - option "travel"
+  - text: Unit budget (USD)
+  - textbox "Unit budget (USD)"
+  - checkbox "In stock only"
+  - text: In stock only
+  - article:
+    - heading "ACME Everyday 12-Cup Programmable Drip Coffee Maker" [level=3]
+    - text: AR-1001 $79.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - img "ACME Signature 15-Bar Espresso Machine with Steam Wand"
+    - heading "ACME Signature 15-Bar Espresso Machine with Steam Wand" [level=3]
+    - text: AR-1002 $329.00 Out of stock
+    - button "Add to cart" [disabled]
+    - button "Compare"
+  - article:
+    - heading "ACME Signature 8-Inch Forged Chef's Knife" [level=3]
+    - text: AR-1003 $64.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Signature 6-Quart Enameled Cast Iron Dutch Oven" [level=3]
+    - text: AR-1004 $89.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Everyday Ceramic Nonstick 10-Piece Cookware Set" [level=3]
+    - text: AR-1005 $149.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Home HEPA Air Purifier for Large Rooms" [level=3]
+    - text: AR-1006 $189.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Everyday Robot Vacuum with Self-Empty Base" [level=3]
+    - text: AR-1007 $399.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Rest Weighted Blanket, Queen" [level=3]
+    - text: AR-1008 $49.00 In stock
+    - button "Choose options"
+    - button "Compare"
+  - article:
+    - heading "ACME Select 27\" 4K IPS Monitor with USB-C" [level=3]
+    - text: AR-1101 $349.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Studio Mesh Office Chair" [level=3]
+    - text: AR-1102 $289.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Studio 48\" Electric Standing Desk" [level=3]
+    - text: AR-1103 $379.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Select Low-Profile Mechanical Keyboard" [level=3]
+    - text: AR-1104 $99.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Select Noise-Cancelling Headphones" [level=3]
+    - text: AR-1105 $249.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - img "ACME Select 1080p Webcam with Auto-Framing"
+    - heading "ACME Select 1080p Webcam with Auto-Framing" [level=3]
+    - text: AR-1106 $69.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Studio Adjustable Aluminum Laptop Stand" [level=3]
+    - text: AR-1107 $39.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - img "ACME Select LED Desk Lamp with Wireless Charger"
+    - heading "ACME Select LED Desk Lamp with Wireless Charger" [level=3]
+    - text: AR-1108 $54.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Basecamp 2-Person Backpacking Tent" [level=3]
+    - text: AR-1201 $149.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Basecamp 4-Person Family Tent" [level=3]
+    - text: AR-1202 $219.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Basecamp 20°F Insulated Sleeping Bag" [level=3]
+    - text: AR-1203 $89.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Signature Two-Burner Camp Stove" [level=3]
+    - text: AR-1204 $64.50 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Journey 45L Hard Cooler" [level=3]
+    - text: AR-1205 $199.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Basecamp 400-Lumen Rechargeable Headlamp" [level=3]
+    - text: AR-1206 $34.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Journey 55L Hiking Backpack" [level=3]
+    - text: AR-1207 $159.00 Out of stock
+    - button "Add to cart" [disabled]
+    - button "Compare"
+  - article:
+    - heading "ACME Basecamp Gravity Water Filter, 3L" [level=3]
+    - text: AR-1208 $74.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Fit 6mm Non-Slip Yoga Mat" [level=3]
+    - text: AR-1301 $42.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Fit Adjustable Dumbbells, 5-50 lb Pair" [level=3]
+    - text: AR-1302 $429.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Fit Cast Iron Kettlebell, 35 lb" [level=3]
+    - text: AR-1303 $54.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Fit Resistance Band Set with Door Anchor" [level=3]
+    - text: AR-1304 $29.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Fit High-Density Foam Roller" [level=3]
+    - text: AR-1305 $24.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Fit Speed Rope with Ball Bearings" [level=3]
+    - text: AR-1306 $19.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Fit Indoor Exercise Bike" [level=3]
+    - text: AR-1307 $549.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Fit Percussion Massage Gun" [level=3]
+    - text: AR-1308 $119.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - img "ACME Playroom Stacking Wooden Block Set (54 pc)"
+    - heading "ACME Playroom Stacking Wooden Block Set (54 pc)" [level=3]
+    - text: AR-1401 $34.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Makers 540-Piece Building Brick Set" [level=3]
+    - text: AR-1402 $49.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Makers Coding Robot Kit" [level=3]
+    - text: AR-1403 $89.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Playroom Family Trail Board Game" [level=3]
+    - text: AR-1404 $32.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Makers 86-Piece Art Studio Kit" [level=3]
+    - text: AR-1405 $27.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Playroom Otter Plush, 40 cm" [level=3]
+    - text: AR-1406 $22.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - img "ACME Playroom National Parks 1000-Piece Puzzle"
+    - heading "ACME Playroom National Parks 1000-Piece Puzzle" [level=3]
+    - text: AR-1407 $19.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Makers 3-Wheel Kids Scooter" [level=3]
+    - text: AR-1408 $59.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - img "ACME Paws Orthopedic Memory Foam Dog Bed, Large"
+    - heading "ACME Paws Orthopedic Memory Foam Dog Bed, Large" [level=3]
+    - text: AR-1501 $79.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Paws 5-Level Cat Tree with Scratching Posts" [level=3]
+    - text: AR-1502 $119.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Paws Automatic Pet Feeder" [level=3]
+    - text: AR-1503 $89.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Paws Retractable Leash, 5 m" [level=3]
+    - text: AR-1504 $24.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Paws Hooded Litter Box with Carbon Filter" [level=3]
+    - text: AR-1505 $44.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Paws Insulated Dog Jacket" [level=3]
+    - text: AR-1506 $39.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Paws Interactive Feather Wand Bundle" [level=3]
+    - text: AR-1507 $16.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - img "ACME Paws 10-Gallon Aquarium Starter Kit"
+    - heading "ACME Paws 10-Gallon Aquarium Starter Kit" [level=3]
+    - text: AR-1508 $99.00 Out of stock
+    - button "Add to cart" [disabled]
+    - button "Compare"
+  - article:
+    - heading "ACME Glow Fast-Dry Hair Dryer" [level=3]
+    - text: AR-1601 $89.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Daily Sonic Electric Toothbrush, 2-Pack" [level=3]
+    - text: AR-1602 $69.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Glow Vitamin C Brightening Serum Duo" [level=3]
+    - text: AR-1603 $48.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Daily Precision Beard Trimmer Kit" [level=3]
+    - text: AR-1604 $54.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Glow Mineral SPF 50 Sunscreen, 3-Pack" [level=3]
+    - text: AR-1605 $36.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Rest Mulberry Silk Pillowcase" [level=3]
+    - text: AR-1606 $29.00 In stock
+    - button "Choose options"
+    - button "Compare"
+  - article:
+    - heading "ACME Daily Salon-Grade Manicure Set, 18 Pieces" [level=3]
+    - text: AR-1607 $25.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Journey 22\" Carry-On Spinner" [level=3]
+    - text: AR-1801 $179.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Journey 28\" Checked Spinner" [level=3]
+    - text: AR-1802 $229.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Journey Compression Packing Cubes, Set of 6" [level=3]
+    - text: AR-1803 $39.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Rest Memory Foam Travel Pillow" [level=3]
+    - text: AR-1804 $32.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Select Universal Travel Adapter with 65W GaN Charging" [level=3]
+    - text: AR-1805 $49.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Journey Hanging Toiletry Bag" [level=3]
+    - text: AR-1806 $27.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Select Item Tracker, 4-Pack" [level=3]
+    - text: AR-1807 $79.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Kids Under-the-Sea Twin Bedding Set" [level=3]
+    - text: AR-2101 $54.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Kids Peel-and-Stick Ocean Wall Decals (36 pc)" [level=3]
+    - text: AR-2102 $24.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Kids Tide-Pool Print Area Rug 4x5 ft" [level=3]
+    - text: AR-2103 $49.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - img "ACME Makers 300-Piece Meadow Puzzle"
+    - heading "ACME Makers 300-Piece Meadow Puzzle" [level=3]
+    - text: AR-2104 $27.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Playroom Storybook Bear (14 in)" [level=3]
+    - text: AR-2105 $32.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Kids Toy Storage Bins (Set of 3)" [level=3]
+    - text: AR-2106 $29.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Kids Rocket Table Lamp" [level=3]
+    - text: AR-2107 $22.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - img "ACME Playroom Solar System Poster Set (4 pc)"
+    - heading "ACME Playroom Solar System Poster Set (4 pc)" [level=3]
+    - text: AR-2108 $18.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Kids Deep Sea Blackout Curtains (2 panels)" [level=3]
+    - text: AR-2109 $36.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Sleep Queen Platform Bed Frame" [level=3]
+    - text: AR-1901 $379.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Sleep Hybrid Mattress" [level=3]
+    - text: AR-1902 $349.00 In stock
+    - button "Choose options"
+    - button "Compare"
+  - article:
+    - heading "ACME Sleep Washed-Cotton Duvet Set, Queen" [level=3]
+    - text: AR-1903 $89.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Beauty Eye Palette" [level=3]
+    - text: AR-1721 $34.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Beauty Tinted Moisturizer SPF 30" [level=3]
+    - text: AR-1722 $28.00 In stock
+    - button "Choose options"
+    - button "Compare"
+  - article:
+    - heading "ACME Beauty Long-Wear Mascara" [level=3]
+    - text: AR-1723 $19.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Pantry Atlantic Salmon Fillets (2 lb, frozen)" [level=3]
+    - text: AR-2001 $18.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Pantry Lemon-Herb Marinade & Glaze" [level=3]
+    - text: AR-2002 $6.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Pantry Weeknight Stir-Fry Dinner Kit" [level=3]
+    - text: AR-2003 $12.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Pantry 90% Lean Ground Beef (1.5 lb)" [level=3]
+    - text: AR-2004 $11.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Pantry Fresh Pasta Duo — Rigatoni & Fettuccine" [level=3]
+    - text: AR-2005 $9.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Pantry Slow-Simmered Tomato-Basil Sauce" [level=3]
+    - text: AR-2006 $8.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Pantry Garlic Brioche Dinner Rolls (8 pc)" [level=3]
+    - text: AR-2007 $5.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Pantry Rainbow Veggie Roasting Mix (2 lb)" [level=3]
+    - text: AR-2008 $8.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Pantry Caesar Salad Kit (family size)" [level=3]
+    - text: AR-2009 $7.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - article:
+    - heading "ACME Pantry Weekend Brownie Skillet Kit" [level=3]
+    - text: AR-2010 $9.00 In stock
+    - button "Add to cart"
+    - button "Compare"
+  - complementary "Agent":
+    - heading "CartRemedy assistant" [level=3]
+    - text: What would you like to do?
+    - textbox "What would you like to do?"
+    - text: Add product photo
+    - button "Add product photo"
+    - button "Send to assistant"
+- contentinfo:
+  - text: CartRemedy · Licensed under GNU AGPL-3.0-only ·
+  - link "Corresponding Source":
+    - /url: https://github.com/JingleiCui/CartRemedy
+- alert

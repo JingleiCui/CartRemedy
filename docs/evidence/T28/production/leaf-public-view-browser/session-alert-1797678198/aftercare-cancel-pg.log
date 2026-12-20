@@ -1,0 +1,11 @@
+   tool    |  status   | receipts 
+-----------+-----------+----------
+ aftercare | succeeded |        1
+ checkout  | succeeded |        1
+(2 rows)
+
+ count 
+-------
+     1
+(1 row)
+

@@ -2,6 +2,7 @@
 
 import asyncio
 from uuid import uuid4
+from datetime import UTC, datetime
 import base64
 import binascii
 import json
@@ -11,7 +12,7 @@ from typing import Annotated, Literal, Mapping
 
 from .governance import Controller, Rejected, ToolRegistry
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -42,6 +43,7 @@ class TurnRequest(BaseModel):
     continue_task: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
     question_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
     question_revision: int | None = Field(default=None, ge=0)
+    expected_parent_revision: int | None = Field(default=None, ge=0)
     strategy_mode: Literal["legacy_full", "harness_v2"] = "harness_v2"
 
 
@@ -138,6 +140,30 @@ def create_app(
     Actor = Annotated[Principal, Depends(principal_from_token)]
     Operator = Annotated[str, Depends(require_operator)]
 
+    def debug_allowed(principal: Principal, request: Request) -> bool:
+        """Raw Lab/debug payloads: merchant own-scope always; shoppers only explicit local demo debug + operator."""
+        if not is_pg:
+            return True  # explicit lite/historical synchronous path
+        if principal.role == "merchant":
+            return True
+        if request.client is None or request.client.host not in {"127.0.0.1", "::1", "localhost", "testclient"}:
+            return False
+        if os.environ.get("CARTREMEDY_DEMO_MODE") != "1" or os.environ.get("CARTREMEDY_LOCAL_DEBUG") != "1":
+            return False
+        expected = os.environ.get("CARTREMEDY_OPERATOR_TOKEN", "")
+        supplied = request.headers.get("x-operator-token", "")
+        if not expected or not supplied:
+            return False
+        import hmac
+
+        return hmac.compare_digest(expected, supplied)
+
+    def require_raw_debug(request: Request, principal: Principal, task_id: str | None = None) -> None:
+        if task_id is not None and storage.get_task(task_id, principal) is None:
+            raise HTTPException(status_code=404, detail="Trace not found")
+        if not debug_allowed(principal, request):
+            raise HTTPException(status_code=403, detail="raw_debug_denied")
+
     @app.get("/health/live")
     def health_live():
         return {"status": "alive"}
@@ -180,8 +206,10 @@ def create_app(
                 ok = False
         if isinstance(provider, OllamaProvider):
             try:
-                meta = provider.endpoint.metadata()
+                meta = provider.verify_pinned_digest() if provider.profile else provider.endpoint.metadata()
                 checks["model"] = meta.get("model")
+                checks["model_digest"] = meta.get("digest")
+                checks["daemon_version"] = meta.get("version")
                 checks["provider_kind"] = "ollama"
             except Exception:
                 checks["provider"] = "unavailable"
@@ -282,49 +310,221 @@ def create_app(
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.get("/sessions")
-    def list_sessions(principal: Actor, limit: int = 20):
-        """T23.6: Scoped session list so browsers recover active sessions without creating a new session on every login."""
+    def list_sessions(
+        principal: Actor, limit: Annotated[int, Query(ge=1, le=100)] = 20,
+        cursor: Annotated[str | None, Query(max_length=2048)] = None,
+    ):
+        scope_key, position = scoped_cursor(principal, cursor, "sessions")
+        where = "WHERE (updated_at,id) < (?,?)" if position else ""
         with storage.connection() as conn:
             rows = conn.execute(
-                "SELECT id, actor_id, role, tenant_id, profile, state_version, created_at FROM sessions "
-                "WHERE actor_id=? AND role=? AND tenant_id=? ORDER BY created_at DESC LIMIT ?",
-                (principal.actor_id, principal.role, principal.tenant_id, min(max(1, limit), 100)),
-            ).fetchall()
-        return {"sessions": [dict(r) for r in rows]}
-
-    @app.get("/sessions/{session_id}/tasks")
-    def list_session_tasks(session_id: str, principal: Actor, limit: int = 30):
-        """T23.6: Scoped task list + pending proposals/questions projection for a session."""
-        if storage.get_session(session_id, principal) is None:
-            raise HTTPException(status_code=404, detail="Session not found")
-        with storage.connection() as conn:
-            rows = conn.execute(
-                "SELECT id, revision, status, state FROM tasks WHERE session_id=? ORDER BY revision DESC LIMIT ?",
-                (session_id, min(max(1, limit), 100)),
+                "WITH summary AS (SELECT s.id,s.actor_id,s.role,s.tenant_id,s.profile,s.state_version,s.created_at, "
+                "COALESCE((SELECT MAX(e.timestamp) FROM events e WHERE e.session_id=s.id),s.created_at) AS updated_at, "
+                "(SELECT COUNT(*) FROM tasks t WHERE t.session_id=s.id AND t.status IN "
+                "('created','running','waiting_user','waiting_approval')) AS active_count, "
+                "(SELECT e.payload FROM events e WHERE e.session_id=s.id AND e.type='turn_started' "
+                "ORDER BY e.seq DESC LIMIT 1) AS latest_message FROM sessions s "
+                "WHERE s.actor_id=? AND s.role=? AND s.tenant_id=?) "
+                "SELECT * FROM summary " + where + " ORDER BY updated_at DESC,id DESC LIMIT ?",
+                (principal.actor_id, principal.role, principal.tenant_id, *position, limit + 1),
             ).fetchall()
         items = []
-        for r in rows:
-            ts = TaskState.model_validate_json(r["state"])
-            evs = storage.trace(ts.id, principal)
-            start_ev = next((e.payload for e in evs if e.type == "turn_started"), {})
-            done_ev = next((e.payload for e in reversed(evs) if e.type == "turn_complete"), {})
+        for row in rows[:limit]:
+            data = dict(row)
+            message = json.loads(data.pop("latest_message") or "{}")
+            data["title"] = (redact(message.get("text", "")).splitlines() or ["New conversation"])[0][:80]
+            items.append(data)
+        return {"sessions": items, "next_cursor": next_view_cursor(rows, limit, scope_key, "updated_at")}
+
+    def task_prompt(task, start):
+        if "text" in start:
+            return redact(start["text"])
+        operation = task.goals[0].predicate.get("operation") if task.goals else None
+        return redact(operation.replace("_", " ")) if isinstance(operation, str) else ""
+
+    @app.get("/sessions/{session_id}/tasks")
+    def list_session_tasks(
+        session_id: str, principal: Actor, limit: Annotated[int, Query(ge=1, le=100)] = 30,
+        cursor: Annotated[str | None, Query(max_length=2048)] = None,
+    ):
+        if storage.get_session(session_id, principal) is None:
+            raise HTTPException(status_code=404, detail="Session not found")
+        scope_key, position = scoped_cursor(principal, cursor, "tasks", session_id)
+        where = "WHERE (created_at,id) < (?,?)" if position else ""
+        with storage.connection() as conn:
+            rows = conn.execute(
+                "WITH summary AS (SELECT t.id,t.revision,t.status,t.state, "
+                "COALESCE((SELECT MIN(e.timestamp) FROM events e WHERE e.task_id=t.id "
+                "AND e.type IN ('turn_started','structured_goal','proposal_staged')), '') AS created_at, "
+                "(SELECT MAX(e.timestamp) FROM events e WHERE e.task_id=t.id) AS updated_at, "
+                "(SELECT payload FROM events e WHERE e.task_id=t.id AND e.type='turn_started' ORDER BY e.seq LIMIT 1) AS start_event, "
+                "(SELECT payload FROM events e WHERE e.task_id=t.id AND e.type='turn_complete' ORDER BY e.seq DESC LIMIT 1) AS done_event "
+                "FROM tasks t WHERE t.session_id=?) SELECT * FROM summary " + where
+                + " ORDER BY created_at DESC,id DESC LIMIT ?", (session_id, *position, limit + 1),
+            ).fetchall()
+        items = []
+        for row in rows[:limit]:
+            task = TaskState.model_validate_json(row["state"])
+            start = json.loads(row["start_event"] or "{}")
+            done = json.loads(row["done_event"] or "{}")
             items.append({
-                "task_id": ts.id,
-                "session_id": ts.session_id,
-                "revision": ts.revision,
-                "status": ts.status,
-                "continues_task": ts.continues_task,
-                "user_text": start_ev.get("text", ""),
-                "answer": done_ev.get("answer", ""),
-                "error": done_ev.get("error"),
-                "pending_approval": ts.pending_approval,
-                "open_questions": [q.model_dump(mode="json") for q in ts.pending_questions if q.status == "open"],
-                "continue_eligible": ts.status in {"partial", "waiting_user", "waiting_approval", "budget_exhausted", "cancelled"},
+                "task_id": task.id, "session_id": task.session_id, "revision": task.revision,
+                "status": task.status, "continues_task": task.continues_task,
+                "created_at": row["created_at"] or None, "updated_at": row["updated_at"],
+                "user_text": task_prompt(task, start)[:80],
+                "answer_excerpt": redact(done.get("answer", ""))[:200],
+                "answer": redact(done.get("answer", "")),
+                "open_questions": [q.model_dump(mode="json") for q in task.pending_questions if q.status == "open"],
+                "error": done.get("error"), "pending_approval": task.pending_approval,
+                "continue_eligible": task.status in {"partial", "waiting_user", "waiting_approval", "budget_exhausted", "cancelled"},
             })
-        return {"session_id": session_id, "tasks": items}
+        return {"session_id": session_id, "tasks": items,
+                "next_cursor": next_view_cursor(rows, limit, scope_key, "created_at")}
+
+    def scoped_cursor(principal, cursor, *view):
+        from .runtime_control import canonical_digest
+
+        cursor_scope = canonical_digest([principal.tenant_id, principal.role, principal.actor_id, *view])
+        if cursor is None:
+            return cursor_scope, []
+        try:
+            scope_key, timestamp, row_id = json.loads(base64.b64decode(cursor, altchars=b"-_", validate=True))
+            if scope_key != cursor_scope:
+                raise HTTPException(status_code=404, detail="Cursor not found")
+            if not isinstance(timestamp, str) or not isinstance(row_id, str) or not row_id:
+                raise ValueError
+            if timestamp:
+                datetime.fromisoformat(timestamp)
+        except (ValueError, TypeError, binascii.Error) as exc:
+            raise HTTPException(status_code=422, detail="Invalid cursor") from exc
+        return cursor_scope, [timestamp, row_id]
+
+    def next_view_cursor(rows, limit, scope_key, time_column):
+        if len(rows) <= limit:
+            return None
+        last = rows[limit - 1]
+        return base64.urlsafe_b64encode(json.dumps(
+            [scope_key, str(last[time_column]), last["id"]], separators=(",", ":"),
+        ).encode()).decode()
+
+    def public_preview(stored):
+        rows = []
+        preview = stored.get("preview") or {}
+        quote = (stored.get("expected_versions") or {}).get("quote") or {}
+        for item in preview.get("items", []):
+            change = item.get("change") or {}
+            for line in change.get("items", []):
+                rows.append({key: redact(line[key]) for key in ("target", "field", "before", "after")
+                             if key in line and isinstance(line[key], (str, int, float, bool, type(None)))})
+            for note in change.get("guardrail_notes") or []:
+                rows.append({"field": "note", "after": redact(note)})
+            if item.get("reason"):
+                rows.append({"field": "rejected", "after": redact(item["reason"])})
+        if stored["tool"] == "draft_campaign":
+            args = stored.get("arguments") or {}
+            for key in ("name", "objective", "audience", "copy_text", "listing_ids"):
+                if key in args:
+                    rows.append({"field": key, "after": redact(args[key])})
+        if stored["tool"] in ("checkout", "aftercare", "set_cart_quantity"):
+            facts = quote or preview
+            for line in facts.get("lines", []):
+                rows.append({key: redact(line[key]) for key in
+                             ("title", "product_id", "quantity", "unit_cents", "line_total_cents") if key in line})
+            for key in ("action", "order_id", "product_id", "quantity", "unit_cents", "amount_cents",
+                        "replacement_id", "replacement_price_cents", "currency", "policy_version",
+                        "shipping_cents", "cart_revision", "total_cents"):
+                if facts.get(key) is not None:
+                    rows.append({"field": key, "after": redact(facts[key])})
+        return rows
+
+    def filtered_proposals(principal, status, limit, cursor):
+        backend = "retail" if retail else "medusa"
+        cursor_scope, position = scoped_cursor(principal, cursor, "proposals", backend, status)
+        filters = {
+            "actionable": "effect_status='pending'",
+            "inflight": "effect_status IN ('queued','applying')",
+            "attention": "effect_status IN ('effect_unknown','partial','failed')",
+            "history": "effect_status NOT IN ('pending','queued','applying')",
+        }
+        seek = " AND (event_time,id) < (?,?)" if position else ""
+        params = [principal.actor_id, principal.role, principal.tenant_id, backend, *position, limit + 1]
+        with storage.connection() as conn:
+            rows = conn.execute(
+                """WITH current_proposals AS (
+                    SELECT p.id, p.task_id, p.digest, p.body, r.result AS receipt_json, t.status AS task_status,
+                        COALESCE((
+                            SELECT MIN(e.timestamp) FROM events e
+                            WHERE e.task_id=t.id AND e.type='proposal_staged'
+                            AND e.payload::jsonb->>'proposal_id'=p.id
+                        ), '') AS event_time,
+                        CASE
+                            WHEN r.result IS NOT NULL AND r.result::jsonb->'data'->>'status'='partial' THEN 'partial'
+                            WHEN r.result IS NOT NULL THEN COALESCE(r.result::jsonb->>'status','applied')
+                            WHEN j.status IN ('succeeded','effect_unknown') THEN 'effect_unknown'
+                            WHEN a.decision='rejected' THEN 'rejected'
+                            WHEN j.status='ready' THEN 'queued'
+                            WHEN j.status='running' THEN 'applying'
+                            WHEN a.decision='approved' THEN 'effect_unknown'
+                            WHEN (p.body::jsonb->>'expires_at')::timestamptz <= NOW() THEN 'expired'
+                            WHEN j.status IS NOT NULL THEN j.status
+                            WHEN t.status='waiting_approval' AND t.state::jsonb->>'pending_approval'=p.id
+                                AND t.revision=(p.body::jsonb->>'task_revision')::bigint+1
+                                AND (p.body::jsonb->>'intent_revision' IS NULL
+                                     OR t.state::jsonb->>'intent_revision'=p.body::jsonb->>'intent_revision')
+                                AND (p.body::jsonb->>'plan_revision' IS NULL
+                                     OR t.state::jsonb->>'plan_revision'=p.body::jsonb->>'plan_revision')
+                                THEN 'pending'
+                            ELSE 'superseded'
+                        END AS effect_status
+                    FROM proposals p JOIN tasks t ON t.id=p.task_id JOIN sessions s ON s.id=t.session_id
+                    LEFT JOIN approvals a ON a.proposal_id=p.id
+                    LEFT JOIN receipts r ON r.proposal_id=p.id
+                    LEFT JOIN task_jobs j ON j.dedup_key='approve:' || p.id
+                    WHERE s.actor_id=? AND s.role=? AND s.tenant_id=? AND s.backend=?
+                ) SELECT * FROM current_proposals WHERE """ + filters[status] + seek
+                + " ORDER BY event_time DESC,id DESC LIMIT ?", tuple(params),
+            ).fetchall()
+        next_cursor = next_view_cursor(rows, limit, cursor_scope, "event_time")
+        items = []
+        for row in rows[:limit]:
+            proposal = json.loads(row["body"])
+            receipt = json.loads(row["receipt_json"]) if row["receipt_json"] else {}
+            data = receipt.get("data") or {}
+            receipt_rows = []
+            if proposal["tool"] in {"manage_inventory", "manage_pricing", "manage_promotion", "update_listing"}:
+                for item in data.get("items") or []:
+                    lines = (item.get("change") or {}).get("items") or []
+                    for line in lines:
+                        receipt_rows.append({key: redact(line[key]) for key in ("target", "field", "before", "after")
+                                             if key in line and isinstance(line[key], (str, int, float, bool, type(None)))}
+                                            | {"status": item.get("status")})
+                    if not lines and item.get("status") == "rejected":
+                        receipt_rows.append({"status": "rejected", "reason": redact(item.get("reason", ""))})
+            order_ref = None
+            if proposal["tool"] in {"checkout", "aftercare"}:
+                order_ref = data.get("order_id") or (data.get("order") or {}).get("order_id")
+            items.append({
+                "proposal_id": row["id"], "task_id": row["task_id"], "digest": row["digest"],
+                "status": row["effect_status"], "task_status": row["task_status"], "created_at": row["event_time"] or None,
+                "expires_at": proposal.get("expires_at"), "summary": proposal.get("tool"),
+                "receipt_ref": receipt.get("receipt_id"), "preview_rows": public_preview(proposal),
+                "receipt_rows": receipt_rows, "order_ref": order_ref,
+            })
+        return {"proposals": items, "next_cursor": next_cursor}
 
     @app.get("/proposals/pending")
-    def list_pending_proposals(principal: Actor, limit: int = 50):
+    def list_pending_proposals(
+        principal: Actor,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+        status: Literal["actionable", "inflight", "attention", "history"] | None = None,
+        cursor: Annotated[str | None, Query(max_length=2048)] = None,
+    ):
+        if status is not None:
+            if not is_pg:
+                raise HTTPException(status_code=409, detail="Filtered proposal views require PostgreSQL")
+            return filtered_proposals(principal, status, limit, cursor)
+        if cursor is not None:
+            raise HTTPException(status_code=422, detail="A proposal filter is required with a cursor")
         """T23.6/T12.4: Scoped server-authoritative queue of proposals (pending/applied/rejected/unknown) for the caller."""
         application_status = "j.status" if is_pg else "NULL"
         application_join = "LEFT JOIN task_jobs j ON j.dedup_key = 'approve:' || p.id " if is_pg else ""
@@ -383,6 +583,30 @@ def create_app(
             raise HTTPException(status_code=404, detail="Session not found")
         return session
 
+    @app.get("/sessions/{session_id}/submissions/{key:path}")
+    def read_submission(session_id: str, key: str, kind: Literal["turn", "proposal"], principal: Actor):
+        if not is_pg or not 1 <= len(key) <= 128:
+            raise HTTPException(status_code=404, detail="Submission not found")
+        namespace = f"proposal:{session_id}" if kind == "proposal" else session_id
+        with storage.connection() as conn:
+            scoped = conn.execute(
+                "SELECT t.id AS task_id, t.status FROM turn_submissions k "
+                "JOIN tasks t ON t.id=k.task_id JOIN sessions s ON s.id=t.session_id "
+                "WHERE s.id=? AND s.tenant_id=? AND s.actor_id=? AND s.role=? "
+                "AND k.tenant_id=s.tenant_id AND k.actor_id=s.actor_id "
+                "AND k.session_id=? AND k.idempotency_key=?",
+                (session_id, principal.tenant_id, principal.actor_id, principal.role, namespace, key),
+            ).fetchone()
+            if scoped is None:
+                raise HTTPException(status_code=404, detail="Submission not found")
+            result = dict(scoped)
+            if kind == "proposal":
+                proposal = conn.execute("SELECT id FROM proposals WHERE task_id=?", (scoped["task_id"],)).fetchone()
+                if proposal is None:
+                    raise HTTPException(status_code=404, detail="Submission not found")
+                result["proposal_id"] = proposal["id"]
+        return result
+
     @app.post("/sessions/{session_id}/turns", status_code=201)
     async def turn(
         session_id: str,
@@ -432,12 +656,20 @@ def create_app(
             raise HTTPException(status_code=422, detail="Invalid Idempotency-Key length")
 
         is_pg = getattr(storage, "dialect", "sqlite") == "postgresql"
+        strict_continuation = is_pg and (bool(prefer and "respond-async" in prefer.lower())
+                                           or request.expected_parent_revision is not None)
+        if strict_continuation and request.continue_task is None and any(value is not None for value in (
+            request.expected_parent_revision, request.question_id, request.question_revision,
+        )):
+            raise HTTPException(status_code=409, detail="stale_parent")
         prov_profile = getattr(provider, "profile", None)
         req_digest = canonical_digest({
             "text": request.text,
             "continue_task": request.continue_task,
             "question_id": request.question_id,
             "question_revision": request.question_revision,
+            **({"expected_parent_revision": request.expected_parent_revision}
+               if request.expected_parent_revision is not None else {}),
             "constraints": hard_constraints,
             "inferred_constraints": inferred_constraints,
             "goal": request.goal.model_dump(mode="json") if request.goal else None,
@@ -473,9 +705,30 @@ def create_app(
                 if prow is None or prow["session_id"] != session_id:
                     raise HTTPException(status_code=404, detail="Task not found")
                 p_task = TaskState.model_validate_json(prow["state"])
+                if strict_continuation:
+                    if request.expected_parent_revision != p_task.revision:
+                        raise HTTPException(status_code=409, detail="stale_parent")
+                    if p_task.status == "waiting_user":
+                        question = next((q for q in p_task.pending_questions
+                                         if q.id == request.question_id and q.status == "open"), None)
+                        if question is None or request.question_revision != question.intent_revision:
+                            raise HTTPException(status_code=409, detail="stale_question")
+                    elif request.question_id is not None or request.question_revision is not None:
+                        raise HTTPException(status_code=409, detail="stale_question")
+                    if conn.execute(
+                        "SELECT 1 FROM task_jobs WHERE task_id=? AND status='effect_unknown' LIMIT 1",
+                        (p_task.id,),
+                    ).fetchone():
+                        raise HTTPException(status_code=409, detail="effect_unknown")
                 if p_task.status == "waiting_approval":
+                    superseded_id = p_task.pending_approval
+                    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", (f"proposal:{superseded_id}",))
+                    accepted = conn.execute(
+                        "SELECT id FROM task_jobs WHERE dedup_key = ? LIMIT 1", (f"approve:{superseded_id}",),
+                    ).fetchone()
+                    if accepted is not None:
+                        raise HTTPException(status_code=409, detail="approval_accepted")
                     if checkout_revision_scope(p_task, request.text) is not None or inventory_revision_scope(p_task, request.text) is not None:
-                        superseded_id = p_task.pending_approval
                         p_task = storage._checkpoint(
                             conn, prow,
                             p_task.model_copy(update={
@@ -495,7 +748,7 @@ def create_app(
             def _build_state(conn, initial_task, parent_task):
                 user_id = uuid4().hex
                 previous = parent_task
-                if previous is None:
+                if previous is None and not strict_continuation:
                     prev_row = conn.execute(
                         "SELECT t.state FROM tasks t JOIN sessions s ON s.id = t.session_id "
                         "WHERE t.session_id = ? AND t.id != ? AND s.actor_id = ? AND s.role = ? AND s.tenant_id = ? "
@@ -524,6 +777,18 @@ def create_app(
                                              any(step.target_ref == g.target_ref and step.evidence_id for step in previous.plan))
                     ) if previous else (),
                 )
+                if strict_continuation and parent_task is not None and parent_task.status == "waiting_user":
+                    answered = next((q for q in questions if q.id == request.question_id and q.status == "answered"), None)
+                    if answered is None:
+                        raise HTTPException(status_code=409, detail="invalid_question_answer")
+                    parent_questions = [answered if q.id == answered.id else q for q in parent_task.pending_questions]
+                    parent_status = "waiting_user" if any(q.status == "open" for q in parent_questions) else "partial"
+                    parent_row = storage._task(conn, parent_task.id, principal)
+                    storage._checkpoint(
+                        conn, parent_row, parent_task.model_copy(update={
+                            "pending_questions": parent_questions, "status": parent_status,
+                        }), uuid4().hex, "clarification_answered", {"question_id": answered.id, "child_task_id": initial_task.id},
+                    )
                 if request.goal is None and retail is not None:
                     effective_goal = infer_read_goal(request.text, principal, constraints)
                     if effective_goal is not None:
@@ -804,36 +1069,75 @@ def create_app(
             )
             return TurnResponse(task=task, result=result)
 
+    @app.get("/sessions/{session_id}/snapshot")
+    def session_snapshot(session_id: str, principal: Actor):
+        with storage.connection() as conn:
+            row = conn.execute(
+                "SELECT COALESCE(MAX(e.seq),0) AS watermark FROM sessions s "
+                "LEFT JOIN events e ON e.session_id=s.id WHERE s.id=? AND s.actor_id=? "
+                "AND s.role=? AND s.tenant_id=? GROUP BY s.id",
+                (session_id, principal.actor_id, principal.role, principal.tenant_id),
+            ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Session not found")
+        # Read the watermark first. Events committed during the following projection
+        # read remain replayable from this watermark.
+        return list_session_tasks(session_id, principal) | {"watermark": row["watermark"]}
+
     @app.get("/sessions/{session_id}/events")
-    def read_events(session_id: str, request: Request, principal: Actor, after: int = 0, follow: bool = False):
+    def read_events(
+        session_id: str, request: Request, principal: Actor,
+        after: Annotated[int, Query(ge=0)] = 0, follow: bool = False,
+        view: Literal["public", "debug"] | None = None,
+    ):
         cursor = request.headers.get("last-event-id")
         if cursor is not None:
             try:
-                after = max(after, int(cursor))
+                parsed = int(cursor)
+                if not 0 <= parsed < 2**63:
+                    raise ValueError
+                after = max(after, parsed)
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail="Invalid event cursor") from exc
+        if after >= 2**63:
+            raise HTTPException(status_code=422, detail="Invalid event cursor")
+        mode = view if view is not None else ("public" if is_pg else "debug")
+        if storage.get_session(session_id, principal) is None:
+            raise HTTPException(status_code=404, detail="Session not found")
+        if mode == "debug" and not debug_allowed(principal, request):
+            raise HTTPException(status_code=403, detail="raw_debug_denied")
+
+        def public(event):
+            return {"seq": event.seq, "type": "task_changed", "event_kind": "task_changed",
+                    "task_id": event.task_id, "session_id": session_id}
+
         try:
-            events = storage.events(session_id, principal, max(0, after))
+            events = storage.events(session_id, principal, after)
         except Missing as exc:
             raise HTTPException(status_code=404, detail="Session not found") from exc
         if "text/event-stream" in request.headers.get("accept", ""):
-            def encode(event):
-                return f"id: {event.seq}\nevent: {event.type}\ndata: {event.model_dump_json()}\n\n"
+            if mode == "debug":
+                def encode(event):
+                    return f"id: {event.seq}\nevent: {event.type}\ndata: {event.model_dump_json()}\n\n"
+            else:
+                def encode(event):
+                    return f"id: {event.seq}\nevent: task_changed\ndata: {json.dumps(public(event))}\n\n"
 
             async def live():
-                cursor = max(0, after)
+                position = after
+                batch = events
                 while not await request.is_disconnected():
-                    batch = await asyncio.to_thread(storage.events, session_id, principal, cursor)
                     for item in batch:
-                        cursor = item.seq
+                        position = item.seq
                         yield encode(item)
                     if not batch:
                         yield ": keepalive\n\n"
                     await asyncio.sleep(0.75)
+                    batch = await asyncio.to_thread(storage.events, session_id, principal, position)
 
             return StreamingResponse(live() if follow else (encode(event) for event in events),
                                      media_type="text/event-stream", headers={"Cache-Control": "no-store"})
-        return events
+        return [public(event) for event in events] if mode == "public" else events
 
     @app.post("/tasks/{task_id}/cancel")
     async def cancel_task(task_id: str, principal: Actor):
@@ -892,71 +1196,130 @@ def create_app(
         if registry is None:
             raise HTTPException(status_code=404, detail="Proposal not found")
         with storage.connection() as conn:
-            row = conn.execute("SELECT task_id, digest FROM proposals WHERE id = ?", (proposal_id,)).fetchone()
+            row = conn.execute(
+                "SELECT p.task_id, p.digest, s.id AS session_id FROM proposals p "
+                "JOIN tasks t ON t.id = p.task_id JOIN sessions s ON s.id = t.session_id "
+                "WHERE p.id = ? AND s.actor_id = ? AND s.role = ? AND s.tenant_id = ?",
+                (proposal_id, principal.actor_id, principal.role, principal.tenant_id),
+            ).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="Proposal not found")
             existing_receipt = conn.execute("SELECT result FROM receipts WHERE proposal_id = ?", (proposal_id,)).fetchone()
             existing_approval = conn.execute("SELECT decision FROM approvals WHERE proposal_id = ?", (proposal_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Proposal not found")
         task_id = row["task_id"]
-        if is_pg and approved:
-            task = storage.get_task(task_id, principal)
-            if task is None:
-                raise HTTPException(status_code=404, detail="not_found")
-            if decision.digest != row["digest"]:
-                raise HTTPException(status_code=409, detail="digest_mismatch")
-            if existing_receipt is not None:
-                return json.loads(existing_receipt["result"])
-            if existing_approval is not None and existing_approval["decision"] == "rejected":
-                raise HTTPException(status_code=409, detail="rejected")
+        if is_pg:
             from .durable import PgJobQueue
-            from .worker import AgentWorker
 
             queue = PgJobQueue(storage)
-            job_id = await asyncio.to_thread(
-                queue.enqueue,
-                task_id,
-                task.session_id,
-                dedup_key=f"approve:{proposal_id}",
-                priority=10,
-                task_revision=task.revision,
-                input_data={
-                    "kind": "apply_proposal",
-                    "proposal_id": proposal_id,
-                    "digest": decision.digest,
-                    "principal": principal.model_dump(mode="json"),
-                },
-            )
-            if prefer_async:
+            if approved:
+                from .governance import Rejected as GovRejected
+                from .runtime_control import OverloadedError, check_pg_admission_capacity
+                from .storage import Conflict
+
+                def _accept_application():
+                    """Single admission transaction: per-proposal lock, scoped digest/state/expiry/permission,
+                    reserved apply capacity, unique apply job reservation. No effect executes here."""
+                    with storage.connection(write=True) as conn:
+                        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended('cartremedy:admission', 0))")
+                        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", (f"proposal:{proposal_id}",))
+                        scoped = conn.execute(
+                            "SELECT p.task_id, p.digest, p.body, t.revision, t.state, t.session_id "
+                            "FROM proposals p JOIN tasks t ON t.id = p.task_id JOIN sessions s ON s.id = t.session_id "
+                            "WHERE p.id = ? AND s.actor_id = ? AND s.role = ? AND s.tenant_id = ?",
+                            (proposal_id, principal.actor_id, principal.role, principal.tenant_id),
+                        ).fetchone()
+                        if scoped is None:
+                            raise GovRejected("not_found")
+                        if decision.digest != scoped["digest"]:
+                            raise GovRejected("digest_mismatch")
+                        receipt = conn.execute(
+                            "SELECT result FROM receipts WHERE proposal_id = ?", (proposal_id,),
+                        ).fetchone()
+                        if receipt is not None:
+                            return "receipt", json.loads(receipt["result"])
+                        approval = conn.execute(
+                            "SELECT decision FROM approvals WHERE proposal_id = ?", (proposal_id,),
+                        ).fetchone()
+                        if approval is not None and approval["decision"] == "rejected":
+                            raise GovRejected("rejected")
+                        existing_job = conn.execute(
+                            "SELECT id FROM task_jobs WHERE dedup_key = ?", (f"approve:{proposal_id}",),
+                        ).fetchone()
+                        if existing_job is not None:
+                            return "job", existing_job["id"]
+                        from .runtime.state import TaskState
+
+                        state_obj = TaskState.model_validate_json(scoped["state"])
+                        body = json.loads(scoped["body"])
+                        if state_obj.status != "waiting_approval" or state_obj.pending_approval != proposal_id:
+                            raise GovRejected("proposal_not_ready")
+                        if datetime.now(UTC) >= datetime.fromisoformat(body["expires_at"]):
+                            raise GovRejected("expired")
+                        if state_obj.revision != body["task_revision"] + 1:
+                            raise GovRejected("stale_state")
+                        if body.get("intent_revision") is not None and state_obj.intent_revision != body["intent_revision"]:
+                            raise GovRejected("stale_intent")
+                        if body.get("plan_revision") is not None and state_obj.plan_revision != body["plan_revision"]:
+                            raise GovRejected("stale_plan")
+                        tool = registry.get(body["tool"])
+                        if tool is None or tool.version is None or principal.role not in tool.roles:
+                            raise GovRejected("denied")
+                        if not registry.valid(tool.name, body["arguments"]):
+                            raise GovRejected("invalid_schema")
+                        check_pg_admission_capacity(
+                            conn, tenant_id=principal.tenant_id, actor_id=principal.actor_id, kind="apply_proposal",
+                        )
+                        job_id = queue._enqueue(
+                            conn, scoped["task_id"], scoped["session_id"], f"approve:{proposal_id}",
+                            {"kind": "apply_proposal", "proposal_id": proposal_id,
+                             "digest": decision.digest, "principal": principal.model_dump(mode="json")},
+                            10, state_obj.revision, 3,
+                        )
+                        return "job", job_id
+
+                try:
+                    mode, payload = await asyncio.to_thread(_accept_application)
+                except GovRejected as exc:
+                    raise HTTPException(status_code=404 if str(exc) == "not_found" else 409, detail=str(exc)) from exc
+                except Conflict as exc:
+                    raise HTTPException(status_code=409, detail=str(exc)) from exc
+                except OverloadedError as exc:
+                    raise HTTPException(status_code=429, detail=exc.reason, headers={"Retry-After": str(exc.retry_after)}) from exc
+                if mode == "receipt":
+                    return payload
+                job_id = payload
                 application = await asyncio.to_thread(proposal_application, proposal_id, principal)
-                if application["status"] not in ("queued", "applying"):
-                    return application
-                return JSONResponse(
-                    status_code=202, content=application,
-                    headers={"Location": f"/proposals/{proposal_id}/application", "Retry-After": "1"},
-                )
-            if embedded_worker and not worker_loop_running:
-                await AgentWorker(storage, provider, registry, retail).run_once()
-            deadline = asyncio.get_running_loop().time() + 60.0
-            while True:
-                job_row = await asyncio.to_thread(queue.get_job, job_id)
-                if job_row is None or job_row["status"] not in ("ready", "running"):
-                    break
-                if asyncio.get_running_loop().time() > deadline:
-                    raise HTTPException(status_code=504, detail="Approval worker timed out")
-                await asyncio.sleep(0.05)
-            with storage.connection() as conn:
-                receipt_row = conn.execute("SELECT result FROM receipts WHERE proposal_id = ?", (proposal_id,)).fetchone()
-            if receipt_row is not None:
-                return json.loads(receipt_row["result"])
-            trace_events = storage.trace(task_id, principal)
-            unknown_ev = next((e.payload for e in reversed(trace_events) if e.type == "effect_unknown" and e.payload.get("proposal_id") == proposal_id), None)
-            if unknown_ev is not None:
-                return unknown_ev
-            err_ev = next((e.payload for e in reversed(trace_events) if e.type == "proposal_apply_error" and e.payload.get("proposal_id") == proposal_id), None)
-            detail = err_ev.get("error", "apply_failed") if err_ev else "apply_failed"
-            raise HTTPException(status_code=404 if detail == "not_found" else 409, detail=detail)
+                if prefer_async:
+                    if application["status"] not in ("queued", "applying"):
+                        return application
+                    return JSONResponse(
+                        status_code=202, content=application,
+                        headers={"Location": f"/proposals/{proposal_id}/application", "Retry-After": "1"},
+                    )
+                if embedded_worker and not worker_loop_running:
+                    await AgentWorker(storage, provider, registry, retail).run_once()
+                deadline = asyncio.get_running_loop().time() + 60.0
+                while True:
+                    job_row = await asyncio.to_thread(queue.get_job, job_id)
+                    if job_row is None or job_row["status"] not in ("ready", "running"):
+                        break
+                    if asyncio.get_running_loop().time() > deadline:
+                        raise HTTPException(status_code=504, detail="Approval worker timed out")
+                    await asyncio.sleep(0.05)
+                with storage.connection() as conn:
+                    receipt_row = conn.execute("SELECT result FROM receipts WHERE proposal_id = ?", (proposal_id,)).fetchone()
+                if receipt_row is not None:
+                    return json.loads(receipt_row["result"])
+                trace_events = storage.trace(task_id, principal)
+                unknown_ev = next((e.payload for e in reversed(trace_events) if e.type == "effect_unknown" and e.payload.get("proposal_id") == proposal_id), None)
+                if unknown_ev is not None:
+                    return unknown_ev
+                err_ev = next((e.payload for e in reversed(trace_events) if e.type == "proposal_apply_error" and e.payload.get("proposal_id") == proposal_id), None)
+                detail = err_ev.get("error", "apply_failed") if err_ev else "apply_failed"
+                raise HTTPException(status_code=404 if detail == "not_found" else 409, detail=detail)
         try:
-            return Controller(storage, registry, principal, task_id).decide(
+            return await asyncio.to_thread(
+                Controller(storage, registry, principal, task_id).decide,
                 proposal_id, decision.digest, approved,
             )
         except Rejected as exc:
@@ -971,6 +1334,160 @@ def create_app(
     async def reject(proposal_id: str, decision: ProposalDecision, principal: Actor):
         return await decide(proposal_id, decision, principal, False)
 
+    @app.get("/tasks/{task_id}/view")
+    def task_view(task_id: str, principal: Actor):
+        backend = "retail" if retail else "medusa"
+        job_select = "j.status" if is_pg else "NULL"
+        job_join = "LEFT JOIN task_jobs j ON j.dedup_key='approve:' || p.id" if is_pg else ""
+        with storage.connection() as conn:
+            if is_pg:
+                conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            row = conn.execute(
+                "SELECT t.state FROM tasks t JOIN sessions s ON s.id=t.session_id "
+                "WHERE t.id=? AND s.actor_id=? AND s.role=? AND s.tenant_id=? AND s.backend=?",
+                (task_id, principal.actor_id, principal.role, principal.tenant_id, backend),
+            ).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="Task not found")
+            task = TaskState.model_validate_json(row["state"])
+            turn_queued = is_pg and conn.execute(
+                "SELECT 1 FROM task_jobs WHERE task_id=? AND status='ready' "
+                "AND input_json::jsonb->>'kind'='turn' LIMIT 1", (task_id,),
+            ).fetchone() is not None
+            events = conn.execute(
+                "SELECT type,payload,seq,timestamp FROM events WHERE task_id=? "
+                "AND type IN ('turn_started','structured_goal','turn_complete','proposal_apply_error','effect_unknown') ORDER BY seq",
+                (task_id,),
+            ).fetchall()
+            watermark = conn.execute(
+                "SELECT COALESCE(MAX(seq),0) AS seq, MAX(timestamp) AS updated_at FROM events WHERE task_id=?",
+                (task_id,),
+            ).fetchone()
+            result_rows = conn.execute(
+                "SELECT seq,type,payload FROM events WHERE task_id=? AND type IN ('tool_call','tool_result') ORDER BY seq",
+                (task_id,),
+            ).fetchall()
+            public_results = {}
+            tool_names = {}
+            for entry in result_rows:
+                payload = json.loads(entry["payload"])
+                if entry["type"] == "tool_call":
+                    tool_names[payload.get("call_id")] = payload.get("name")
+                    continue
+                name = tool_names.get(payload.get("call_id"))
+                data = payload.get("data")
+                if payload.get("status") != "ok" or not isinstance(data, dict):
+                    continue
+                if retail is not None and principal.role == "shopping" and name in {
+                    "find_products", "get_product", "recommend_products",
+                }:
+                    items = data.get("products") if name != "get_product" else [data.get("product", data)]
+                    if not isinstance(items, list):
+                        continue
+                    for item in items[:8]:
+                        sku = item.get("product_id") if isinstance(item, dict) else None
+                        if not isinstance(sku, str) or len(sku) > 80:
+                            continue
+                        product = retail.product(conn, sku)
+                        if product is None:
+                            continue
+                        fields = {key: redact(product[key]) for key in (
+                            "product_id", "title", "price", "currency", "in_stock", "category", "short_description",
+                        ) if key in product}
+                        public_results[("product", sku)] = {
+                            "type": "product", "stable_id": sku, "label": fields["title"], "public_fields": fields,
+                        }
+                if principal.role == "merchant" and name == "analyze_sales":
+                    columns, rows = data.get("columns"), data.get("rows")
+                    if isinstance(columns, list) and isinstance(rows, list) and all(isinstance(col, str) for col in columns):
+                        scalar = (str, int, float, type(None))
+                        safe_rows = [redact(line) for line in rows[:100] if isinstance(line, list)
+                                     and len(line) == len(columns) and all(isinstance(cell, scalar) for cell in line)]
+                        report_id = f"{task_id}-{entry['seq']}"
+                        public_results[("analysis", report_id)] = {
+                            "type": "analysis", "stable_id": report_id, "label": "Store analysis",
+                            "public_fields": {"columns": redact(columns), "rows": safe_rows,
+                                              "snapshot_version": data.get("snapshot_version")},
+                        }
+            applications = conn.execute(
+                f"SELECT p.id,p.digest,p.body,{job_select} AS job_status,a.decision,r.id AS receipt_ref,r.result "
+                "FROM proposals p LEFT JOIN approvals a ON a.proposal_id=p.id "
+                f"LEFT JOIN receipts r ON r.proposal_id=p.id {job_join} WHERE p.task_id=?",
+                (task_id,),
+            ).fetchall()
+
+        start = next((event for event in events if event["type"] in ("turn_started", "structured_goal")), None)
+        start_payload = json.loads(start["payload"]) if start else {}
+        done = next((json.loads(event["payload"]) for event in reversed(events) if event["type"] == "turn_complete"), {})
+        decisions = {
+            data["proposal_id"]: event["type"] if event["type"] == "effect_unknown" else data.get("error", "failed")
+            for event in events if event["type"] in ("proposal_apply_error", "effect_unknown")
+            if (data := json.loads(event["payload"])).get("proposal_id")
+        }
+        proposals = []
+        results = list(public_results.values())
+        for row in applications:
+            stored = json.loads(row["body"])
+            result = json.loads(row["result"]) if row["result"] else {}
+            job_status = row["job_status"]
+            expiry = datetime.fromisoformat(stored["expires_at"])
+            if row["receipt_ref"]:
+                status = "partial" if (result.get("data") or {}).get("status") == "partial" else "applied"
+                results.append({
+                    "type": "receipt", "stable_id": row["receipt_ref"], "label": stored["tool"],
+                    "public_fields": {"proposal_id": row["id"], "status": status},
+                })
+            elif job_status in ("effect_unknown", "succeeded") or decisions.get(row["id"]) == "effect_unknown":
+                status = "effect_unknown"
+            elif row["decision"] == "rejected":
+                status = "rejected"
+            elif job_status in ("ready", "running"):
+                status = "queued" if job_status == "ready" else "applying"
+            elif job_status == "failed":
+                status = "expired" if decisions.get(row["id"]) == "expired" else "failed"
+            elif expiry <= datetime.now(UTC):
+                status = "expired"
+            elif (
+                task.status == "waiting_approval" and task.pending_approval == row["id"]
+                and task.revision == stored["task_revision"] + 1
+                and stored.get("intent_revision", task.intent_revision) == task.intent_revision
+                and stored.get("plan_revision", task.plan_revision) == task.plan_revision
+            ):
+                status = "pending"
+            else:
+                status = "superseded"
+            preview_rows = public_preview(stored)
+            proposals.append({"id": row["id"], "digest": row["digest"], "status": status,
+                              "expires_at": stored["expires_at"], "summary": stored["tool"],
+                              "preview_rows": preview_rows, "receipt_ref": row["receipt_ref"]})
+        statuses = {item["status"] for item in proposals}
+        effect = next((value for value in ("effect_unknown", "applying", "queued", "partial", "applied",
+                                             "failed", "expired", "rejected", "superseded") if value in statuses), "none")
+        phase = ("attention" if effect == "effect_unknown" else "applying" if effect in {"applying", "queued"}
+                 else "queued" if turn_queued
+                 else {"created": "queued", "running": "running", "waiting_user": "waiting_user",
+                       "waiting_approval": "waiting_approval"}.get(task.status, "terminal"))
+        can_continue = task.status in {"waiting_user", "partial", "budget_exhausted", "cancelled"} and effect != "effect_unknown"
+        can_revise = "pending" in statuses
+        questions = [
+            {key: redact(question[key]) for key in ("id", "intent_revision", "prompt", "options", "status") if key in question}
+            for value in task.pending_questions if (question := value.model_dump(mode="json"))
+        ]
+        user_text = task_prompt(task, start_payload)
+        answer = redact(done.get("answer", ""))
+        return {
+            "task_id": task.id, "session_id": task.session_id, "continues_task": task.continues_task,
+            "created_at": start["timestamp"] if start else None, "updated_at": watermark["updated_at"],
+            "revision": task.revision, "status": task.status, "phase": phase, "effect_status": effect,
+            "user_text": user_text, "answer": answer, "answer_excerpt": answer[:200],
+            "error_code": done.get("error"), "current_action_count": sum(item["status"] == "pending" for item in proposals),
+            "can_cancel": task.status in {"created", "running"} and effect == "none",
+            "can_continue": can_continue, "can_revise": can_revise,
+            "questions": questions, "proposals": proposals, "results": results,
+            "next_actions": [action for action, allowed in (("continue", can_continue), ("revise", can_revise)) if allowed],
+            "last_event_seq": watermark["seq"],
+        }
+
     @app.get("/tasks/{task_id}")
     def get_task(task_id: str, principal: Actor) -> TaskState:
         task = storage.get_task(task_id, principal)
@@ -979,14 +1496,16 @@ def create_app(
         return task
 
     @app.get("/lab/traces/{task_id}")
-    def trace(task_id: str, principal: Actor):
+    def trace(task_id: str, request: Request, principal: Actor):
+        require_raw_debug(request, principal, task_id)
         try:
             return redact([event.model_dump(mode="json") for event in storage.trace(task_id, principal)])
         except Missing as exc:
             raise HTTPException(status_code=404, detail="Trace not found") from exc
 
     @app.get("/lab/traces/{task_id}/evidence/{call_id:path}")
-    def read_trace_evidence(task_id: str, call_id: str, principal: Actor):
+    def read_trace_evidence(task_id: str, call_id: str, request: Request, principal: Actor):
+        require_raw_debug(request, principal, task_id)
         try:
             events = storage.trace(task_id, principal)
         except Missing as exc:
@@ -997,7 +1516,8 @@ def create_app(
         raise HTTPException(status_code=404, detail="Evidence ref not found")
 
     @app.post("/lab/traces/{task_id}/replay")
-    async def replay(task_id: str, principal: Actor):
+    async def replay(task_id: str, request: Request, principal: Actor):
+        require_raw_debug(request, principal, task_id)
         try:
             data = [event.model_dump(mode="json") for event in storage.trace(task_id, principal)]
             return await replay_turn(data)
@@ -1014,7 +1534,8 @@ def create_app(
         mode: Literal["historical_checkpoint", "current_snapshot"] = "historical_checkpoint"
 
     @app.get("/lab/traces/{task_id}/summary")
-    def trace_summary(task_id: str, principal: Actor):
+    def trace_summary(task_id: str, request: Request, principal: Actor):
+        require_raw_debug(request, principal, task_id)
         try:
             data = redact([event.model_dump(mode="json") for event in storage.trace(task_id, principal)])
             return summarize_trace(data)
@@ -1022,18 +1543,20 @@ def create_app(
             raise HTTPException(status_code=404, detail="Trace not found") from exc
 
     @app.get("/lab/traces/{task_id}/inspect")
-    def trace_inspect(task_id: str, principal: Actor):
+    def trace_inspect(task_id: str, request: Request, principal: Actor):
         from .lab import inspect_trace
 
+        require_raw_debug(request, principal, task_id)
         try:
             return inspect_trace(storage, task_id, principal)
         except Missing as exc:
             raise HTTPException(status_code=404, detail="Trace not found") from exc
 
     @app.post("/lab/traces/{task_id}/extract-case")
-    def trace_extract_case(task_id: str, principal: Actor):
+    def trace_extract_case(task_id: str, request: Request, principal: Actor):
         from .lab import LabExperimentStore
 
+        require_raw_debug(request, principal, task_id)
         try:
             if is_pg:
                 return formal_lab(principal).extract(task_id, principal)
@@ -1070,7 +1593,7 @@ def create_app(
         model_config = ConfigDict(extra="forbid")
         dataset_id: str = Field(pattern=r"^[0-9a-f]{32}$")
         version: int = Field(default=1, ge=1)
-        idempotency_key: str = Field(min_length=8, max_length=128)
+        idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
 
     class ExperimentAnnotation(BaseModel):
         model_config = ConfigDict(extra="forbid")
@@ -1086,7 +1609,9 @@ def create_app(
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.get("/lab/traces")
-    def list_lab_traces(principal: Actor, limit: int = 30, task_id: str | None = None):
+    def list_lab_traces(request: Request, principal: Actor, limit: int = 30, task_id: str | None = None):
+        if principal.role == "shopping":
+            require_raw_debug(request, principal)
         with storage.connection() as conn:
             order_column = "t.seq" if is_pg else "t.rowid"
             rows = conn.execute(
@@ -1152,12 +1677,29 @@ def create_app(
                              review.sandbox_approval)
 
     @app.post("/lab/experiments", status_code=202)
-    def start_lab(request: ExperimentStart, principal: Actor):
+    def start_lab(request: ExperimentStart, principal: Actor, idempotency_key: str | None = Header(default=None)):
         if retail is None or provider is None:
             raise HTTPException(status_code=409, detail="Local Retail and Ollama are required")
         lab = formal_lab(principal)
-        run = lab_operation(lab.start, principal, request.dataset_id, request.version, request.idempotency_key)
-        return lab_operation(lab.run, principal, run)
+        from .runtime_control import OverloadedError
+
+        key = idempotency_key if idempotency_key is not None else request.idempotency_key
+        if not key or not 1 <= len(key) <= 128:
+            raise HTTPException(status_code=422, detail="Invalid Idempotency-Key length")
+        if idempotency_key is not None and request.idempotency_key not in (None, idempotency_key):
+            raise HTTPException(status_code=409, detail="idempotency_conflict")
+        try:
+            profile = getattr(provider, "profile", None)
+            run = lab_operation(
+                lab.start, principal, request.dataset_id, request.version, key,
+                model_profile_id=profile.profile_id if profile else None,
+            )
+        except OverloadedError as exc:
+            raise HTTPException(status_code=429, detail=exc.reason, headers={"Retry-After": "2"}) from exc
+        return JSONResponse(
+            status_code=202, content=lab_operation(lab.run, principal, run),
+            headers={"Location": f"/lab/experiments/{run}", "Retry-After": "1"},
+        )
 
     @app.get("/lab/experiments/{run_id}")
     def read_lab(run_id: str, principal: Actor):
@@ -1173,15 +1715,16 @@ def create_app(
                                     request.decision, request.reason)}
 
     @app.post("/lab/traces/{task_id}/fork")
-    async def fork(task_id: str, request: ForkRequest, principal: Actor):
+    async def fork(task_id: str, payload: ForkRequest, http_request: Request, principal: Actor):
+        require_raw_debug(http_request, principal, task_id)
         if provider is None:
             raise HTTPException(status_code=503, detail="Local model provider is unavailable")
         try:
             async with inference:
                 return await fork_task(
                     storage, retail, provider, task_id, principal,
-                    profile=request.profile, strategy_version=request.strategy_version,
-                    system_prompt_note=request.system_prompt_note, mode=request.mode,
+                    profile=payload.profile, strategy_version=payload.strategy_version,
+                    system_prompt_note=payload.system_prompt_note, mode=payload.mode,
                 )
         except Missing as exc:
             raise HTTPException(status_code=404, detail="Trace not found") from exc
@@ -1286,14 +1829,19 @@ def create_app(
         reason: str = Field(default="operator_revoked", min_length=1, max_length=200)
 
     @app.get("/lab/diagnostics")
-    def lab_list_diagnostics(principal: Actor, limit: int = 50):
+    def lab_list_diagnostics(request: Request, principal: Actor, limit: int = 50):
         from .diagnostics import list_diagnostic_reports
 
+        if not debug_allowed(principal, request):
+            raise HTTPException(status_code=403, detail="raw_debug_denied")
         return {"diagnostics": list_diagnostic_reports(storage, principal, limit=limit)}
 
     @app.post("/lab/diagnostics", status_code=201)
-    def lab_create_diagnostic(payload: DiagnoseRequest, principal: Actor):
+    def lab_create_diagnostic(payload: DiagnoseRequest, request: Request, principal: Actor):
         from .diagnostics import diagnose_source, persist_diagnostic_report
+
+        if not debug_allowed(principal, request):
+            raise HTTPException(status_code=403, detail="raw_debug_denied")
 
         task_status = None
         task_error = None
@@ -1325,12 +1873,16 @@ def create_app(
     def lab_list_candidates(principal: Actor):
         from .skill_candidates import SkillCandidateStore
 
+        if principal.role != "merchant":
+            raise HTTPException(status_code=403, detail="Merchant role required for Lab candidates")
         return {"candidates": SkillCandidateStore(storage).list_for(principal)}
 
     @app.post("/lab/candidates/generate", status_code=201)
     async def lab_generate_candidate(payload: GenerateCandidateRequest, principal: Actor):
         from .skill_candidates import SkillCandidateStore, SkillRecipe, propose_skill_recipe_with_model, validate_skill_recipe
 
+        if principal.role != "merchant":
+            raise HTTPException(status_code=403, detail="Merchant role required for Lab candidates")
         store = SkillCandidateStore(storage)
         if payload.use_model:
             if provider is None:
@@ -1368,6 +1920,8 @@ def create_app(
     def lab_regress_candidate(candidate_id: str, payload: RegressCandidateRequest, principal: Actor):
         from .skill_candidates import SkillCandidateStore
 
+        if principal.role != "merchant":
+            raise HTTPException(status_code=403, detail="Merchant role required for Lab candidates")
         if not getattr(storage, "dialect", "sqlite") == "postgresql":
             raise HTTPException(status_code=501, detail="Candidate regression requires PostgreSQL Lab store")
         from .lab_store import PgLabStore
@@ -1386,11 +1940,14 @@ def create_app(
         principal: Actor,
         x_operator_token: str | None = Header(default=None),
     ):
+        import hmac
         import os
         from .skill_candidates import SkillCandidateStore
 
+        if principal.role != "merchant":
+            raise HTTPException(status_code=403, detail="Merchant role required for Lab candidates")
         expected_op = os.environ.get("CARTREMEDY_OPERATOR_TOKEN", "")
-        if not expected_op or not x_operator_token or x_operator_token != expected_op:
+        if not expected_op or not x_operator_token or not hmac.compare_digest(x_operator_token, expected_op):
             raise HTTPException(status_code=403, detail="operator_auth_required")
         try:
             return SkillCandidateStore(storage).decide(
@@ -1411,11 +1968,14 @@ def create_app(
         principal: Actor,
         x_operator_token: str | None = Header(default=None),
     ):
+        import hmac
         import os
         from .skill_candidates import SkillCandidateStore
 
+        if principal.role != "merchant":
+            raise HTTPException(status_code=403, detail="Merchant role required for Lab candidates")
         expected_op = os.environ.get("CARTREMEDY_OPERATOR_TOKEN", "")
-        if not expected_op or not x_operator_token or x_operator_token != expected_op:
+        if not expected_op or not x_operator_token or not hmac.compare_digest(x_operator_token, expected_op):
             raise HTTPException(status_code=403, detail="operator_auth_required")
         try:
             return SkillCandidateStore(storage).revoke(

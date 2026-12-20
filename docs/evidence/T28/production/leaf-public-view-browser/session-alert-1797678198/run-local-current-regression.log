@@ -1,0 +1,46 @@
+........................................................................ [ 38%]
+.ssssss...................................sssssssssssssssssssss....s.s.. [ 77%]
+...ssss...................s......s.......                                [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_t12_2_l_d_aftercare_options_and_merchant_orders.py:44: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T12.2/L-d tests
+SKIPPED [1] tests/test_t12_2_l_d_aftercare_options_and_merchant_orders.py:150: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T12.2/L-d tests
+SKIPPED [1] tests/test_t12_2_l_d_aftercare_options_and_merchant_orders.py:176: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T12.2/L-d tests
+SKIPPED [1] tests/test_t12_2_l_d_aftercare_options_and_merchant_orders.py:211: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T12.2/L-d tests
+SKIPPED [1] tests/test_t12_3_l_b_invalid_batch.py:31: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T12.3/L-b test
+SKIPPED [1] tests/test_t12_4_l_b_permission_separation.py:28: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T12.4 tests
+SKIPPED [1] tests/test_t23_5_atomic_admission.py:27: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5 tests
+SKIPPED [1] tests/test_t23_5_l_a_job_kinds_capacity.py:34: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-a tests
+SKIPPED [1] tests/test_t23_5_l_a_job_kinds_capacity.py:254: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-a tests
+SKIPPED [1] tests/test_t23_5_l_a_job_kinds_capacity.py:291: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-a tests
+SKIPPED [1] tests/test_t23_5_l_b_structured_proposal.py:53: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-b tests
+SKIPPED [1] tests/test_t23_5_l_b_structured_proposal.py:126: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-b tests
+SKIPPED [1] tests/test_t23_5_l_b_structured_proposal.py:151: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-b tests
+SKIPPED [1] tests/test_t23_5_l_c_decision_and_deadline.py:56: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-c tests
+SKIPPED [1] tests/test_t23_5_l_c_decision_and_deadline.py:152: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-c tests
+SKIPPED [1] tests/test_t23_5_l_d_cart_idempotency.py:28: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-d tests
+SKIPPED [1] tests/test_t23_5_l_e_subscriptions.py:18: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-f tests
+SKIPPED [1] tests/test_t23_5_l_f_retail_write_lock.py:163: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-f tests
+SKIPPED [1] tests/test_t23_5_l_f_retail_write_lock.py:205: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-f tests
+SKIPPED [1] tests/test_t23_5_l_f_retail_write_lock.py:249: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-f tests
+SKIPPED [1] tests/test_t23_5_l_f_retail_write_lock.py:280: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-f tests
+SKIPPED [1] tests/test_t23_5_l_g_lab_admission.py:15: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-f tests
+SKIPPED [1] tests/test_t23_6_l_d_continuation.py:23: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-f tests
+SKIPPED [1] tests/test_t23_6_l_d_continuation.py:80: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.5/L-f tests
+SKIPPED [1] tests/test_t23_6_projections_safety_sse.py:130: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.6 tests
+SKIPPED [1] tests/test_t23_6_projections_safety_sse.py:248: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.6 tests
+SKIPPED [1] tests/test_t23_6_projections_safety_sse.py:385: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T23.6 tests
+SKIPPED [1] tests/test_t23_durable.py:148: Requires a dedicated migrated PostgreSQL test database
+SKIPPED [1] tests/test_t23_t25b_runtime_control.py:38: Set CARTREMEDY_R1_TEST_DATABASE_URL to run real PG runtime control tests
+SKIPPED [1] tests/test_t25b3_l_b_persistence_faults.py:83: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T25-B.3/L-b tests
+SKIPPED [1] tests/test_t25b3_t053_t236_runtime_closure.py:31: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG T25-B.3/T05.3/T23.6 tests
+SKIPPED [1] tests/test_t25b3_t053_t236_runtime_closure.py:160: Requires isolated PostgreSQL
+SKIPPED [1] tests/test_t25b3_t053_t236_runtime_closure.py:210: Requires isolated PostgreSQL
+SKIPPED [1] tests/test_t26_strict_scoring.py:60: Requires a dedicated migrated PostgreSQL test database
+SKIPPED [1] tests/test_t28_2_security_matrix.py:25: Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG E9-05 security matrix
+150 passed, 35 skipped, 1 deselected, 1 warning in 5.37s

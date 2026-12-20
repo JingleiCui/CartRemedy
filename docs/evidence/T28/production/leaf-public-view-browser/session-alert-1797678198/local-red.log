@@ -1,0 +1,23 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_stop_ignores_foreign_process_with_next_in_argv ______________
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-424/test_stop_ignores_foreign_proc0')
+
+    def test_stop_ignores_foreign_process_with_next_in_argv(tmp_path):
+        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "next"])
+        try:
+            (tmp_path / "merchant.pid").write_text(str(proc.pid))
+            subprocess.run(["bash", "scripts/run-local.sh", "stop"], check=True, timeout=8,
+                           env={**os.environ, "CARTREMEDY_RUN_STATE_DIR": str(tmp_path)})
+>           assert proc.poll() is None
+E           AssertionError: assert -15 is None
+E            +  where -15 = poll()
+E            +    where poll = <Popen: returncode: -15 args: ['/Users/cuijinglei/PycharmProjects/CartRemedy...>.poll
+
+tests/test_run_local.py:13: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Stopped CartRemedy processes safely (PID identity verified).
+=========================== short test summary info ============================
+FAILED tests/test_run_local.py::test_stop_ignores_foreign_process_with_next_in_argv
+1 failed in 0.07s

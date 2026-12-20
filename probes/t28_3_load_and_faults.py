@@ -164,7 +164,7 @@ def run_fault_matrix(storage: PostgresStorage) -> dict:
     sess = storage.create_session(p, "full")
     task = storage.create_task(sess.id, p)
     q = PgJobQueue(storage)
-    jid = q.enqueue(task.id, sess.id, dedup_key=f"f02-{uuid4().hex[:8]}", input_data={"text": "f02"})
+    jid = q.enqueue(task.id, sess.id, dedup_key=f"f02-{uuid4().hex[:8]}", input_data={"kind": "turn", "text": "f02"})
     j1 = q.claim_next("worker-dead", ttl_seconds=1)
     assert j1 is not None
     with storage.connection(write=True) as conn:
@@ -196,10 +196,10 @@ def run_fault_matrix(storage: PostgresStorage) -> dict:
 
     # F-05: Idempotency conflict on mismatched payload rejected with Conflict
     dedup = f"f05-{uuid4().hex[:8]}"
-    q.enqueue(task.id, sess.id, dedup_key=dedup, input_data={"qty": 1})
+    q.enqueue(task.id, sess.id, dedup_key=dedup, input_data={"kind": "turn", "qty": 1})
     conflict_ok = False
     try:
-        q.enqueue(task.id, sess.id, dedup_key=dedup, input_data={"qty": 99})
+        q.enqueue(task.id, sess.id, dedup_key=dedup, input_data={"kind": "turn", "qty": 99})
     except Conflict:
         conflict_ok = True
     faults["F-05"] = {"passed": conflict_ok, "detail": "Duplicate dedup_key with mutated payload rejected with job_dedup_conflict."}

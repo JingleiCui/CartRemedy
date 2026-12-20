@@ -1,0 +1,75 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_aftercare_runner_prepares_real_out_of_stock_snapshot ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x103e40c80>
+
+    def test_aftercare_runner_prepares_real_out_of_stock_snapshot(monkeypatch):
+        from probes import eval_runner
+    
+        sku = "AR-1008-15LB"
+        retail = eval_runner.Retail(eval_runner.RETAIL_DIR)
+        case = {
+            "domain": "aftercare_item",
+            "role": "shopping",
+            "text": "Exchange the blanket and refund if the replacement is out of stock.",
+            "oracle": {
+                "kind": "aftercare_item",
+                "order_id": "CR-LABAFTER01",
+                "product_id": "AR-1008-12LB",
+                "expected_disposition": "refunded",
+            },
+            "fixture": {
+                "aftercare_oos": True,
+                "retail_state": [{
+                    "kind": "inventory", "id": sku, "owner": "acme-retail",
+                    "revision": 1, "body": json.dumps({"stock": 3}),
+                }],
+            },
+        }
+    
+        class SnapshotChecked(Exception):
+            pass
+    
+        async def check_snapshot(storage, *_args, **_kwargs):
+            assert eval_runner.read_stock(storage, retail)[sku] == 0
+            with storage.connection() as conn:
+                store, _merchant = retail.snapshot(conn)
+                assert store.product(sku).in_stock is False
+            raise SnapshotChecked
+    
+        monkeypatch.setattr(eval_runner, "execute_turn_runtime", check_snapshot)
+        with pytest.raises(SnapshotChecked):
+>           asyncio.run(eval_runner.run_isolated_case(
+                case, strategy="harness_v2", trial=1, profile_id="qwen3.5-9b-16k",
+                manifest_sha="fixture-test", retail=retail, provider=None,
+            ))
+
+tests/test_t29_4_l_b_runner_contract.py:117: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py:194: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/base_events.py:684: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+probes/eval_runner.py:137: in run_isolated_case
+    cur_task, result = await execute_turn_runtime(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+storage = <cartremedy.storage.Storage object at 0x1223e23f0>
+_args = (None, <cartremedy.governance.ToolRegistry object at 0x1224cfb30>, <cartremedy.adapters.commerce.Retail object at 0x10...ounds=12, max_tools=20, max_output_tokens=12288, max_seconds=600, rounds=0, tools=0, input_tokens=0, output_tokens=0)))
+_kwargs = {'text': 'Exchange the blanket and refund if the replacement is out of stock.', 'image': None, 'goal_id': '85d6dfb5b0fa477993bb3c0db670f622', 'effective_goal': None, ...}
+
+    async def check_snapshot(storage, *_args, **_kwargs):
+>       assert eval_runner.read_stock(storage, retail)[sku] == 0
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'AR-1008-15LB'
+
+tests/test_t29_4_l_b_runner_contract.py:109: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_t29_4_l_b_runner_contract.py::test_aftercare_runner_prepares_real_out_of_stock_snapshot
+1 failed, 1 deselected in 1.05s

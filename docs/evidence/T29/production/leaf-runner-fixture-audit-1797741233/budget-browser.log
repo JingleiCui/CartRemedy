@@ -1,0 +1,11 @@
+.cache/cr_session_1797741276
+WARN `playwright==1.66.0` needs to be downloaded from a registry
+WARN playwright needs to be downloaded from a registry
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_async_browser.py", line 433, in <module>
+    trace = api.get(f"/lab/traces/{task}", headers=fixture_headers(api, buyer)).raise_for_status().json()
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/httpx/_models.py", line 829, in raise_for_status
+    raise HTTPStatusError(message, request=request, response=self)
+httpx.HTTPStatusError: Client error '403 Forbidden' for url 'http://127.0.0.1:20830/lab/traces/c822ba149dd442d0baabde978d72f352'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403

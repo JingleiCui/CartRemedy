@@ -1,0 +1,32 @@
+INFO:     Started server process [13583]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:20938 (Press CTRL+C to quit)
+INFO:     127.0.0.1:61660 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61664 - "GET /merchant/listings?sku=AR-1301 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61666 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:61668 - "POST /sessions/1c4a2da2bd8046b78a1f97c92b9465a2/turns HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:61670 - "GET /tasks/fe8a48ad21ef4186952da5d1f3763845/view HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61679 - "GET /tasks/fe8a48ad21ef4186952da5d1f3763845/view HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61687 - "GET /tasks/fe8a48ad21ef4186952da5d1f3763845/view HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61697 - "GET /tasks/fe8a48ad21ef4186952da5d1f3763845/view HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61699 - "GET /tasks/fe8a48ad21ef4186952da5d1f3763845/view HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61713 - "GET /tasks/fe8a48ad21ef4186952da5d1f3763845/view HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61716 - "GET /tasks/fe8a48ad21ef4186952da5d1f3763845/view HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61718 - "GET /lab/traces/fe8a48ad21ef4186952da5d1f3763845 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61720 - "GET /merchant/listings?sku=AR-1301 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61722 - "POST /lab/traces/fe8a48ad21ef4186952da5d1f3763845/extract-case HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61724 - "POST /lab/datasets/68364746567c4cb39a2eeae1e2356855/1/freeze HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61726 - "POST /lab/experiments HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:61728 - "GET /lab/experiments/976c7799524446ef882bd91aa5371fda HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61742 - "GET /lab/experiments/976c7799524446ef882bd91aa5371fda HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61753 - "GET /lab/experiments/976c7799524446ef882bd91aa5371fda HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61762 - "GET /lab/experiments/976c7799524446ef882bd91aa5371fda HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61769 - "GET /lab/experiments/976c7799524446ef882bd91aa5371fda HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61780 - "GET /lab/experiments/976c7799524446ef882bd91aa5371fda HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61782 - "GET /lab/experiments/976c7799524446ef882bd91aa5371fda HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61785 - "GET /merchant/listings?sku=AR-1301 HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [13583]

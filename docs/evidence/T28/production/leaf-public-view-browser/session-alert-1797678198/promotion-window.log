@@ -1,0 +1,10 @@
+cr_promo_1797695597
+{'prices': [(19, 42.0), (20, 39.9), (22, 39.9), (23, 42.0)], 'quote_cents': 4589, 'overlap': 409, 'stale_order_count': 0, 'stale_receipt_count': 0}
+.
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 3 deselected, 1 warning in 1.23s

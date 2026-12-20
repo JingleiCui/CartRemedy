@@ -79,14 +79,14 @@ def orchestrator():
                      (prop_id, task.id, "idem-prop-1", "a" * 64, json.dumps({"tool": "manage_inventory"})))
     # First create and pause a waiting_approval job to prove it NEVER auto-executes
     task_wait = storage.create_task(sess.id, MERCHANT)
-    jw = queue.enqueue(task_wait.id, sess.id, dedup_key="job-wait-1")
+    jw = queue.enqueue(task_wait.id, sess.id, dedup_key="job-wait-1", input_data={"kind": "apply_proposal"})
     claimed_w = queue.claim_next("setup-worker", ttl_seconds=10)
     assert claimed_w is not None and claimed_w.job_id == jw
     queue.pause(claimed_w, "waiting_approval")
 
     # Now enqueue j1 with dedup check
-    j1 = queue.enqueue(task.id, sess.id, dedup_key="job-ar1002-1", input_data={"proposal_id": prop_id})
-    j1_dup = queue.enqueue(task.id, sess.id, dedup_key="job-ar1002-1", input_data={"proposal_id": prop_id})
+    j1 = queue.enqueue(task.id, sess.id, dedup_key="job-ar1002-1", input_data={"kind": "apply_proposal", "proposal_id": prop_id})
+    j1_dup = queue.enqueue(task.id, sess.id, dedup_key="job-ar1002-1", input_data={"kind": "apply_proposal", "proposal_id": prop_id})
     assert j1 == j1_dup
 
     # Launch 2 REAL independent worker processes racing for j1 + 1 takeover process after 2s lease expiry
@@ -115,7 +115,7 @@ def orchestrator():
 
     # Test T23 auto-recovery: enqueue crashed job with expired lease -> requeue -> fresh worker completes
     task_rec = storage.create_task(sess.id, MERCHANT)
-    j_rec = queue.enqueue(task_rec.id, sess.id, dedup_key="job-autorecover-1")
+    j_rec = queue.enqueue(task_rec.id, sess.id, dedup_key="job-autorecover-1", input_data={"kind": "apply_proposal"})
     with storage.connection(write=True) as conn:
         conn.execute("UPDATE task_jobs SET status='running', lease_owner='dead-proc', lease_until=NOW() - interval '10 seconds', attempt_count=1 WHERE id=?", (j_rec,))
     requeued = queue.requeue_expired_running()

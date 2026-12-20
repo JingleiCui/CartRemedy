@@ -1,0 +1,12 @@
+             task_id              |  status   | jobs 
+----------------------------------+-----------+------
+ eaeb7db492144491a6a65585a68f7256 | cancelled |    1
+ 03eb42826ede47b19dbcda3c6ac0a562 | ready     |    1
+ dca81eeb92f14a2883d59a56fb4afdaa | cancelled |    1
+(3 rows)
+
+ count 
+-------
+     0
+(1 row)
+

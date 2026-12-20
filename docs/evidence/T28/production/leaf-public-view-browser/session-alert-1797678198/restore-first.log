@@ -1,0 +1,25 @@
+/Users/cuijinglei/PycharmProjects/CartRemedy/.cache/local-restore.eEvidFus
+port conflict rejected
+Child exited during startup. Inspect local run logs.
+invalid profile refused
+ready api, worker d8e2292e66faff6ffbc6c7816f881da5
+ready
+ready storefront, merchant 8987af9192991662fa0385f8ebcdbc06
+api already running; no changes
+WARN `playwright==1.66.0` needs to be downloaded from a registry
+WARN playwright needs to be downloaded from a registry
+stopped merchant
+stopped storefront
+stopped api
+stopped worker
+order and receipt identical after restore
+ready api, worker b3db057d8f67cb01ebe3f6941493fc53
+ready
+ready storefront, merchant 17363aaeb658a59de614ad04241e0ed4
+WARN `playwright==1.66.0` needs to be downloaded from a registry
+WARN playwright needs to be downloaded from a registry
+stopped merchant
+stopped storefront
+stopped api
+stopped worker
+new checkout verified; no role tokens in logs

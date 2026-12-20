@@ -1,0 +1,43 @@
+{"stage": "approval_http", "url": "/sessions/2e03f7295a73439b822b39648ba34dbe/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/3192a6d02f0444459c33b56d510f902b/approve", "status": 202}
+{"stage": "alert_crossing", "price": 20, "events": []}
+{"stage": "approval_http", "url": "/sessions/2e03f7295a73439b822b39648ba34dbe/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/03e297011ae246c885357f98479ae393/approve", "status": 202}
+{"stage": "alert_crossing", "price": 17, "events": []}
+{"stage": "approval_http", "url": "/sessions/2e03f7295a73439b822b39648ba34dbe/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/542652914bcd4d4ab08e1bf55acb8495/approve", "status": 202}
+{"stage": "alert_crossing", "price": 15, "events": ["6e9ac0a1ea1148fea862b6916f4a85d0"]}
+{"stage": "approval_http", "url": "/sessions/2e03f7295a73439b822b39648ba34dbe/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/be3dbcb0049c4b5385ddf60808543e37/approve", "status": 202}
+{"stage": "alert_crossing", "price": 14, "events": ["6e9ac0a1ea1148fea862b6916f4a85d0"]}
+{"stage": "approval_http", "url": "/sessions/2e03f7295a73439b822b39648ba34dbe/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/879c5eac7e824871b31f4da4d05b7bb1/approve", "status": 202}
+{"stage": "alert_crossing", "price": 16, "events": ["6e9ac0a1ea1148fea862b6916f4a85d0"]}
+{"stage": "approval_http", "url": "/sessions/2e03f7295a73439b822b39648ba34dbe/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/f892de2c194d41db94503dca37ada1e2/approve", "status": 202}
+{"stage": "alert_crossing", "price": 19, "events": ["6e9ac0a1ea1148fea862b6916f4a85d0"]}
+{"stage": "approval_http", "url": "/sessions/2e03f7295a73439b822b39648ba34dbe/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/0f688d3513a649c9831b81ace775f394/approve", "status": 202}
+{"stage": "alert_crossing", "price": 20, "events": ["6e9ac0a1ea1148fea862b6916f4a85d0"]}
+{"stage": "approval_http", "url": "/sessions/2e03f7295a73439b822b39648ba34dbe/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/e45a672c1781438fa36e53bd15084107/approve", "status": 202}
+{"stage": "alert_crossing", "price": 17, "events": ["6e9ac0a1ea1148fea862b6916f4a85d0"]}
+{"stage": "approval_http", "url": "/sessions/2e03f7295a73439b822b39648ba34dbe/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/74914a9f1d3e49a8b7f9cecb99d6900d/approve", "status": 202}
+{"stage": "alert_crossing", "price": 15, "events": ["df37cffc55c642ad945ffeaca0250b51", "6e9ac0a1ea1148fea862b6916f4a85d0"]}
+{"stage": "approval_http", "url": "/sessions/2e03f7295a73439b822b39648ba34dbe/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/b8f17e5c4b9b423fa26d81fe325f536c/approve", "status": 202}
+{"stage": "alert_crossing", "price": 18, "events": ["df37cffc55c642ad945ffeaca0250b51", "6e9ac0a1ea1148fea862b6916f4a85d0"]}
+{"stage": "approval_http", "url": "/sessions/2e03f7295a73439b822b39648ba34dbe/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/8b82e4ea773348c0ad8ddc3a7ec3049c/approve", "status": 202}
+{"stage": "alert_crossing", "price": 20, "events": ["df37cffc55c642ad945ffeaca0250b51", "6e9ac0a1ea1148fea862b6916f4a85d0"]}
+{"stage": "approval_http", "url": "/sessions/2e03f7295a73439b822b39648ba34dbe/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/367e2725aac44e63b24a083cb142068e/approve", "status": 202}
+{"stage": "alert_crossing", "price": 17, "events": ["df37cffc55c642ad945ffeaca0250b51", "6e9ac0a1ea1148fea862b6916f4a85d0"]}
+{"stage": "approval_http", "url": "/sessions/2e03f7295a73439b822b39648ba34dbe/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/b6dd9375684246e3b559735de9f213aa/approve", "status": 202}
+{"stage": "alert_crossing", "price": 14, "events": ["df37cffc55c642ad945ffeaca0250b51", "6e9ac0a1ea1148fea862b6916f4a85d0"]}
+{"stage": "approval_http", "url": "/sessions/2e03f7295a73439b822b39648ba34dbe/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/af046534689a415cb31f560b883706dc/approve", "status": 202}
+{"stage": "alert_crossing", "price": 13, "events": ["df37cffc55c642ad945ffeaca0250b51", "6e9ac0a1ea1148fea862b6916f4a85d0"]}
+{"stage": "cancelled_product_readback", "sku": "AR-1306", "price": 13}

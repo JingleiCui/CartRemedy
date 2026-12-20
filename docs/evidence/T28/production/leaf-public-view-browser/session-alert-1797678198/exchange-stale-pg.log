@@ -1,0 +1,7 @@
+                id                |  status   | receipts 
+----------------------------------+-----------+----------
+ 37a528adab514401bcbf7b04012eb98b | failed    |        0
+ 947ad453daac45e79b492e7296889c30 | succeeded |        1
+ c40766da3e81408d8633be37619d80e9 | succeeded |        1
+(3 rows)
+

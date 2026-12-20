@@ -1,0 +1,4 @@
+{"stage": "approval_http", "url": "/sessions/1fe40af10a124a1ba94e3689c261c05f/proposals", "status": 409}
+{"stage": "approval_http", "url": "/sessions/1fe40af10a124a1ba94e3689c261c05f/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/57c50bf1d99b48d393380034e7143ee6/approve", "status": 202}
+{"stage": "batch_corrected", "sku": ["AR-1008-12LB", "AR-1008-15LB"], "before": [40, 40], "after": [41, 40]}

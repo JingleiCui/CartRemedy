@@ -1,0 +1,27 @@
+{"stage": "comparison_and_preference_removal"}
+{"stage": "approval_http", "url": "/sessions/c9198679d7324b15b52a5897c41547cd/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/5c6b4705003142e49c608d1927a225e0/approve", "status": 202}
+{"stage": "approval_http", "url": "/sessions/c9198679d7324b15b52a5897c41547cd/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/dab9703322ee45cdae5fb3d5601949e0/approve", "status": 202}
+{"stage": "consumer_checkout_and_refund", "order": "CR-87A7629CC851", "status": "refunded"}
+{"stage": "approval_http", "url": "/sessions/3b6ebb7b4192488685cd01834c0c497e/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/dd477cd021504120a9d3d3e170b839c9/approve", "status": 202}
+{"stage": "merchant_price_consumer_readback", "price": 43.0}
+{"stage": "approval_http", "url": "/sessions/3b6ebb7b4192488685cd01834c0c497e/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/200e49b25c834daebe3cba8c75af70e2/approve", "status": 202}
+{"stage": "listing_edit_readback", "product_id": "AR-1301"}
+{"stage": "approval_http", "url": "/sessions/3b6ebb7b4192488685cd01834c0c497e/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/58b378fe6f6840a8974549c3aab3154d/approve", "status": 202}
+{"stage": "campaign_draft_readback", "status": "draft"}
+{"stage": "approval_http", "url": "/sessions/3b6ebb7b4192488685cd01834c0c497e/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/ed5b045d5dab4656b045fe1e0a670f79/approve", "status": 202}
+{"stage": "price_alert_created_triggered_and_cancelled", "notification_id": "36792cbde5b14aac9104deaade9181ed"}
+{"stage": "approval_http", "url": "/sessions/3b6ebb7b4192488685cd01834c0c497e/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/8520e9c61f524643a7c2101704500f99/approve", "status": 202}
+{"stage": "batch_restock_and_approval_replay", "before": {"AR-1301": 39, "AR-1304": 40}, "after": {"AR-1301": 40, "AR-1304": 41}, "receipt_id": "360ce9c53fb24cf99c4539518798084e"}
+{"stage": "approval_http", "url": "/sessions/3b6ebb7b4192488685cd01834c0c497e/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/2c863a2c0f594131a8fec3bade94d49f/approve", "status": 202}
+{"stage": "fixture_incident_and_restock"}
+{"stage": "merchant_lab", "errors": []}
+{"stage": "viewport", "width": 1440, "height": 900}
+{"stage": "lost_proposal_response_recovered", "proposal_id": "530c67222be046389989e357e213d5b4", "task_id": "b08675f88b344080982829a13cdf63f5"}

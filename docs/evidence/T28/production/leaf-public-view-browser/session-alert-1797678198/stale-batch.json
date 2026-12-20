@@ -1,0 +1,35 @@
+{
+  "tag": "d174be0a",
+  "sku": "AR-1303",
+  "before": 40,
+  "mixed_rejected": {
+    "status": 409,
+    "preview_statuses": [
+      "staged",
+      "rejected"
+    ],
+    "counts": {
+      "tasks": 0,
+      "proposals": 0,
+      "submissions": 0
+    }
+  },
+  "valid_applied": {
+    "receipt_id": "c3878d9e2acb46078be16dd38afecb62",
+    "before": 40,
+    "after": 42,
+    "proposals": 1
+  },
+  "stale_batch": {
+    "proposal": "5cdcdcbfb47d49028c028593cc013d3f",
+    "application": {
+      "status": "failed",
+      "error": "stale_state"
+    },
+    "stock": {
+      "AR-1303": 43,
+      "AR-1304": 40
+    },
+    "receipts": 0
+  }
+}

@@ -1,0 +1,25 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_pinned_product_provider_checks_live_weights_before_dispatch _______
+tests/test_ollama.py:142: in test_pinned_product_provider_checks_live_weights_before_dispatch
+    asyncio.run(provider.complete(ModelRequest(
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py:194: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/base_events.py:684: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+src/cartremedy/runtime/provider.py:144: in complete
+    return await _execute_with_device_gate(
+src/cartremedy/runtime/provider.py:230: in _execute_with_device_gate
+    res = await call_fn()
+          ^^^^^^^^^^^^^^^
+tests/test_ollama.py:138: in unexpected_dispatch
+    pytest.fail("model request was dispatched with mismatched weights")
+E   Failed: model request was dispatched with mismatched weights
+=========================== short test summary info ============================
+FAILED tests/test_ollama.py::test_pinned_product_provider_checks_live_weights_before_dispatch
+1 failed, 5 deselected in 0.10s

@@ -137,15 +137,20 @@ class PostgresStorage:
             raw.close()
 
     def create_session(self, principal: Principal, profile: str = "basic", *, backend: str = "retail") -> Session:
-        session = Session(id=uuid4().hex, principal=principal, profile=profile, created_at=datetime.now(UTC))
         with self.connection(write=True) as conn:
-            conn.execute(
-                "INSERT INTO sessions(id, actor_id, role, tenant_id, profile, backend, state_version, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (session.id, principal.actor_id, principal.role, principal.tenant_id,
-                 session.profile, backend, 0, session.created_at.isoformat()),
-            )
+            return self._create_session(conn, principal, profile, backend=backend)
+
+    @staticmethod
+    def _create_session(conn, principal, profile, *, backend="retail"):
+        session = Session(id=uuid4().hex, principal=principal, profile=profile, created_at=datetime.now(UTC))
+        conn.execute(
+            "INSERT INTO sessions(id, actor_id, role, tenant_id, profile, backend, state_version, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (session.id, principal.actor_id, principal.role, principal.tenant_id,
+             session.profile, backend, 0, session.created_at.isoformat()),
+        )
         return session
+
 
     @staticmethod
     def _session(conn, session_id: str, principal: Principal):
@@ -166,14 +171,17 @@ class PostgresStorage:
         )
 
     def create_task(self, session_id: str, principal: Principal) -> TaskState:
-        task = TaskState(id=uuid4().hex, session_id=session_id)
         with self.connection(write=True) as conn:
-            if self._session(conn, session_id, principal) is None:
-                raise Missing(session_id)
-            conn.execute(
-                "INSERT INTO tasks(id, session_id, revision, status, state) VALUES (?, ?, ?, ?, ?)",
-                (task.id, task.session_id, task.revision, task.status, task.model_dump_json()),
-            )
+            return self._create_task(conn, session_id, principal)
+
+    def _create_task(self, conn, session_id, principal):
+        if self._session(conn, session_id, principal) is None:
+            raise Missing(session_id)
+        task = TaskState(id=uuid4().hex, session_id=session_id)
+        conn.execute(
+            "INSERT INTO tasks(id, session_id, revision, status, state) VALUES (?, ?, ?, ?, ?)",
+            (task.id, task.session_id, task.revision, task.status, task.model_dump_json()),
+        )
         return task
 
     @staticmethod

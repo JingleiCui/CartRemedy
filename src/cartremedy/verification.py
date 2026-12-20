@@ -17,6 +17,12 @@ class CatalogGoal(Record):
     in_stock: Literal[True] = True
 
 
+class ExactCatalogFactGoal(Record):
+    kind: Literal["exact_catalog_fact"]
+    product_id: str = Field(pattern=r"^AR-[0-9]+(?:-[A-Z0-9]+)*$", max_length=80)
+    requested_fields: list[Literal["price", "in_stock"]] = Field(min_length=1, max_length=2)
+
+
 class StockTotalGoal(Record):
     kind: Literal["stock_total"]
 
@@ -26,7 +32,7 @@ class CategoryStockGoal(Record):
     descending: bool = True
 
 
-ReadGoal = Annotated[CatalogGoal | StockTotalGoal | CategoryStockGoal, Field(discriminator="kind")]
+ReadGoal = Annotated[CatalogGoal | ExactCatalogFactGoal | StockTotalGoal | CategoryStockGoal, Field(discriminator="kind")]
 
 _WRITE_INTENT = re.compile(
     r"(?:买一|购买|下单|结账|加入购物车|购物车|换成|换货|退货|退款|取消订单|补货|调价|促销|营销|提案|审核|确认再|方案)"
@@ -38,6 +44,10 @@ _PRICE_RE = re.compile(
     r"(?:\$\s*(\d[\d,]*(?:\.\d{1,2})?))|(?:(\d[\d,]*(?:\.\d{1,2})?)\s*(?:美元|USD\b))",
     re.IGNORECASE,
 )
+
+
+_SKU_RE = re.compile(r"(?<![\w-])AR-[0-9]+(?:-[A-Z0-9]+)*(?![\w-])", re.IGNORECASE)
+_STOCK_RE = re.compile(r"\b(?:out of stock|not in stock|in stock)\b|无现货|缺货|有现货", re.IGNORECASE)
 
 
 def has_write_intent(text: str) -> bool:
@@ -60,6 +70,14 @@ def infer_read_goal(text: str, principal, constraints) -> ReadGoal | None:
         )
         if limits and asks_catalog:
             return CatalogGoal(kind="catalog", max_price_cents=min(limits), in_stock=True)
+        skus = {match.upper() for match in _SKU_RE.findall(text)}
+        fields = []
+        if re.search(r"price|how much|价格|多少钱", lowered):
+            fields.append("price")
+        if re.search(r"in stock|out of stock|availability|库存|现货|缺货|\bstock\b", lowered):
+            fields.append("in_stock")
+        if len(skus) == 1 and fields:
+            return ExactCatalogFactGoal(kind="exact_catalog_fact", product_id=next(iter(skus)), requested_fields=fields)
         return None
     if principal.role == "merchant":
         if re.search(r"(?:每个.*类目|按类目).*(?:库存|stock)|(?:stock|inventory).*by category", lowered):
@@ -86,31 +104,61 @@ def business_goal(goal, storage, retail, principal):
         from .adapters.commerce import cents
 
         answer = history[-1].get("content", "")
-        if isinstance(goal, CatalogGoal):
+        if isinstance(goal, (CatalogGoal, ExactCatalogFactGoal)):
             if principal.role != "shopping":
                 return False
-            prices = {
-                cents(Decimal((m.group(1) or m.group(2)).replace(",", "")))
-                for m in _PRICE_RE.finditer(answer)
-            }
-            quotes = [item for result in _results(history, {"find_products", "recommend_products"})
-                      for item in result.get("products", [])]
+            quotes: dict[str, list[dict]] = {}
+            for result in _results(history, {"find_products", "recommend_products", "get_product"}):
+                items = result.get("products", [result, *result.get("variants", [])])
+                for item in items:
+                    if isinstance(item, dict) and isinstance(sku := item.get("product_id"), str):
+                        quotes.setdefault(sku, []).append(item)
             if not quotes:
                 return False
-            confirmed = False
-            answer_lower = answer.lower()
             with storage.connection() as conn:
-                for quote in quotes:
-                    current = retail.product(conn, quote["product_id"])
-                    if current is None or not current["in_stock"]:
+                live = {sku: retail.product(conn, sku) for sku in quotes}
+            confirmed = set()
+            for part in re.split(r"[;；。\n]+|(?<=[.!?])\s+", answer):
+                explicit = {sku.upper() for sku in _SKU_RE.findall(part)}
+                if explicit - quotes.keys():
+                    return False
+                named = {sku for sku, item in live.items() if item and item["title"].casefold() in part.casefold()}
+                targets = explicit or named
+                prices = {cents(Decimal((m.group(1) or m.group(2)).replace(",", ""))) for m in _PRICE_RE.finditer(part)}
+                availability = {
+                    value.lower() in {"in stock", "有现货"} for value in _STOCK_RE.findall(part)
+                }
+                if not targets:
+                    if prices or availability:
                         return False
-                    price = cents(current["price"])
-                    if price > goal.max_price_cents or cents(quote["price"]) != price:
+                    continue
+                if len(targets) != 1:
+                    return False
+                sku = next(iter(targets))
+                current = live[sku]
+                if not current:
+                    return False
+                price = cents(current["price"])
+                if prices and prices != {price} or availability and availability != {current["in_stock"]}:
+                    return False
+                if isinstance(goal, CatalogGoal):
+                    if not prices or not current["in_stock"] or price > goal.max_price_cents:
                         return False
-                    exact_sku = re.search(r"(?<![\w-])" + re.escape(current["product_id"]) + r"(?![\w-])", answer)
-                    exact_title = current["title"].lower() in answer_lower
-                    confirmed |= bool((exact_sku or exact_title) and price in prices)
-            return confirmed
+                    required_fields = {"price"}
+                else:
+                    if sku != goal.product_id:
+                        return False
+                    required_fields = set(goal.requested_fields)
+                    if ("price" in required_fields and not prices
+                            or "in_stock" in required_fields and not availability):
+                        return False
+                observed = quotes[sku][-1]
+                if "price" in required_fields and (observed.get("price") is None or cents(observed["price"]) != price):
+                    return False
+                if "in_stock" in required_fields and observed.get("in_stock") is not current["in_stock"]:
+                    return False
+                confirmed.add(sku)
+            return bool(confirmed)
         if principal.role != "merchant":
             return False
         with storage.connection() as conn:

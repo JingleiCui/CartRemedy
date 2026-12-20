@@ -1,6 +1,7 @@
 """Retail merchant tools using upstream staging and the shared business adapter."""
 
 import asyncio
+import json
 import sqlite3
 import time
 
@@ -61,7 +62,15 @@ class MerchantOperations:
             root_id = product.variant_of or product.product_id
             return {"listing": listing.model_dump(mode="json"),
                     "inventory_revision": self.retail._revision(conn, "product", root_id)}
-        return {"listings": [listing.model_dump(mode="json") for listing in merchant.all_listings()]}
+        listings = []
+        for listing in merchant.all_listings():
+            view = listing.model_dump(mode="json")
+            if listing.options:
+                detail = await merchant.get_listing(operator, listing.listing_id)
+                if detail:
+                    view["variants"] = [variant.model_dump(mode="json") for variant in detail.variants]
+            listings.append(view)
+        return {"listings": listings}
 
     def analyze(self, conn, principal, args):
         self.retail._operator(principal)
@@ -83,6 +92,61 @@ class MerchantOperations:
                  "snapshot_version": version, "scope": sorted(TABLES)}
         return {**table, "ui": {"component": "metrics", "payload": table}}
 
+    def orders(self, conn, principal, args):
+        self.retail._operator(principal)
+        store, _ = self.retail.snapshot(conn)
+        status_filter = args.get("status")
+        rows = []
+        for _owner, order in store._orders:
+            if status_filter and str(order.status.value) != status_filter:
+                continue
+            rows.append(order)
+        rows.sort(key=lambda order: (order.placed_at, order.order_id), reverse=True)
+        limit = int(args.get("limit") or 25)
+        out = []
+        for order in rows[:max(1, min(limit, 25))]:
+            out.append({
+                "order_id": order.order_id, "status": order.status.value,
+                "placed_at": order.placed_at.isoformat(), "currency": order.currency,
+                "total": order.total,
+                "items": [{"product_id": item.product_id, "title": item.title,
+                           "quantity": item.quantity, "price": item.price} for item in order.items],
+            })
+        return {"orders": out, "limit": max(1, min(limit, 25)), "scope": "sandbox_store_orders"}
+
+    def order_detail(self, conn, principal, order_id):
+        self.retail._operator(principal)
+        store, _ = self.retail.snapshot(conn)
+        found = next((order for _owner, order in store._orders if order.order_id == order_id), None)
+        if found is None:
+            raise Rejected("not_found")
+        fulfillment_row = conn.execute(
+            "SELECT body FROM retail_state WHERE kind='fulfillment' AND id=?", (order_id,),
+        ).fetchone()
+        aftercare_rows = conn.execute(
+            "SELECT id, body FROM retail_state WHERE kind='aftercare' AND id LIKE ? ORDER BY id",
+            (f"{order_id}:%",),
+        ).fetchall()
+        aftercare = []
+        for row in aftercare_rows:
+            quote = json.loads(row["body"])
+            aftercare.append({
+                key: quote.get(key) for key in (
+                    "order_id", "product_id", "quantity", "action", "amount_cents",
+                    "replacement_id", "replacement_price_cents", "currency", "policy_version",
+                )
+            })
+        return {
+            "order_id": found.order_id, "status": found.status.value,
+            "placed_at": found.placed_at.isoformat(), "currency": found.currency,
+            "total": found.total,
+            "items": [{"product_id": item.product_id, "title": item.title,
+                       "quantity": item.quantity, "price": item.price} for item in found.items],
+            "fulfillment": json.loads(fulfillment_row["body"]) if fulfillment_row else None,
+            "aftercare": aftercare,
+            "capabilities": {"real_external_fulfillment": False, "sandbox_read_only_view": True},
+        }
+
     @staticmethod
     async def _stage(merchant, operator, action, item):
         from merchant_agent import InventoryActionItem, PriceUpdateItem, PromotionDraft
@@ -99,8 +163,11 @@ class MerchantOperations:
 
     async def _changes(self, conn, principal, action, arguments, apply):
         from merchant_agent import GuardrailViolation
+        from cartremedy.adapters.commerce import lock_retail_write
 
         operator = self.retail._operator(principal)
+        if apply:
+            lock_retail_write(conn)
         results = []
         claimed = set()
         for item in arguments["items"]:
@@ -140,8 +207,9 @@ class MerchantOperations:
                         root = store.product(record.variant_of) if record.variant_of else record
                         self.retail._write(conn, "product", root.product_id, TENANT, root.model_dump(mode="json"))
                         for variant in [root, *root.variants]:
-                            self.retail._write(conn, "inventory", variant.product_id, TENANT,
-                                               merchant._state_row(variant.product_id))
+                            if variant.product_id in affected:
+                                self.retail._write(conn, "inventory", variant.product_id, TENANT,
+                                                   merchant._state_row(variant.product_id))
                     stored, stored_merchant = self.retail.snapshot(conn)
                     for sku in affected:
                         if stored.product(sku).model_dump() != store.product(sku).model_dump() or (
@@ -182,6 +250,15 @@ class MerchantOperations:
                 values[sku] = None
                 continue
             root = store.product(product.variant_of) if product.variant_of else product
+            if arguments.get("items") and all("action" in item for item in arguments["items"]):
+                # Restock/pause/activate only mutate this variant's inventory row (plus a merged root
+                # refresh under the shared retail write lock); sibling variants must not conflict.
+                values[sku] = {
+                    "revision": self.retail._revision(conn, "inventory", product.product_id),
+                    "current": digest({"in_stock": product.in_stock,
+                                       "inventory": merchant._state_row(product.product_id)}),
+                }
+                continue
             values[sku] = {
                 "revision": self.retail._revision(conn, "product", root.product_id),
                 "current": digest({"price": product.price, "in_stock": product.in_stock,
@@ -192,8 +269,10 @@ class MerchantOperations:
 
     def _campaign(self, conn, principal, args):
         from merchant_agent import CampaignDraft
+        from cartremedy.adapters.commerce import lock_retail_write
 
         self.retail._operator(principal)
+        lock_retail_write(conn)
         draft = CampaignDraft.model_validate({key: value for key, value in args.items() if key != "listing_ids"}).model_dump(mode="json")
         products = []
         for sku in args.get("listing_ids", []):
@@ -208,9 +287,13 @@ class MerchantOperations:
 
     def _campaign_version(self, conn, principal, args):
         self.retail._operator(principal)
-        return {"draft": digest(args), "products": {
-            sku: digest(self.retail.product(conn, sku)) for sku in args.get("listing_ids", [])
-        }}
+        products = {}
+        for sku in args.get("listing_ids", []):
+            product = self.retail.product(conn, sku)
+            if product is None:
+                raise Rejected("not_found")
+            products[sku] = digest(product)
+        return {"draft": digest(args), "products": products}
 
     def register(self, registry):
         from functools import partial

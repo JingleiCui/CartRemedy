@@ -1,0 +1,4 @@
+{"stage": "approval_http", "url": "/sessions/f6dbf55b4f0d4d199ee183fc1277d674/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/78035a8773b34d94808d8eeaa23a9e69/approve", "status": 202}
+{"stage": "aftercare_window_closed", "order": "CR-EAE23B826DBD", "days": 31, "line_effect": null}
+{"stage": "order_policy_source", "order": "CR-EAE23B826DBD", "policy": {"source": "retail:policy:returns", "version": "da04924bb2821e64e95d3ca9cf13ca6b916ab8781484d60c91581050a656a225"}, "delivery": "unverified"}

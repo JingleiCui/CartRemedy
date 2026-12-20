@@ -1,0 +1,28 @@
+{"stage": "catalog_unit_budget_filters"}
+{"stage": "comparison_and_preference_removal"}
+{"stage": "approval_http", "url": "/sessions/bdf9d8609b5b4098865246bcf96bf135/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/3f38a286abe24daabfee15e002a934f9/approve", "status": 202}
+{"stage": "approval_http", "url": "/sessions/bdf9d8609b5b4098865246bcf96bf135/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/15a7c4330aed4b30b8a81292cb451cda/approve", "status": 202}
+{"stage": "consumer_checkout_and_refund", "order": "CR-57F9F9CE1F55", "status": "refunded"}
+{"stage": "approval_http", "url": "/sessions/c7f289a373ec4d75a9e4300fdb9a464a/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/dc101901e8bd4dfc9e02df0cf17872dc/approve", "status": 202}
+{"stage": "merchant_price_consumer_readback", "price": 43.0}
+{"stage": "approval_http", "url": "/sessions/c7f289a373ec4d75a9e4300fdb9a464a/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/a416589fd1bb43f0894f205e254c9881/approve", "status": 202}
+{"stage": "listing_edit_readback", "product_id": "AR-1301"}
+{"stage": "approval_http", "url": "/sessions/c7f289a373ec4d75a9e4300fdb9a464a/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/2e1cba68956443488438cfe01550e641/approve", "status": 202}
+{"stage": "campaign_draft_readback", "status": "draft"}
+{"stage": "approval_http", "url": "/sessions/c7f289a373ec4d75a9e4300fdb9a464a/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/8d14a6ce61a7472bb10b8b764dd3aab1/approve", "status": 202}
+{"stage": "price_alert_created_triggered_and_cancelled", "notification_id": "5b95b4b2a1f04dcd80fd415f0bda4054"}
+{"stage": "approval_http", "url": "/sessions/c7f289a373ec4d75a9e4300fdb9a464a/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/8ecc88e5a9044252bb5d11f574ad927d/approve", "status": 202}
+{"stage": "batch_restock_and_approval_replay", "before": {"AR-1301": 39, "AR-1304": 40}, "after": {"AR-1301": 40, "AR-1304": 41}, "receipt_id": "beb5c71e00d64953873bab518fa61a7d"}
+{"stage": "approval_http", "url": "/sessions/c7f289a373ec4d75a9e4300fdb9a464a/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/2a406bc697314d9eae06dc9a50bd195a/approve", "status": 202}
+{"stage": "fixture_incident_and_restock"}
+{"stage": "merchant_lab", "errors": []}
+{"stage": "viewport", "width": 1280, "height": 800}
+{"stage": "offline_then_reload_order_recovered", "order": "CR-57F9F9CE1F55"}

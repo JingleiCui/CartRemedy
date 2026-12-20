@@ -1,0 +1,7 @@
+BEGIN
+ tasks | jobs | model_requests | proposals | receipts | cart_lines | orders 
+-------+------+----------------+-----------+----------+------------+--------
+     1 |    0 |              0 |         0 |        0 |          0 |      0
+(1 row)
+
+COMMIT

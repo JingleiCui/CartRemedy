@@ -1,0 +1,3 @@
+{"stage": "approval_http", "url": "/proposals/84a322cf7827429db7a96232f96b7a88/reject", "status": 200}
+{"stage": "approval_http", "url": "/proposals/d76a3ec9f1524bab961a6a732da58fc5/approve", "status": 202}
+{"stage": "two_decisions", "ids": ["84a322cf7827429db7a96232f96b7a88", "d76a3ec9f1524bab961a6a732da58fc5"], "before": [40, 40], "after": [40, 42]}

@@ -76,7 +76,7 @@
 
 ### 本轮权威执行拆解：39 个原卡实施叶步骤（d0ae669；产品对标 P-R01–12）
 
-**阅读方式：** 不新增 T31、项目版本、产品场景或并行工作台。下方 /L- 字母编号是原任务的实施步骤，区别于原卡历史 AC a/b 等证据编号。父卡表仍是唯一主状态；本节是唯一接下来编码执行顺序/叶步骤状态。下文原有「最新复核与剩余 AC」及 12 个任务卡完整保留为来源/历史要求；遇到冲突以本节、plan §16.8 和 evaluation §10.7 为准。既有验收有效部分直接复用证据，不重复开发、不重跑已稳定的历史题；未满足本轮必要新AC保持 Verifying。此前 148 passed/2 deselected/1 warning、真实浏览器/PG 样本、MLX 资源门历史事实不改变。叶步骤均初始化为 Pending（新拆解尚未验证；不是原工作全部重开）。可将旧证据与实际源码逐条匹配，通过者直接引用并标 Completed；静态疑点先写反例，若无法复现以实际测试及解释关闭而非强改。不得把本节当已完成报告。
+**阅读方式：** 不新增 T31、项目版本、产品场景或并行工作台。下方 /L- 字母编号是原任务的实施步骤，区别于原卡历史 AC a/b 等证据编号。父卡表仍是唯一主状态；本节是唯一接下来编码执行顺序/叶步骤状态。下文原有「最新复核与剩余 AC」及 12 个任务卡完整保留为来源/历史要求；遇到冲突以本节、plan §16.8 和 evaluation §10.7 为准。既有验收有效部分直接复用证据，不重复开发、不重跑已稳定的历史题；未满足本轮必要新AC保持 Verifying。此前 148 passed/2 deselected/1 warning、真实浏览器/PG 样本、MLX 资源门历史事实不改变。叶步骤初始为 Pending，现行状态以各叶步骤实测记录为准。可将旧证据与实际源码逐条匹配，通过者直接引用并标 Completed；静态疑点先写反例，若无法复现以实际测试及解释关闭而非强改。不得把本节当已完成报告。
 
 **执行规则：** 默认按列出顺序（已按实质前置排序）；可提前进行不依赖其他叶步骤的 T29.4/L-a 离线审计；依赖「某步骤」指该步骤本机实际 AC 通过，不等待整个父任务。T30.3/L-b 只需 T29.5/L-b 真实结果或独立阻塞记录，不要求模型质量卡 Completed；关键安全与受支持产品路径不能因此放宽。T29.5 中 27B 长窗与完整模型对照仍 Blocked（不在这些 39 叶步骤增加重试）。如果当前用户本地已产生比 d0ae669 新的未提交实现，先在对应切面核证 AC，保留用户改动，不覆盖代码；只有发现不可兼容或核心授权/需求变化才停下询问，而不是每卡重新设计。
 
@@ -84,18 +84,20 @@
 
 #### 01｜T23.5/L-a｜修正三类 job 识别和容量原语
 
-- **状态：** Pending。**依赖：** 无（既有 PG）。
+- **状态：** Completed（2026-12-18）。**依赖：** 无（既有 PG）。
 - **目标与范围：** 修正三类 job 识别和容量原语；仅修改 runtime_control.py:84–143；durable.py 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 已接受的 task_jobs.input_json/status/session scope；现有 AdmissionLimits。
 - **输出：** 统一 kind 分类、容量检查、明确 overloaded error；真实种类分别计数。
 - **实现步骤：** 先写有空格 json.dump、apply_proposal、lab_experiment、未知 kind 反例；用 JSONB 提取实际 kind，按 ready/running 分类并锁全局 admission；unknown job 列诊断并禁止自动执行，不改历史原文；统一 Retry-After。。
 - **边界情况：** 16/4 turn、4 global apply、2/1 Lab，分别达到后第 N+1 拒绝；填满 turn 后批准仍可接受；未知类型不归类/不静默放行；同一 actor 不同 session 共计。。
 - **验收标准：** 两个独立 PG connection 在 barrier 上竞争，断言三个类别计数与配额一致、无 deadlock、429+Retry-After=2；保存 SQL before/after、job ids 与真实输入 JSON。。
+- **实施记录（2026-12-18）：** 方法：先写确定性红测 tests/test_t23_5_l_a_job_kinds_capacity.py（3 用例：A–G 容量/未知 kind/过期/Barrier(8) 双连接竞争；apply 满载 turn 下精确 4；AgentWorker.run_once 对 unknown kind 零调用），在隔离库 cartremedy_l_a_20261218（PG17 :55432，alembic head）真实运行。实现：runtime_control.py 全部容量/过期 SQL 改 JSONB `(input_json::jsonb->>'kind')` 精确分类（turn 16/4、apply_proposal 全局4预留、lab 2/1；"approval" 兼容别名；未知 kind 入队 fail-closed OverloadedError("unknown_job_kind", retry_after=2)）；新增 list_unclassified_ready_jobs 诊断（保留原 input_json 字节）；expire_overdue_ready_jobs 只过期 ready turn（120s），storage._checkpoint 同事务同步 TaskState failed + turn_complete 事件（error=queue_deadline_exceeded），终态任务不覆盖；durable.py claim_next 增加 kind IN 三类过滤，unknown/无 kind 永不被领取；worker.py:697 传 storage。结果：红测 3 passed；四件套回归+红测混合顺序 14 passed, 1 warning（含跨用例全局队列隔离修复 tests/pg_queue_isolation.py：claim_next 为全局队列，测试残留 ready job 临时 park 后精确还原）。证据：docs/evidence/T23/production/t23-5-l-a-kind-capacity.json（tag eba384c0：A–G SQL before/after 计数、job ids、真实输入 JSON、Barrier 8→恰4 admitted+0 orphan、121s apply/running 不误杀、终态 succeeded 保留）。失败史（已修，不删）：①旧 expire SQL 引用不存在的 task_jobs.last_error 列（UndefinedColumn）→ 去掉该列，错误码经同事务事件 payload；②只读事务内 _enqueue（ReadOnlySqlTransaction）→ 测试改 write=True；③claim_next 全局队列被前序用例残留 ready job 抢占 → 测试隔离租户+park/restore helper，未放宽任何 Oracle。配置：AdmissionLimits 默认 max_global_turns=16/max_actor_turns=4/approval_reserved_slots=4/max_global_lab=2/max_actor_lab=1/queue_deadline_s=120，Retry-After 统一 2。probes 历史输入补 kind（t25b_multiworker_pg/t28_3_load_and_faults/r1_medusa_recovery/t23_t25b_real_worker_e2e），不改实验结论。
 
 #### 02｜T23.5/L-f｜统一本地写临界区及末件竞争
 
-- **状态：** Pending。**依赖：** T23.5/L-a。
+- **状态：** Completed（2026-12-18）。**依赖：** T23.5/L-a。
 - **目标与范围：** 统一本地写临界区及末件竞争；仅修改 adapters/commerce.py、merchant.py、governance.py、business_api.py、events.py 及其直接依赖/对应测试；不引入新框架。
+- **实施记录（2026-12-18）：** 方法：在隔离 PG cartremedy_lf_20261218（PG17 :55432，alembic head）先跑确定性红测 tests/test_t23_5_l_f_retail_write_lock.py：修复前 2 failed/2 passed（同族双变体补货丢更新、商家促销后旧结账批准仍成交），证实问题。实现：adapters/commerce.py 定义 `lock_retail_write(conn)`（PostgreSQL `pg_advisory_xact_lock(hashtextextended('cartremedy:retail:write',0))`），并在 update_cart、_checkout、_aftercare、deliver_fixture 中于 live read/version/quote/eligibility 之前取得；governance.Controller.decide 对本事务本地非 remote 写工具在读取 expected version 校验前及 handler 执行前取得同一事务锁（锁序：job fence 控制锁→本地业务锁→cart 行锁）；merchant._changes(apply=True) 与 _campaign、events.simulate_shortage 同锁；merchant._versions 对 manage_inventory 采用变体 inventory 语义版本，批量 apply 仅重写受影响变体 inventory 行（避免共享 root 全量重写导致兄弟变体假冲突/丢更新）。结果：L-f 4 passed（排队确定性交错：末件两消费者仅 1 成功 stock 1→0、订单/receipt=1 且失败方零写；同族 AR-1008 两变体 +5/+7 均落库且 root in_stock 与 inventory 一致；促销改价后旧 checkout 批准 stale_state 零订单/回执；shortage 后旧批准 stale_state 零写）；关联回归 tests/test_merchant.py、tests/test_t24_medusa_reconcile.py 7 passed。证据：docs/evidence/T23/production/t23-5-l-f-retail-write-lock.json（tag 6f4fa764：初始库存 39→seed 1、双方 quote full、race_results、after stock=0 receipts=1 orders=1）。失败史（已修，不删）：①首轮仅 commerce 两入口加锁仍失败；②decide 版本校验前加锁后同族变体第二笔仍 stale_state（inventory 版本绑 root 且 apply 重写所有变体行）→ 改按变体 inventory 版本并仅写受影响行后 4 passed；未放宽任何断言。配置：仅本地 Retail 沙箱，Medusa remote 不取该锁；不持锁跨模型/HTTP。
 - **输入：** 真实 scoped local write、SKU family、cart/quote rev、proposal expected_versions。
 - **输出：** 同一 PG 短业务事务内 live read→校验→效果→outbox/receipt。
 - **实现步骤：** 列出现有所有 Retail 写入口，采用 plan §16.8 A 单一业务 advisory lock（仅本地 sandbox）；同 connection 在 Controller local effect 版本校验之前获取，直接 cart/fixture 也取；保持 fence，禁止锁跨模型/remote；checkout quote 与同 root 变体快照刷新。。
@@ -104,8 +106,9 @@
 
 #### 03｜T23.5/L-b｜结构化提案提交原子幂等
 
-- **状态：** Pending。**依赖：** T23.5/L-a,T23.5/L-f。
+- **状态：** Completed（2026-12-18）。**依赖：** T23.5/L-a,T23.5/L-f。
 - **目标与范围：** 结构化提案提交原子幂等；仅修改 business_api.py propose、governance.py Controller._stage、durable.py、现有 PG request store 及其直接依赖/对应测试；不引入新框架。
+- **实施记录（2026-12-18）：** 方法：隔离 PG cartremedy_lb_20261218（alembic head）新增确定性测试 tests/test_t23_5_l_b_structured_proposal.py：两独立 FastAPI app/PG 8 并发同 Idempotency-Key 提交同一 manage_inventory stage、同键改参、同键丢响应重放、非法 schema，以及 monkeypatch Controller._stage_conn 在任务/提案插入后抛错验证事务整体回滚。实现：governance.py 抽出连接绑定 `_stage_conn(conn, tool, call, publish_for_host)` 供 worker `_stage` 与 API 共用；business_api.propose 在 PG+key 路径使用单短事务（全局 admission advisory 锁→scoped key lookup（turn_submissions 的 `proposal:{session}` 命名空间 + canonical digest 含 endpoint/session/tool/arguments）→同键同 digest 返回原 task_id/proposal_id/digest/proposal→建 task/goal checkpoint→Controller._stage_conn staging+pending_state/proposal_staged/proposal_ready event→写 turn_submissions 记录同一 commit）；schema/role/preview 验证失败抛 Rejected 回滚 0 行；无 key 或非 PG 保留显式 legacy 路径。结果：2 passed；8 并发仅 1 task/1 proposal/1 submission，改参 409 零新增，丢响应重放返回原 proposal_id/digest，非法 payload 422 零 task/proposal/receipt，注入 commit 前崩溃 500 后 task/proposal/submission/receipt 均 0，正常 stage 为 waiting_approval 且 pending_approval 绑定。证据：docs/evidence/T23/production/t23-5-l-b-structured-proposal.json。失败史（已修，不删）：初版测试同键重放返回形状缺少 preview 字段说明→重放直接读取原 proposal.body 完整恢复 waiting_approval/proposal；未放宽断言。
 - **输入：** session+principal、Idempotency-Key、tool/arguments（严格 schema）、canonical digest。
 - **输出：** 201 原 task_id/proposal_id/digest/preview 或同键读回；冲突409/invalid拒绝。
 - **实现步骤：** 从 Controller 抽 connection-bound _stage helper；PG transaction 先 scoped key lookup，再验证 role/tool/versions/preview，创建 task、goal、checkpoint、proposal、pending_state、event、request record 同提交；worker 路径继续复用；增加 lookup by key（plan B）。。
@@ -114,8 +117,9 @@
 
 #### 04｜T23.5/L-c｜批准/拒绝/修订互斥和 queue deadline
 
-- **状态：** Pending。**依赖：** T23.5/L-a,T23.5/L-b,T23.5/L-f。
+- **状态：** Completed（2026-12-18）。**依赖：** T23.5/L-a,T23.5/L-b,T23.5/L-f。
 - **目标与范围：** 批准/拒绝/修订互斥和 queue deadline；仅修改 api.py decide/approve/reject、durable.py、runtime_control.py expire_overdue_ready_jobs、worker.py、governance.py 及其直接依赖/对应测试；不引入新框架。
+- **实施记录（2026-12-18）：** 方法：隔离 PG cartremedy_lc_20261218（alembic head）新增 tests/test_t23_5_l_c_decision_and_deadline.py（2 用例，真实双 API app + PgJobQueue + AgentWorker + expire_overdue_ready_jobs）。实现：api.decide PG approve 改为单 admission 短事务：全局 admission 锁→per-proposal xact advisory 锁→scope/principal 校验→同 digest 重放（既有 receipt 原样返回；已有 approve 任务直接读回同 application）→校验 waiting_approval/pending_approval/expiry/task/intent/plan revision/role/tool schema→4 个 apply_reserved_slots 容量检查（满 429+Retry-After=2）→同事务 `_enqueue(kind=apply_proposal,dedup=approve:{pid},priority=10)`；接受返回 202+Location+Retry-After=1，不提前写 approval/receipt。governance.Controller.decide 增加同一 per-proposal xact 锁；reject 在锁内若存在 approve:{pid} task_job 则 Rejected(approval_accepted)→409；parent supersede（turn path）在同锁检查已有 approve reservation 拒绝 409 approval_accepted。worker `_process_apply_proposal` 对 Rejected(expired) 通过 fenced_checkpoint 将 task 置 failed/pending_approval=None 并写 proposal_apply_error(expired) 后 job failed。结果：2 passed：两 API 并发 approve 同 proposal 均 202 但 DB 仅 1 个 ready apply job，worker 后 stock +2、receipt=1，重复 approve 读回同 receipt 不再写；approve/reject 并发恰一胜（reject 胜则无 approve job；approve 胜则 reject 409 approval_accepted）；16 个 ready turn 满载下 approval 仍 202 接受；4 个 apply 满载第 5 个 429+Retry-After=2 零 job；ready apply 121s 不被 turn deadline sweeper 误杀（仍 ready），proposal 过期前批准 409 expired 零 job/effect，批准后过期 worker 置 job/task failed、proposal_apply_error expired、receipt=0、库存不变。证据：docs/evidence/T23/production/t23-5-l-c-decision-deadline.json（concurrent_approve/jobs/after_worker/race/turns_full_approval/apply_full/apply_121s/expired_pre_approve/expired_worker）。配置：apply 容量独立于 turn；所有锁在短事务内，不跨模型/HTTP；未知远端效果继续走既有只读 reconcile（test_t24_medusa_reconcile 回归）。
 - **输入：** proposal id/digest+owner，当前 revision/expiry、apply reservation、job fence。
 - **输出：** 202+Location/Retry-After、application，唯一审批决定，终态同步。
 - **实现步骤：** 在单 admission事务下 dedup+per proposal锁+scope/current revision/expiry→apply capacity→enqueue；reject/parent supersede 同 proposal 锁，已有 reservation 409；worker 保持 receipt/remote intent 优先与重审；sweeper 只 expire ready turn，合法 task checkpoint+event 同 tx；application 明确失败/过期/未知。。
@@ -124,137 +128,187 @@
 
 #### 05｜T23.5/L-d｜购物车请求键与 CAS 重放
 
-- **状态：** Pending。**依赖：** T23.5/L-b,T23.5/L-f。
+- **状态：** Completed。**依赖：** T23.5/L-b,T23.5/L-f。
 - **目标与范围：** 购物车请求键与 CAS 重放；仅修改 business_api.py change_cart、commerce.py update_cart 及其直接依赖/对应测试；不引入新框架。
 - **输入：** sku,quantity:0..100,expected_revision,Idempotency-Key。
 - **输出：** cart current revision+applied_revision/replayed、409 conflict。
 - **实现步骤：** 正规 UI 强制 expected_revision/key，旧兼容调用另标；统一 scope digest，先 key查再 CAS，业务锁+更新+record 同 connection；重复请求返回当前 cart + applied_revision，明确不是原响应。。
 - **边界情况：** 响应丢失；在重放前另一 tab修改；同key变数量；quantity=0删除，负值/不可售/母商品/库存不足；其他 owner。。
 - **验收标准：** PG A/B同时修改同revision 只有一方成功；相同key不再更新/revision不增加；B修改后A重放仍返回A applied revision和真实当前值；同键改参409、无越权效果。。
+- **实施记录：** 两独立 API 在同 revision 竞争返回 200/409，同键六并发只增加一次 revision；另一 tab 修改后原键重放仍返回原 applied_revision=2 与新 current revision=3。改参 409，母 SKU 404，删除目标行保留其他行，双 owner 隔离。修正初始测试按数组位置误读另一 SKU 和无效条件断言，结果按 SKU 严格比对。[PG 证据](evidence/T23/production/t23-5-l-d-cart-replay.json)
+
 
 #### 06｜T23.5/L-e｜提醒提交/取消/消费的幂等和一致性
 
-- **状态：** Pending。**依赖：** T23.5/L-b,T23.5/L-f。
+- **状态：** Completed。**依赖：** T23.5/L-b,T23.5/L-f。
 - **目标与范围：** 提醒提交/取消/消费的幂等和一致性；仅修改 business_api.py subscriptions、events.py、原 notifications constraint 及其直接依赖/对应测试；不引入新框架。
 - **输入：** idempotency key+具体SKU、price/stock阈值，business event seq/current match。
 - **输出：** subscription ID、active/cancelled，站内 notification 唯一且可追溯。
 - **实现步骤：** connection-bound create/lookup key，last_seq与当前 match 初值同tx；同活跃条件返回既有ID；cancel、consume统一 row lock，false→true才发，原 event id 唯一键，cursor+notice 同 tx；读取安全字段。。
 - **边界情况：** 重复 event id相同/冲突；本来满足；true→true；true→false→true；并发 consumers；取消后再触发；其他 actor。。
 - **验收标准：** 在隔离PG真实商家变价/补货、两 consumer并发，只产生合法跨阈值通知，重复无第二条；取消 commit 后新 event 0；重复订阅同 ID，非 owner 404；不自动购买。。
+- **实施记录：** 红测同键得到两个 ID。现将创建、当前匹配/游标和键记录放入单 Retail PG 写事务，消费与取消按订阅行互斥。隔离 PG 两 API 同键返回同 ID，不同键同活跃条件复用，改参 409，非 owner 404；真实商户变价的两次阈值穿越恰两条，双消费者与旧事件重放不增，取消后 0 新增。浏览器另验证订阅、触发和取消。[红测与通过日志](evidence/T23/production/leaf-admission-and-projections/) · [浏览器 PG](evidence/T28/production/leaf-public-view-browser/pg-readback.log)
+
 
 #### 07｜T23.5/L-g｜Lab 入队原子化和 scope
 
-- **状态：** Pending。**依赖：** T23.5/L-a,T23.5/L-b。
+- **状态：** Completed。**依赖：** T23.5/L-a,T23.5/L-b。
 - **目标与范围：** Lab 入队原子化和 scope；仅修改 lab_store.py start_experiment、api.py start_lab、durable.py 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 已 frozen dataset/version/digest、strategy/config/profile、scoped dedup key。
 - **输出：** 202 同 run_id/job/control_task、超限无新 session/task/run。
 - **实现步骤：** 先 scope/frozen/hash，统一 admission lock、先查 existing digest，再 Lab2/1容量；把原 create_session/create_task 移至同 PG connection，写 job+run 原子；沿既有标准 job input kind；取消终态一致。。
 - **边界情况：** 不同 dataset 同 actor竞争，跨 actor满额，重复key/config改变，未freeze、故障插入 run 前。。
 - **验收标准：** 两真实 API full 2/1，duplicate同id不占槽；未freeze/冲突/429无 orphan；中断 rollback，cancel后run/job/task一致，隔离样本不触源PG。。
+- **实施记录：** 红测同 actor 两个 dataset 均获 202。已统一 admission 锁，先读重放、校验冻结输入/fixture/Oracle 三份摘要，session/task/job/run 同一事务。隔离 PG 两 API 验证 2/1、跨 owner 404、篡改 409、重复同 run、注入 enqueue 后异常时零孤儿，以及取消后 task/job 同为 cancelled。历史沙箱源库不变证据保留；已通过当前 API/外部 Worker 实际运行固定 9B 的冻结开发样本，双方策略独立核验通过且源库不变。[真实开发 Lab 日志](evidence/T29/production/leaf-9b-runtime/journey.jsonl)[红测](evidence/T23/production/leaf-admission-and-projections/leaf-eg-red.log) · [PG 回归](evidence/T23/production/leaf-admission-and-projections/leaf-accept.log)
+
 
 #### 08｜T23.6/L-a｜时间顺序及当前审批投影
 
-- **状态：** Pending。**依赖：** T23.5/L-b,T23.5/L-c。
+- **状态：** Completed（2026-12-18）。**依赖：** T23.5/L-b,T23.5/L-c。
 - **目标与范围：** 时间顺序及当前审批投影；仅修改 api.py list_sessions/list_session_tasks/list_pending_proposals；storage 及其直接依赖/对应测试；不引入新框架。
 - **输入：** owner/scope,limit,cursor,filter；event时间+task/proposal id、receipt/job。
 - **输出：** plan B task/session list、actionable/inflight/attention/history 各分页。
 - **实现步骤：** 从首次合法事件取创建时间/稳定id，详情更新时间；未知历史时间显式；过滤 current pending+digest/revision/expiry+application+receipt 后分页，按时间/id，既有 response 兼容；list 只摘要，避免每条读全部 raw trace。。
 - **边界情况：** 60历史+1实时pending；相同时间；expired/superseded/accepted/unknown；分页/非法cursor/跨主体。。
 - **验收标准：** 真实 PG fixture 查询各 filter 得准确互斥/允许交叉 attention-history集合；分页无重复漏项；真实 current pending未被limit遮住；两个不同 owner互不泄漏；读路径不写。。
+- **实施记录：** 会话按最近事件时间、任务按首次业务事件时间和稳定 ID 查询，按 scope 校验 cursor；审批 SQL 先按状态过滤再分页。真实 PG 已验证 60 项历史不会遮挡 actionable、history 无漏项或重复。剩余 accepted/unknown、跨主体 cursor 及并列时间矩阵待测。[PG 结果](evidence/T23/production/leaf-admission-and-projections/leaf-release-check.log)
+
+- **补验记录（2026-12-18）：** 新增真实 PG 用例 tests/test_t23_6_projections_safety_sse.py::test_t23_6_l_a_projections_pagination_ties_and_scope（隔离库 cartremedy_t236_20261218）：同 session 60 条历史（applied/partial/rejected/expired/superseded/unknown_approved/unknown_job/failed_failed，故意同时间戳每3条并列）+1 current actionable+queued/applying；`/proposals/pending?status=actionable` 不被历史遮挡仅返回 current pending，inflight 返回 queued/applying，attention⊆partial/effect_unknown/failed，history 以 limit=7 游标遍历 14 页无重复无漏项且不含 pending/queued/applying/他人；跨 actor 复用 cursor 404，另一 actor actionable 仅见自己；`/sessions`、`/sessions/{sid}/tasks` 游标分页无重漏、标题真实、跨 owner tasks 404、limit=0 422。证据：docs/evidence/T23/production/leaf-admission-and-projections/t236/projections.json 与 leaf-t236-projections.log。失败史：初版测试跨用例残留 apply job 占满 4 全局槽→按唯一 tag 清理测试 actor 数据，未放宽容量断言。
 
 #### 09｜T23.6/L-b｜用户 safety projection 与详情
 
-- **状态：** Pending。**依赖：** T23.6/L-a。
+- **状态：** Completed（2026-12-18）。**依赖：** T23.6/L-a。
 - **目标与范围：** 用户 safety projection 与详情；仅修改 api.py /tasks/{id}/view、event projection helper、business API 及其直接依赖/对应测试；不引入新框架。
 - **输入：** task id、principal、现有事件/receipt/evidence/current facts。
 - **输出：** TaskView DTO、questions/action/receipt refs、业务卡/错误/last_event_seq。
 - **实现步骤：** 按 plan B allowlist 建 view，scope 后读取，独立 task status 和 effect_status；quote preview safe fields；只显示实际 evidence 和可用 next_action；旧内部字段不直接透传；新增 /sessions/{sid}/submissions/{key} scoped读。。
 - **边界情况：** 已写receipt但partial、没有done、succeeded但缺事实、未知、模型恶意链接字段、他人ID、历史缺字段。。
 - **验收标准：** snapshot+receipt匹配真实 DB，partial 明确 effect已应用但剩余目标未验证；no raw prompt/secret；跨主体、错backend404；旧客户端通过兼容 route，不将 raw 作为正常用户结果。。
+- **实施记录：** 新增 scoped submission lookup 和 task view。同 PG 快照读取公开活动、事件水位和回执；真实 Worker 成功补货后置入受控 partial 状态，view 仍显示 applied 和正确回执，私密模型事件不返回。结构化结果覆盖 receipt、购物商品当前事实、商家分析；其余业务结果卡和错 backend 全矩阵待测。[PG 结果](evidence/T23/production/leaf-admission-and-projections/leaf-accept.log)
+
+- **补验记录（2026-12-18）：** tests/test_t23_6_projections_safety_sse.py::test_t23_6_l_b_task_view_partial_unknown_safe_and_scope（真实 PG）：waiting_user 任务含 clarification question 与安全 next_actions，注入 model_request/tool_call/tool_result 私密 sentinel 与恶意 html/javascript 超链接后 view 不泄漏；商品卡仅保留 retail 当前真实 price 的 allowlist public_fields；无证据新任务 results=[]/proposals=[]/effect=none/next_actions=[]；merchant analyze_sales 卡片只含 columns/rows/snapshot_version 且无 secret/html；真实 staged restock→异步批准→AgentWorker 写真实 receipt 后强制剩余目标未验证 partial，view status=partial、effect_status=partial、proposal 保留 receipt_ref、results 含 receipt 且独立 DB receipts=1；expired/effect_unknown/rejected 状态分别正确且 effect_unknown phase=attention、next_actions 不含 continue/revise；跨 actor 与 retail task 用 Medusa(no retail) app 均 404；GET /sessions/{sid}/submissions/{key} 跨 owner/不存在 404（并在 L-b 测试验证同键找回 proposal/task reference）。证据：docs/evidence/T23/production/leaf-admission-and-projections/t236/task-view.json 与 leaf-t236-projections.log。修正：view 对 task.status=partial 且 receipt applied 时 effect_status 派生为 partial，明确已应用但剩余未验证，未改 receipt/oracle。
 
 #### 10｜T23.6/L-d｜显式 parent/question/revision 续接
 
-- **状态：** Pending。**依赖：** T23.5/L-c,T23.5/L-b,T23.6/L-b。
+- **状态：** Completed（2026-12-18）。**依赖：** T23.5/L-c,T23.5/L-b,T23.6/L-b。
 - **目标与范围：** 显式 parent/question/revision 续接；仅修改 api.py TurnRequest/turn/_parent_supersede/_build_state、intent.py、durable.py 及其直接依赖/对应测试；不引入新框架。
 - **输入：** new request无parent；续接 task_id+expected_parent_revision；waiting_user question_id+question_revision+text。
 - **输出：** 200/202 新 task/lineage 或404/409，正确消费问题并保留回执。
 - **实现步骤：** 复用已有字段、增 expected_parent_revision，移除新任务自动 latest TaskState constraints/questions（仅确认memory）；同tx scope+revision+question open/option；CAS消费原question，child/旧approval supersede按plan B；审批已接受不得修改它。。
 - **边界情况：** A/B两个问题、无关C、已答question二次、stale version、不同session、运行态/成功态、accepted apply。。
 - **验收标准：** 真实并发两tab问答，B仅一次合法child，A保持open；C无继承A/B硬预算及问题；旧rev/越权拒绝，原效果不丢、不重复；legacy 定向回归。。
+- **实施记录：** 正式 async 无 parent 不沿用旧任务；显式续接受 parent revision、open question id/revision 约束，消费和 child 同一事务。真实双 API 同时回答 B 只收一条，另一组 A 保持 open，跨 session 404，同键读回原 child。取消后及审批接受态的组合回归尚未全部执行。[红测](evidence/T23/production/leaf-admission-and-projections/leaf-continuation-red.log) · [PG 回归](evidence/T23/production/leaf-admission-and-projections/leaf-accept.log)
+
+- **补验记录（2026-12-18）：** 隔离 PG cartremedy_ld2_20261218 运行 tests/test_t23_6_l_d_continuation.py 2 passed。新增用例覆盖：无 continue_task 却带 question_id/revision/expected 的 async 请求 409 stale_parent；旧 expected_parent_revision 409；错误 question_id 或 question_revision 409 stale_question 且不消费；合法回答 B 后同 key 重放同 child、旧 payload 再答 409，A 仍 open、B answered；无 parent 的 async 新问题 C 不继承 A/B 问题/约束且无 continues_task；真实管理库存 proposal 批准 async 后（apply job ready accepted）再发修改 continuation 返回 409 approval_accepted，原 job 仍 ready、原 task 保持 waiting_approval/pending_approval 不变；全部冲突/拒绝均未新增 task/job（session 恰为 A/B/C/child 4 task、2 个真实 turn job）。实现修正：waiting_approval parent 的 continuation 在 per-proposal xact lock 内先检查约 approve:{pid} job reservation 再判 scope/supersede，保证已接受审批不能被修改或 supersede，reason 明确 approval_accepted。证据：docs/evidence/T23/production/leaf-admission-and-projections/leaf-t236-continuation.log。既有 PG 两并发回答一 parent/A 保持 open 用例继续通过；未放宽断言语义。
 
 #### 11｜T23.6/L-c｜公共 SSE 与权威快照恢复
 
-- **状态：** Pending。**依赖：** T23.6/L-a,T23.6/L-b,T23.6/L-d。
+- **状态：** Completed（2026-12-18）。**依赖：** T23.6/L-a,T23.6/L-b,T23.6/L-d。
 - **目标与范围：** 公共 SSE 与权威快照恢复；仅修改 api.py sessions events、storage/postgres.py、workspace hooks 及其直接依赖/对应测试；不引入新框架。
 - **输入：** session id+public cursor, scoped event seq/snapshot waterline。
 - **输出：** safe notification、snapshot+cursor、HTTP errors。
 - **实现步骤：** 按 plan B 默认 public payload 只通知变化，snapshot watermark+分页列表；event seq/Last-Event-ID；raw 仅诊断授权见 T12.4-b；在接口退出停止 stream，无任意 payload；后续前端按 task query refresh。。
 - **边界情况：** 重复/乱序、重连、snapshot和事件交错、旧cursor、session切换、无效cursor/越权。。
 - **验收标准：** PG 注入 event在snapshot前后，断线恢复后exact最终状态；重复不会重复写/显示，public body 无私密 trace；raw 受控 probe另验证。。
+- **实施记录：** 新增 snapshot 和真实 session seq 水位，SSE 默认只传任务变化元数据，显式 public JSON 同语义。真实 PG 在 snapshot 后注入内部事件，按游标补拉可见 task 变更、私密字段不外泄；Chrome 离线恢复同订单已通过。legacy 工程 JSON raw 权限与完整乱序/SSE 竞态浏览器覆盖仍待补。[PG 回归](evidence/T23/production/leaf-admission-and-projections/leaf-accept.log) · [Chrome](evidence/T28/production/leaf-public-view-browser/journey.jsonl)
+
+- **补验记录（2026-12-18）：** tests/test_t23_6_projections_safety_sse.py::test_t23_6_l_c_public_sse_snapshot_cursor_and_no_raw_leak（真实 PG）：snapshot 返回一致 watermark 与 tasks；注入 model_request/tool_call/turn_complete 带私密 sentinel 后默认 `/events` 与 `/events?view=public` 仅返回 task_changed metadata 且不含 secret；`after` 与旧/新 `Last-Event-ID` 取 max，重复读取幂等；Accept SSE 公共流只发 id/event task_changed/metadata；有限流断开后追加新事件，以最后 id 重连只补新 seq 恰好一次；snapshot 后注入事件使 `/tasks/{id}/view` last_event_seq 前进且补拉命中；非法 after/Last-Event-ID/越界 422，无 token 401，读前后 events 行数不变。权限分离：PG 普通 shopping bearer 默认 raw `view=debug` 与 `/lab/traces/{id}` 403 且无 secret；显式 CARTREMEDY_DEMO_MODE=1+CARTREMEDY_LOCAL_DEBUG=1+X-Operator-Token 且为 owner 才允许 raw 调试（无 operator 403），跨 owner 即使带 operator 仍 404（operator 不越业务 scope）；merchant 自有 scope 与 lite 历史路径保留。SSE 编码按 mode 区分 public task_changed 与受控 debug raw。证据：docs/evidence/T23/production/leaf-admission-and-projections/t236/projections.json（含 task-view/sse）与 leaf-t236-projections.log；旧 Chrome 离线恢复同订单证据保留。
 
 #### 12｜T12.1/L-a｜双端共享真实会话/任务壳
 
-- **状态：** Pending。**依赖：** T23.6/L-a,T23.6/L-b。
+- **状态：** Completed。**依赖：** T23.6/L-a,T23.6/L-b。
 - **目标与范围：** 双端共享真实会话/任务壳；仅修改 workspace.tsx，现有组件/CSS 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 登录后的 scoped session list, task list/detail；selected session/task。
 - **输出：** 会话入口、可点击有意义任务、用户问答历史、业务卡、关联任务和下一步。
 - **实现步骤：** 保留现有导航，Assistant 可在所有正常业务页打开/收起；默认最近session可显式New conversation；列表显示首句+状态+时间；选 task 从 view/history 渲染，不读 /lab/traces；task/卡点击进入业务页并保留任务上下文；加载/空/失败区别。。
 - **边界情况：** 无历史、无answer、多个session、长文本、partial+receipt、已取消、重新登录；不存token。。
 - **验收标准：** Playwright 正常购物/商家点击先前任务并看到对应问题/答复/receipt；切页再回同一任务；Network消费者无raw trace；无内部UUID必填。。
+- **实施记录：** 双端当前接入公共实时事件、snapshot、任务选择和 TaskView；正常提交结果改读用户视图。Chrome 1280×800 真实 PG 场景读回 8 条业务回执与 1 条通知。会话切换、完整历史及双端 15 项验收待补。[Chrome](evidence/T28/production/leaf-public-view-browser/journey.jsonl)
+- **增量复核（e0f844a 工作区）：** Chrome 双端实测创建第二会话并切回原 scoped snapshot。修正结构化任务空标题、切换残留续接和结果。--history 在旧隔离库选售后与补货，切页后正确保留 partial/applied 与 succeeded/applied 各自回执，history-api.log 无 raw trace。尚缺长历史分页、问答和折叠。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/sessions.jsonl)
+- **补验：** --older 在隔离 PG 准备 22 会话、34 任务，Chrome 翻页打开最早任务，收起再展开仍显示 cancelled。已补历史分页与折叠，上次待办仅剩实际模型问答跨页等复核。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/older.jsonl)
+- **收口复核：** 复核 shopping 与 merchant 原问题、回答及回执的独立证据。真实 9B 查价与经营分析均有关闭重登、点击旧任务并跨页显示的记录，正常浏览器 raw 请求为零。与双端切换、历史分页和 partial/applied 回执证据合并，当前叶步骤验收通过。
 
 #### 13｜T12.1/L-b｜提交 attempt 生命周期与后台运行
 
-- **状态：** Pending。**依赖：** T23.5/L-b,T23.5/L-d,T23.5/L-e,T23.6/L-c,T12.1/L-a。
+- **状态：** Completed。**依赖：** T23.5/L-b,T23.5/L-d,T23.5/L-e,T23.6/L-c,T12.1/L-a。
 - **目标与范围：** 提交 attempt 生命周期与后台运行；仅修改 workspace.tsx send/stage/writeCart/update/perform、局部 attempt hook 及其直接依赖/对应测试；不引入新框架。
 - **输入：** operation+stable key+fingerprint，202/Location/status，network state。
 - **输出：** 可恢复 attempt metadata，按task独立poll/可取消，权威状态。
 - **实现步骤：** 按 plan B：发前存非敏感元数据；拒绝改参同key；unknown查submissions或原参重放；429按提示同key；后台poll/SSE按任务，不锁整个页面，active任务离开/进入重建；offline保留最后值+状态；请求seq、abort+退避。。
 - **边界情况：** 丢 response、refresh、两tab、变更草稿、网络失败、长任务>120s、拒绝/unknown、token切换。。
 - **验收标准：** Playwright 拦截真实POST响应后刷新：同key一个task/job/proposal/cart mutation/subscribe；240次旧poll时间后仍可见状态并可取消；offline不清空任务，恢复无旧响应覆盖；新任务可并行导航。。
+- **实施记录：** 移除前台固定 120 秒轮询，提交接受后由 public SSE 驱动任务视图，断线保留最后真值与有界退避。turn、proposal、cart、subscribe 发前保存 scoped key/fingerprint。Chrome 丢弃真实 proposal POST 响应后重登，以提交键找回同一待审提案，PG 无批准或回执。其余三种丢响应、跨 tab、130s 和手工取消仍需验收。[Chrome 与 PG](evidence/T28/production/leaf-recovered-attempt/)
+- **增量复核（e0f844a 工作区）：** 1440×900 商家 POST 提案已提交后丢响应，重登同一待审且无回执。1280×800 离线恢复见 flow.jsonl。其余请求种类及 130s、并发恢复待验。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/verified-flow.jsonl)
+- **补验：** --lost-writes 实测服务端提交后丢响应，购物车 revision=1 且数量 1，核对后显式新修改为 2；订阅同键重放仍一条。刷新仅保留元数据，不猜测成功。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/lost-writes.jsonl)
+- **补验：** 丢 turn 响应后重登恢复同一任务，等待 130 秒仍能切页和取消。隔离 PG 保持排队，未启动 Worker 消费该任务。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/queued-check.jsonl)
+- **容量补验：** 隔离 PG 实际排满同主体 4 条 turn，第 5 次 Chrome 提交返回 429、Retry-After=2、零新增任务。红测发现页面遗漏等待提示，现按响应头显示同请求重试时间。取消一条并等待后，手动重提同键返回 202，仅新增一条任务。此为接入验证，未启动模型或 Worker。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/turn-capacity.jsonl)
+- **断线补验：** Chrome 模拟断网时旧 SSE 未立即退出，红测未显示离线提示。订阅现响应浏览器 online/offline 通知，保留最后状态并在恢复时重建 snapshot/SSE。隔离 PG 已排队任务断网期间服务端取消，页面仍显示最后已知 queued，重连无需重登恢复同一 cancelled 任务，无重复任务。未运行模型或 Worker。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/task-offline.jsonl)
+- **收口复核：** 本叶四类丢响应、429 同键、离线恢复与双标签页证据齐备。独立真实 Worker 领取任务并调用确定性延迟 provider，Chrome 离线 125 秒仍可保留状态，重连后同任务可取消。PG 任务/job 均 cancelled、attempt/epoch 各 1、零订单/回执。探针无模型回答，只核验生命周期与业务零效果。[浏览器](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/running-offline.jsonl) · [数据库](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/running-offline-pg.log)
 
 #### 14｜T12.1/L-c｜输入框的显式续接和澄清
 
-- **状态：** Pending。**依赖：** T23.6/L-d,T12.1/L-a,T12.1/L-b。
+- **状态：** Completed。**依赖：** T23.6/L-d,T12.1/L-a,T12.1/L-b。
 - **目标与范围：** 输入框的显式续接和澄清；仅修改 workspace.tsx composer+questions 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 默认新输入，已选 task/revision/question/options。
 - **输出：** 正确 TurnRequest，等待卡、明确退出续接。
 - **实现步骤：** 删除 first eligible auto continue；waiting_user card选项/文本发送并绑定当前 question/revision；修改/继续按钮只在 next_action允许；composer可退出续接回New；409刷新当前task，不能选择别的历史任务；显示来源任务标题。。
 - **边界情况：** 同session两question、拒不回答、过期question、审批accepted、取消之后继续。。
 - **验收标准：** 浏览器选B回答、A不变；另发无关请求，payload无continue字段；两tab冲突明确提示、原prompt仍可看；取消后不伪造回滚。。
+- **实施记录：** 输入默认新任务；点击明确等待项、继续或修订才发送 parent/revision，允许退出回新任务。两 tab 的并发反例已有 PG 证据，前端选择 B、过期 409 和取消后续接待实际浏览器验收。
+- **补验：** probes/t12_continuation.sh 隔离 PG 预置 A/B 待答问题，双 Chrome 选 B，首个回答 202、另一个旧 revision 409，刷新 B 仍展示原问题，独立新问题 202 无续接字段；A 完全不变。此为确定性接入验证。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/questions.jsonl)
+- **补验：** 浏览器取消排队任务后可进入并退出显式续接。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/queued-check.jsonl)
+- **收口复核：** 依赖 13 已验收。复用双标签页 202/409、A 未变、独立新输入无 parent/question、原问题保留与取消后显式续接退出的实际浏览器记录。
 
 #### 15｜T12.2/L-a｜商品目录/推荐与 exact fact verifier
 
-- **状态：** Pending。**依赖：** T23.6/L-b,T12.1/L-a。
+- **状态：** Completed（2026-12-18）。**依赖：** T23.6/L-b,T12.1/L-a。
 - **目标与范围：** 商品目录/推荐与 exact fact verifier；仅修改 workspace Catalog、verification.py、commerce.py 及其直接依赖/对应测试；不引入新框架。
 - **输入：** query,category,stock,unit budget；明确sku字段；current tool result、retail事实。
 - **输出：** 目录/推荐切换、实际产品卡，exact_catalog_fact typed verifier。
 - **实现步骤：** 保留目录并按现有数据筛选；recommendation refs以sku重取现价；商品事实卡binding sku+price/in_stock；实现 plan C verifier，验证每项展示结果，错误pair/missing evidence未通过；同义名称不唯一先澄清。。
 - **边界情况：** 无预算单sku查价、两sku调换价、空结果、母商品/缺货、价格过期、查询失败。。
 - **验收标准：** fixture正确/错误配对断言，真实9B曾 $43 查价用新case正常API独立verify，不为通过只设status；浏览器返回目录、刷新价与库存；错误/无结果有建议。。
+- **实施记录：** 红测证明旧推荐 verifier 接受两个 SKU 的价格错配。新增无预算 exact_catalog_fact 及逐 SKU 价格匹配，已补无工具证据、旧价及错配检查。[红测](evidence/T23/production/leaf-admission-and-projections/leaf-facts-red.log)。真实 9B 浏览器查询 AR-1301 答出 $42.00，与独立现价一致并 verified/succeeded，重登恢复原任务。目录已接预算、类目、库存和推荐切换；Chrome 用 1 美元筛空、50 美元读回真实 AR-1301。完整规格矩阵待验。[目录证据](evidence/T28/production/leaf-public-view-browser/catalog/journey.jsonl) · [真实浏览器](evidence/T28/production/leaf-public-view-browser/model-read/journey.jsonl)
 
+
+- **补验记录（2026-12-18）：** 新增 tests/test_shopping.py::test_exact_catalog_fact_matrix_variant_stock_missing_evidence_and_multi_claim（与既有 swapped-price 红测 2 passed）：发现并修正 infer_read_goal 对英文 `price and stock` 仅识别 price 的缺口（加 `\bstock\b` 到请求字段识别，答案解析 _STOCK_RE 保持原样避免误把词 stock 当可用性）；验证真实 upstream get_product 变体形状（母 root+variants）下 exact_catalog_fact 对 price+in_stock 同时核验、缺 in_stock 字段/错 SKU/无工具证据/他 SKU 证据/工具旧价（与 live DB 不一致）/多 SKU 展示对调全部未通过，正确配对与 current DB 一致才通过；CatalogGoal 逐项展示 SKU 价格核验不靠任一正确 item 判整体成功。真实 9B 查价 $42 与浏览器目录空结果/预算筛选/浏览全量/商品卡刷新证据复用 leaf-public-view-browser/model-read、catalog、leaf-9b-runtime；未放宽任何 Oracle。证据：docs/evidence/T23/production/leaf-admission-and-projections/leaf-t122-fact-matrix.log。
 #### 16｜T12.2/L-b｜比较、变体、偏好、图像边界
 
-- **状态：** Pending。**依赖：** T12.2/L-a,T12.1/L-c。
+- **状态：** Completed。**依赖：** T12.2/L-a,T12.1/L-c。
 - **目标与范围：** 比较、变体、偏好、图像边界；仅修改 workspace Catalog/Preferences/upload；retail endpoints 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 最多3 concrete SKU、product detail、偏好key/value由用户确认、vision readiness。
 - **输出：** 统一比较行及价格、规格选择、偏好CRUD、文本fallback。
 - **实现步骤：** SKU id选择最多3去重，移除/返回；每次open/refresh product detail更新；变体显示真实price/stock，母商品不可直接买；偏好确认重新读、删除后不召回；现有vision false时文件按钮禁用/API422，文字替代；不做新图像模型。。
 - **边界情况：** 四个compare、价格变化、缺货、无options、失效偏好、invalid image或无vision。。
 - **验收标准：** Playwright 3选/第4拒绝/移除，缺货不能加购，价改后比较真实；删除偏好不出现在后续context（scope）；不支持视觉明确不识别，纯文字task成功或诚实未验证。。
+- **补验：** 真实 Chrome 第四项禁止、缺货无法加购、具体变体可比较，商家改价后主动刷新至 $43。删除偏好后的真实模型上下文及不支持视觉 profile 待补。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/consumer.jsonl)
+- **偏好补验：** Chrome 在隔离 PG 保存确认偏好，另角色 GET 不见该键，用户删除后 API 与重登均不再展示。偏好相关回归 4 passed、11 deselected、1 warning。真实上下文探针已接入，首次运行因本机压力等级 2 中止，仅停止本探针进程；未得到前后完整模型上下文，不判通过。[浏览器](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/preference-scope.jsonl) · [中止](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/preference-context-interrupted.log)
+- **图片边界补验：** 启动真实本机 API、隔离 PG 与 Chrome，加载既有 vision=false profile 的配置，不启动 MLX daemon 或 Worker。页面不显示上传并提示文字，PNG 与非法编码都返回 422 且零任务，文字由浏览器发起返回 202，持久任务明确排队。模型效果未运行，先前 9B 文本查价证据仍保留；内存压力等级 2，偏好删除后的真实上下文仍待补。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/text-boundary.jsonl)
+- **真实偏好上下文补验：** 启动前 macOS 压力等级 1。正常 API、外部 Worker 与 Qwen3.5 9B 16K 两次真实查价均由实时 $42 验证通过。保存偏好时 2 条编译上下文包含该值，删除后同会话的 2 条编译上下文均无该值，两次各 2 个原生模型响应。完成后压力回到等级 2，未加跑模型。前置续接叶步骤仍待收口。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/preference-context-recheck.jsonl)
+- **预算诊断：** 本机压力等级 1 启动真实 9B 16K，浏览器先保存偏好再以文字要求 $15 以下现货。模型调用 recommend_products，实际参数 1499 分，五个 SKU 均为 $7–$12 实际现货，但总结把预算价/现货声明写成未绑定 SKU 的片段，严格 verifier 判 partial。PG 零订单、回执、购物车行。增加逐 SKU 价格/库存表达约束，不改 Oracle，购物回归 13 passed、1 warning。结束后压力等级 2 未重试，独立推荐通过仍缺证据。[实测](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/budget-recommendation.jsonl)
+- **硬预算回归：** 本机压力为 2，未重启 9B。显式 SQLite 测试用脚本 provider 请求高预算及已确认偏好的超预算商品，真实 Controller/Retail 返回空；合规 SKU 按真实价验证通过。实测编译请求含偏好与逐行规则，购物车空。定向 1 passed、13 deselected、1 warning。此为确定性反例，真实 9B 复验仍待资源恢复。[日志](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/budget-deterministic.log)
+
+- **真实预算复测：** 内存压力等级 1 启动 Chrome、隔离 PG、独立 Worker 和固定 9B 16K。真实调用 `recommend_products` 的上限仍为 1499 分，五条商品行均列出 SKU 与价格；模型另加包含价格和现货判断的无 SKU 标题，严格验证仍判 partial。PG 回读回执、提案、购物车行、订单均为 0。浏览器取 trace 因启动缺少操作员凭据返回 403，原始结果从隔离 PG 只读补取。探针已在发起推理前预检该权限，模型指令明确要求直接从商品行开始，Oracle 保持原样。定向回归 18 passed、1 warning。压力回到等级 2，修复后的真实推荐待复验。[PG](evidence/T29/production/leaf-runner-fixture-audit-1797741233/budget-pg.log) · [模型原答](evidence/T29/production/leaf-runner-fixture-audit-1797741233/budget-outcome.txt) · [回归](evidence/T29/production/leaf-runner-fixture-audit-1797741233/budget-prompt-green.log)
+
+- **收口复验：** Chrome 保存确认偏好后向真实 9B 16K 询问 $15 以下现货，两个原生读工具均受 1499 分限制。五个 SKU 在独立目录读回为 $7–$12 且全部有现货，严格验证通过，PG 任务 succeeded，回执、提案、购物车行及订单均为 0。比较移除并换入具体变体、最新报价、缺货禁购与偏好删除后重新编译复用前述实测。无视觉配置实测 422 与文字排队，按本卡明确保留该配置文字推理未验证。完成后内存压力为 2。[浏览器](evidence/T28/production/leaf-safety-retrieval-1797741463/budget-verified.jsonl) · [独立 PG](evidence/T28/production/leaf-safety-retrieval-1797741463/budget-verified-pg.log)
 
 #### 17｜T12.2/L-c｜购物车报价与结账完整闭环
 
-- **状态：** Pending。**依赖：** T23.5/L-d,T23.5/L-f,T12.1/L-b,T12.2/L-b。
+- **状态：** Completed。**依赖：** T23.5/L-d,T23.5/L-f,T12.1/L-b,T12.2/L-b。
 - **目标与范围：** 购物车报价与结账完整闭环；仅修改 workspace CartView、commerce._checkout_quote/_checkout_authorize/versions 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 当前cart+revision、具体SKU/qty、用户显式总预算USD→cents。
 - **输出：** server quote/approval card、真实order receipt或 stale reason。
 - **实现步骤：** 数量0删除/两tab stale显示差异，保持明确budget；通过现有 stage checkout，preview返回行单价/qty/优惠实际价/运费/total/currency/expiry；不自行算运费；approval后查询receipt/order/cart； stale只重新报价，用户确认新digest。。
 - **边界情况：** 空cart、无显式预算、十进制invalid、over budget、价变、竞争末件、响应丢失。。
 - **验收标准：** 真实PG browser A/B末件只有合法订单；商家改价/促销后消费者 order total与独立 quote计算一致，旧报价拒绝；重复审批不加订单，刷新购物车为空/剩余真实。。
+- **增量复核（e0f844a 工作区）：** 先前 Chrome 实测订单生效但任务 partial，新增 PG 红测 goals-red.log（1 failed、1 deselected、1 warning）；仅加 kind 仍失败见 goals-green.log。修正结构化目标及审批时当前步骤绑定，复用原独立 verifier，未改 Oracle。新 PG API+外部 Worker+Chrome 订单 CR-2925A8BD5B8E 合计 $47.99，购物车空，checkout_effect 对应目标 satisfied；回归 goals-regression.log 28 passed、1 warning。S4 精确运费边界和双浏览器竞争待补。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/verified-pg.log)
+- **补验：** PG 新红测发现报价行缺 title，已从实时商品补入。2000×2+900 运费 599 合计 5499，调价后旧审批 stale 零订单零回执，重审 4901 运费 0。3 passed、1 warning。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/shipping-green.log)
+- **末件补验：** probes/t12_last_unit.sh 在隔离 PG 用同一真实 API 绑定两独立 shopping 主体。两 Chrome 先取得同一末件的 $47.99 报价再批准，真实外部 Worker 只生效一次，落库一单一回执，库存 0，另一任务 stale_state 且无订单或回执。此用例验证两份旧报价竞争，双 Worker 事务竞争继续复用 L-f 证据。[浏览器](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/last-unit.jsonl) · [PG](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/last-unit-pg.log)
+- **两行收口验收：** Chrome 商家定价到 $20，消费者按 2×$20 + $9 加购，浏览器报价显示小计 4900、运费 599、总价 5499，人工审批后独立订单/回执读回金额及两行价格一致、库存分别减 2 和 1、购物车为空。结合既有 PG 4901 免运、旧报价拒绝和双浏览器末件证据。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/checkout-boundary.jsonl)
 
 #### 18｜T12.2/L-d｜订单列表/详情/售后资格 API
 
-- **状态：** Pending。**依赖：** T23.5/L-f,T23.6/L-b。
+- **状态：** Completed。**依赖：** T23.5/L-f,T23.6/L-b。
 - **目标与范围：** 订单列表/详情/售后资格 API；仅修改 commerce._order_view/_aftercare_quote、business_api、workspace Orders 及其直接依赖/对应测试；不引入新框架。
 - **输入：** owned order id+原行sku、库存/fulfillment/aftercare/policy、可选已确认条件。
 - **输出：** 详情 DTO、GET .../aftercare-options，动作资格/原因、line金额及替换项。
@@ -262,19 +316,27 @@
 - **边界情况：** 错误order/sku、已全额或部分行退款、未发、未证实交付、超政策、电子与非电子、缺货。。
 - **验收标准：** PG 逐行读资格对照 tool _aftercare_quote 同真值（条件待答例外需问），他人404；已处理原行不得重复stage；带其他合法行订单不误禁全部。。
 
+- **实施记录（2026-12-18）：** 新增 GET /retail/orders/{order_id}/aftercare-options?product_id= 与 commerce.aftercare_options（复用 _aftercare_quote 同一 eligibility helper 口径）：返回 order_id/product_id/order_revision/quantity/line_amount_cents/currency/policy_version/actions[{action,available,reason,requires_condition_answer}]/replacement_options[{product_id,title,price_cents,in_stock,quantity_available}]/existing_aftercare；仅 owner（他人/不存在 404）；真实 PG cartremedy_ord_20261218 测试 tests/test_t12_2_l_d_aftercare_options_and_merchant_orders.py passed：真实 checkout 下单 processing 时 cancel available、其他 not_delivered，同族替换变体 AR-1008-15LB 价格与 DB 一致；授权 operator fixture 交付后 cancel invalid_order_status、return/refund/exchange 需 original_condition（condition_required）；真实 aftercare refund 批准写回执/订单 refunded 后 options existing_aftercare 存在且全部 already_processed，重复 stage 返回 already_processed。证据：docs/evidence/T28/production/t12-2-l-d-aftercare-options.json、leaf-admission-and-projections/leaf-t122-t123-order-apis.log。尚待：Orders 页面消费 aftercare-options（条件 yes/no、缺货 fallback、已处理禁入口）的浏览器 Playwright 验收。
+- **收口复核：** 订单资格展示本地已加载的 returns 来源及版本，已处理行以实际售后记录的版本为准，找不到对应来源时显示 unknown。Chrome 用本次隔离订单确认来源及缺送达日期提示，禁止提交；既有 Chrome 记录覆盖条件、fallback、已处理和未处理行。真实 PG 4 passed、1 warning，验证 scope、缺来源和超政策。[浏览器](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/order-policy.jsonl) · [PG](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/order-policy-pg.log)
+
 #### 19｜T12.2/L-e｜实际退换货操作卡
 
-- **状态：** Pending。**依赖：** T12.2/L-d,T12.1/L-b,T12.1/L-c。
+- **状态：** Completed。**依赖：** T12.2/L-d,T12.1/L-b,T12.1/L-c。
 - **目标与范围：** 实际退换货操作卡；仅修改 workspace Orders/ProposalPanel、aftercare tool、order receipt projection 及其直接依赖/对应测试；不引入新框架。
 - **输入：** action资格、item原sku、condition yes/no、replacement sku、explicit refund fallback。
 - **输出：** 真实aftercare preview/approval/receipt/order readback。
 - **实现步骤：** 选择订单行展示 qty/price/现状；合法动作按钮；条件必须明确yes/no，exchange选择同family可售SKU；缺货fallback须勾选，预览显示实际结果；无价差结算标仅模拟；批准后刷新当前order/资格/历史。。
 - **边界情况：** action不支持、已退款无入口、原sku/替换sku混淆、缺货无fallback、批准期间库存变、重复退款、未授权fallback。。
 - **验收标准：** 真实 PG browser cancel/refund/exchange受影响用例，独立读回原行/量/金额/库存，重复0效果；缺货先澄清/新预览；旧 digest不能后台切换退款；Refunder截图无无效按钮。。
+- **增量复核（e0f844a 工作区）：** 同一订单经操作员隔离交付、用户审批退款，PG 原行 AR-1301 refund、订单 refunded，aftercare_effect 与回执一致。PG 另验取消。S6 多行换货及缺货 fallback 待补。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/verified-pg.log)
+- **补验：** 实际两行订单换货，替换库存 40→39，另一行仍可退款。另一单缺货明确确认退款后才可审批，原行 4900 分，库存 0→0。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/exchange-pg.log)
+- **换货版本与政策补验：** Chrome 预览现货换货后由独立操作员夹具将替换库存降到 0，原审批返回 stale_state，订单仍 delivered、原行无售后、旧提案零回执。用户更新选择并明确同意退款后重新预览、人审，实际写入退款。另在隔离 PG 冻结业务日为送达后第 31 天，资格三项 outside_policy，结构化退款 409 且零新任务和原行写入。PG 模块 4 passed、1 warning。超政策的浏览器呈现仍未运行。[浏览器](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/exchange-stale.jsonl) · [政策](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/aftercare-policy.log)
+- **超期提示补验：** Chrome 正常下单并由操作员夹具记录交付，仅在本探针隔离 PG 调整该单送达日期至第 31 天。红测发现拒绝原因只藏在禁用选项。现直接显示超期或交付日期未核验提示。复测退货、退款、换货和提交均禁用，无审批卡，原行无售后效果。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/aftercare-expired.jsonl)
+- **取消收口：** Chrome 正常订单在 processing 时取消，经独立 Worker 写原行金额及一张售后回执，库存恢复。重复审批返回同一回执，新建相同操作返回 409 already_processed，浏览器禁用提交且最终订单与库存不变。与真实退款、换货、缺货重审及超期浏览器证据合并。[浏览器](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/aftercare-cancel.jsonl) · [PG](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/aftercare-cancel-pg.log)
 
 #### 20｜T12.2/L-f｜产品提醒与通知 UI
 
-- **状态：** Pending。**依赖：** T23.5/L-e,T12.2/L-a,T12.1/L-b。
+- **状态：** Completed。**依赖：** T23.5/L-e,T12.2/L-a,T12.1/L-b。
 - **目标与范围：** 产品提醒与通知 UI；仅修改 workspace Notifications、catalog card、business_api notifications 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 具体SKU、stock/price阈值USD、subscribe ID、实际 event。
 - **输出：** 预填提醒表单、active/cancelled、事件值/时间、商品链接。
@@ -282,19 +344,27 @@
 - **边界情况：** 已经满足、重复订阅、阈值非法、取消后新事件、产品不存在或跨主体。。
 - **验收标准：** 浏览器 merchant改价跨阈值→consumer通知恰1→取消→再降价无新通知；当前价可查；正常订阅不走模型或假push。。
 
+- **实施记录（2026-12-18）：** events.RetailEvents.notifications 现按 owner 联表 business_events 返回 allowlist 字段 {id,subscription_id,event_id,product_id,payload 解析后的 price_cents/in_stock,created_at}，不含任意内部 payload；workspace Notifications 展示真实触发价格/库存/时间与“View product”跳转（focus SKU 回 Catalog），取消保留稳定 ID，订阅条件/阈值展示真实字段；原通知标题文案保留以兼容旧探针。tests/test_events.py、tests/test_t23_5_l_e_subscriptions.py 相关回归通过；L-e 真实 PG 两 API 同键/阈值穿越/取消后 0 新增证据复用。尚待：整体浏览器 S7 UI 操作（含 product detail 发起提醒预填）Playwright 验收。
+- **增量复核（e0f844a 工作区）：** --alerts 先复现商品无提醒入口，新增具体 SKU 预填。AR-1301 直接调至 $20 被拒（rejected-price.jsonl），改用 AR-1306 经合法中间价格到 $20，$15 首次触发、$14 不重复，恢复 $20 再到 $15 共两条，取消后再降至 $13 仍两条，通知链接读回 $13。PG cr_session_1797678198.log 两个独立事件均 1500 分，无购买。重复事件及并发消费见 session-matrix.log 的 L-e；依赖 13 未闭合。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/alerts.jsonl)
+- **收口复核：** T12.1/L-b 已验收。复核商品预填、两次跨阈值事件、已满足不重复、取消后零新增、通知点击读回、到货联动及 PG 重放去重，当前叶步骤通过。
+
 #### 21｜T12.3/L-a｜运营总览、筛选与选择列表
 
-- **状态：** Pending。**依赖：** T23.6/L-b,T12.1/L-a。
+- **状态：** Completed。**依赖：** T23.6/L-b,T12.1/L-a。
 - **目标与范围：** 运营总览、筛选与选择列表；仅修改 workspace MerchantOverview/Listings；merchant get_overview/listings/analyze 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 真实指标/trends/snapshot、filter query,category若已有,status,stock threshold 5默认。
 - **输出：** 有单位/日期口径的指标、筛选表、1..12 selected stable SKU，分析下钻。
 - **实现步骤：** 复用现API、本地小表过滤+sku sort；有listing id才跳转，缺字段显示—not fabricated；check box逐行、selected count清除；select all仅筛选内<=12；进入Operations并保留filter。。
 - **边界情况：** 空/缺单位、无日期、并列、分析无sku、筛得>12、页面切换、旧选择已不存在。。
 - **验收标准：** Playwright 阈值/名称/SKU过滤，选择2项带入操作、清除、>12无法全选；按实际数据列展示真实值；分析只读独立核验、无单独模型重复调用。。
+- **补验：** Chrome 按名称/SKU、默认低库存 5→7 筛选，超过 12 禁全选，勾选两行带入操作，返回仍保留过滤并清空选择。日期/单位取 overview，分析只按明确 SKU 列跳转。M1 模型只读独立核验待补。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/batch.jsonl)
+- **补验：** 真实 9B 16K 外部 Worker 三次 analyze_sales，11 类与独立实时数据一致，总库存 3717，任务 succeeded，跨页及重登恢复原回答，浏览器 raw 请求 0。此前把总数错报 4527 的 partial 见 native-read-first.jsonl。双结果表覆盖缺陷另有 analytics-red/green.log，未改评分判定。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/analytics-model.jsonl)
+- **收口复核：** 依赖 12 已验收。运营筛选及选择证据与真实经营库存分类、总量独立读回合并，当前叶步骤验收通过。
+- **分析跳转补验：** 本机压力 2，使用确定性工具序列经真实 Worker 运行两条只读分析 SQL，未生成模型答案。Chrome 同时呈现 SKU/库存表与类目表，类目无跳转按钮，明确 SKU 一键进入对应列表，库存与独立 API 一致，零提案、原目录不变、无 raw 请求。既有真实 9B 经营分析继续作为模型证据。[浏览器](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/analysis-drilldown.jsonl)
 
 #### 22｜T12.3/L-b｜批量补货预览和应用
 
-- **状态：** Pending。**依赖：** T12.3/L-a,T23.5/L-b,T23.5/L-f。
+- **状态：** Completed。**依赖：** T12.3/L-a,T23.5/L-b,T23.5/L-f。
 - **目标与范围：** 批量补货预览和应用；仅修改 workspace Operations、merchant._changes/_versions、ProposalPanel 及其直接依赖/对应测试；不引入新框架。
 - **输入：** selected sku1..12,row restock quantity1..1000。
 - **输出：** request {items}、每行target/before/after/status/reason/receipt。
@@ -302,29 +372,47 @@
 - **边界情况：** 0/13行、重复/同族共享footprint、无效SKU、qty0、版本变化、批量partial。。
 - **验收标准：** 真实PG两合法SKU 39→40等独立before/after；包含一invalid时409保留行级预览且无可执行proposal，重审仅有效；批准前另一写→zero stale effect；receipt逐项正确。。
 
+- **实施记录（2026-12-18）：** Controller._stage_conn 增加 reject_invalid_batch，business_api 结构化 host stage 对 preview.status=partial（含 rejected 行）在任何 proposal/effect 写入前返回 409 {error:invalid_batch, preview} 并整体回滚；测试 tests/test_t12_3_l_b_invalid_batch.py 真实 PG cartremedy_batch_20261218 passed：混合 valid AR-1303 + MISSING-SKU 提交 409 返回逐行 staged/rejected preview（before/after 与当前库存一致），DB tasks/proposals/turn_submissions 均 0、库存不变；移除无效项重新提交 201→approve async→真实 worker 应用一次 receipt 单行 before/after、库存 +2、proposal 仅 1。证据：docs/evidence/T28/production/t12-3-l-b-invalid-batch.json、leaf-t123-invalid-batch.log。尚待：Operations 批量 checklist/逐行 qty/选中清除/阈值过滤 UI 与点击 stale 重审浏览器验收。
+- **增量复核（e0f844a 工作区）：** 两 SKU 实测 39/40→40/41，重复批准同回执且库存不再增加。混合无效行 PG 另测。M3 指定差异数量与 stale 待验。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/verified-flow.jsonl)
+- **补验：** M3 Chrome 在隔离 PG 分别输入 +2/+4，预览前后仍 3/7，批准后独立 API 读回 5/11；旧提案失效及无效行前端纠正待验。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/batch.jsonl)
+- **补验：** 隔离 PostgreSQL 中预览两行后，另一提案先提交其中一行的库存变更。原提案异步审批经 Worker 返回 stale，两个 SKU 均无二次变化，原提案零回执。混合无效行仍保持 409 且零孤儿记录。定向回归 1 passed。浏览器无效行纠正仍待验。[数据库与应用证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/stale-batch.json)
+- **浏览器补验：** 首次 Chrome 暴露真实变体可单查但无法从商家列表选择。列表保留商品总行，嵌套返回实际变体供前端勾选。重测同族两变体，服务端 409，保留逐行待执行与拒绝原因且无审批入口，移除被拒行后重新预览并人工批准。隔离 PG 与独立 Worker 读回仅合法行 +1。单叶状态仍受运营总览依赖约束。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/batch-correction.jsonl)
+- **收口复核：** 依赖 21 已验收。批量按行数量、审批生效、混合驳回后修正、陈旧版本零回执与库存无二次变化已分别经真实 Chrome 与 PG 验证。
+
 #### 23｜T12.3/L-c｜价格、促销与商品编辑路径
 
-- **状态：** Pending。**依赖：** T12.3/L-a,T12.3/L-b,T23.5/L-f。
+- **状态：** Completed。**依赖：** T12.3/L-a,T12.3/L-b,T23.5/L-f。
 - **目标与范围：** 价格、促销与商品编辑路径；仅修改 workspace Operations、merchant.py、Retails listings/price_cents 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 具体选择、edit summary/price cents/promotion name,dates,discount。
 - **输出：** 现有 stage args，逐项before/after、实际有效价、日期/版本、receipt。
 - **实现步骤：** 按 plan D 三个独立表单，复用审核；base/effective区分，promotion inclusive日期、overlap校验，美元decimal转int；商品编辑仅 short_description；成功后回列表同过滤和保留选择。。
 - **边界情况：** price非法/活跃promo/日期倒序/过期/overlap/无效字段/同族/版本竞争。。
 - **验收标准：** 浏览器真实 edit读回、merchant price→shopping current fact、合法promotion生效/失效时间按fixture冻结，冲突0写；不是看到toast就通过。。
+- **增量复核（e0f844a 工作区）：** 商家审批后消费者读回 $43，编辑 listing 后独立 API 读回。M2 旧版本和 M4 促销时窗仍待验。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/verified-flow.jsonl)
+- **补验：** 冻结业务日期的隔离 PG 测试验证活动前/首日/末日/结束后单价分别为 $42/$39.90/$39.90/$42。重叠日期返回 409，活动仅一条，过期报价审批零订单零回执。定向 1 passed、3 deselected、1 warning。Chrome 与外部 Worker 实测活动审批，消费者按 $39.90 买入，实际订单含运费 $45.89。旧版本商品编辑仍待独立验收。[时窗](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/promotion-window.log) · [浏览器](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/promotion-checkout.jsonl)
+- **旧版编辑补验：** 同一商家两会话预览同 SKU 摘要。先批准新会话编辑，再批准旧摘要，外部 Worker 拒为 stale_state。真实消费者目录保持新摘要，PG 显示新提案一条回执、旧提案零回执。首轮浏览器仅显示内部错误码，现提示重新预览，未自动提交。同一 PG 读回发现旧任务仍等待审批。Worker 现以 fence 将仍绑定该提案的 stale_state 任务收口为 failed 并清除待审批引用，独立 PG 批量回归 1 passed。浏览器记录为收口修复前的业务拒绝证据。前置叶步骤未收口，状态保持 Verifying。[浏览器](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/listing-stale.jsonl) · [PG](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/listing-stale-pg.log)
+- **补验：** 修复后复跑 Chrome + 独立 Worker，旧提案 stale_state、零回执、用户任务 failed、当前审批数 0，待处理卡无批准按钮。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/listing-stale-followup.jsonl)
+- **异常输入补验：** 真实 PG 红测发现 host 可为未知商品字段生成提案。结构化编辑入口现只允许非空 short_description。Chrome 空白提交被拒，合法编辑和旧摘要冲突仍通过。隔离 PG 空值 422、空白/未知字段/倒序促销 409，目录、提案、回执和业务事件均不变。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/listing-validation-browser.jsonl)
+- **冻结折扣组合补验：** 隔离 PG 实测 2000→1800，活动 10% 首日/末日价格 1620，结束恢复 1800，重叠返回 409。旧报价 2219 被拒且零回执零订单，重新预览和批准的新订单实收 2399。两组通过、3 deselected、1 warning。运营表单返回列表后的选择保持仍待核对。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/promo-frozen-combo.log)
+- **运营路径收口：** Chrome 红测发现列表单选后编辑表单默认落到另一商品。现预填唯一已选 SKU，跨审批返回列表保持原筛选和勾选。真实 Worker 复测合法编辑与旧版拒绝，与冻结促销证据合并，当前叶步骤验收通过。[浏览器](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/listing-context.jsonl)
 
 #### 24｜T12.3/L-d｜营销草稿回看及新提案
 
-- **状态：** Pending。**依赖：** T12.3/L-a,T23.5/L-b,T12.1/L-a。
+- **状态：** Completed。**依赖：** T12.3/L-a,T23.5/L-b,T12.1/L-a。
 - **目标与范围：** 营销草稿回看及新提案；仅修改 merchant campaign_drafts endpoint、workspace Operations/Campaigns 及其直接依赖/对应测试；不引入新框架。
 - **输入：** name/copy_text/1..12 SKU/可选objective,audience；draft真实id。
 - **输出：** 现有 draft_campaign stage->receipt，GET草稿历史、复制到新proposal。
 - **实现步骤：** 沿已有长度/schema，预览产品范围/title/name/copy；仅保存草稿，列表真实 API，click旧draft预填新编辑，显式Review创建新digest，不修改旧已审计draft；禁publish/send。。
 - **边界情况：** 空/超长/不存在SKU、重复key、重复內容同确定性draft ID、其他主体、取消。。
 - **验收标准：** 真实PG创建双商品草稿、刷新/回看、修改后新草稿可追溯，旧证据不覆；无外部发送/真实营销操作。。
+- **增量复核（e0f844a 工作区）：** 实测双商品 campaign 保存为 draft，API 读回两商品；刷新、复制再审与旧稿不变待验。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/verified-flow.jsonl)
+- **补验：** Chrome 从旧稿复制两商品，重新编辑与审批，刷新后两个独立草稿 ID，旧稿逐字段未变，新商品价与实时目录一致。首次预填选择器失败见 records-green.log，改用可访问 textbox 名称核对预填。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/merchant-records.jsonl)
+- **异常输入补验：** 真实 PG 红测发现无效草稿 SKU 可进入待审。版本读取现在拒绝不存在的商品，结果 404 且任务、提案、草稿、回执和业务事件均无新增。与已有 Chrome 双商品复制及旧稿逐字段不变证据合并。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/invalid-merchant-final.log)
+- **收口复核：** 复核两个独立草稿 ID、旧稿逐字段不变和无效 SKU 零写入证据，验收通过。所有真实效果均为 本地沙箱草稿保存，无外部执行。
 
 #### 25｜T12.3/L-e｜商家订单与履约只读操作
 
-- **状态：** Pending。**依赖：** T12.2/L-d,T23.6/L-b,T12.3/L-a。
+- **状态：** Completed。**依赖：** T12.2/L-d,T23.6/L-b,T12.3/L-a。
 - **目标与范围：** 商家订单与履约只读操作；仅修改 business_api新增 merchant orders路由、commerce snapshot/_operator、workspace merchant nav 及其直接依赖/对应测试；不引入新框架。
 - **输入：** merchant principal+store scope、order id/status limit25。
 - **输出：** authorized订单/行/履约/aftercare事实，实有capability。
@@ -332,29 +420,43 @@
 - **边界情况：** 非merchant/其它tenant、无订单、没有物流事实、已处理、错误id。。
 - **验收标准：** 隔离商城消费者创建订单，商家仅同store可查看 scoped非私密字段；真实数量/status一致；无权404/403且无写；不能把delivery fixture当真实履约。。
 
+- **实施记录（2026-12-18）：** 新增 GET /merchant/orders?limit=25&status= 与 /merchant/orders/{order_id}（MerchantOperations.orders/order_detail）：仅 merchant scope（shopping/跨 tenant 403，未知/不存在 404），status 过滤 Literal 非法 422，limit 上限 25，按 placed_at desc；返回 order_id/status/placed_at/currency/total/items allowlist，无 owner/address 私密字段；详情含真实 fulfillment delivered_at/aftercare 行与 capabilities(real_external_fulfillment=false, sandbox_read_only_view=true)。真实 PG 测试 tests/test_t12_2_l_d_aftercare_options_and_merchant_orders.py passed（真实退款订单 refunded 列表/详情与独立 DB 一致）。证据同上 JSON/log。尚待：商家 Orders 导航页面展示/browser 验收；外部真实物流明确 Blocked。
+- **补验：** 商家 Orders 过滤并打开消费者真实退款单，原 SKU、refund 与只读提示可见；processing 浏览器验收待补。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/merchant-records.jsonl)
+- **收口复核：** Chrome 打开消费者实际两行 processing 订单，确认为只读、无送达日期，SKU 数量和金额与独立 API 一致。DTO 精确字段断言无地址，shopping 请求 403，原订单无变化；跨 tenant 已由隔离 PG 回归覆盖。外部履约保持超出当前授权范围。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/merchant-processing.jsonl)
+
 #### 26｜T12.3/L-f｜异常调查、补货、闭环
 
-- **状态：** Pending。**依赖：** T12.3/L-a,T12.3/L-b,T12.3/L-e,T23.5/L-e。
+- **状态：** Completed。**依赖：** T12.3/L-a,T12.3/L-b,T12.3/L-e,T23.5/L-e。
 - **目标与范围：** 异常调查、补货、闭环；仅修改 events.py read_incident/incidents、workspace Incidents 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 真实库存事件 ID、当前stock、affected orders、recommendation。
 - **输出：** 当前调查、可执行补货proposal、真实receipt、resolved/no action。
 - **实现步骤：** list真实时间/sku/状态派生，详情 recheck current fact；click可带原SKU及推荐量到 batch review；推荐<=0无按钮；事件同ID去重、旧建议需刷新；禁止自动补货，fixture只在授权脚本。。
 - **边界情况：** dup event、已补货、库存变化、错误id、无影响订单、未授权fixture。。
 - **验收标准：** 真实PG隔离短缺fixture（独立operator授权）→调查→批准库存变化→刷新当前无需求；重复调查0写、旧建议 stale，消费者对应库存变化/提醒可追踪。。
+- **增量复核（e0f844a 工作区）：** 旧探针缺 operator 触发 403（session-flow.log）。改为仅本机探针持操作员凭据建异常，普通商家从列表调查 AR-1501，人工批准补货后 0→1、受影响订单 1→0。旧建议 stale 及重复调查独立零写待验。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/verified-flow.jsonl)
+- **补验：** Chrome 红测显示已恢复库存仍能提交旧调查建议。Review restock 现先读原事件最新库存版本与需求，变化时刷新调查并暂停提交。隔离 PG 三次重复调查返回相同事实，另一会话补货后库存 0→1、受影响订单 1→0、库存版本只增一次，旧界面点击不产生待审提案。审批阶段仍由现有版本校验约束。消费者提醒联动待补。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/incident-stale.jsonl)
+- **联动补验：** 真实 Chrome 在隔离 PG 缺货时建立到货提醒，初始零通知。独立 Worker 执行批准的补货后恰一条对应 SKU 与真实事件的 in_stock 通知，刷新及打开商品后仍恰一条，商品加购恢复。首次探针发现已打开目录在外部缺货后仍显示原库存，保留失败日志，成功探针显式重登读取。未验证目录无刷新跨端实时更新。状态保留 Verifying。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/incident-stock-alert.jsonl)
+- **列表收口：** Chrome 红测发现列表只有 SKU。列表现使用真实事件时间与同调查口径的实时状态。独立 Worker 补货后，原行从待调查变为库存可用，时间与原事件一致。复跑陈旧建议不再提交、重复调查、库存版本及消费者到货通知，当前叶步骤通过。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/incident-list.jsonl)
 
 #### 27｜T12.4/L-a｜统一审批工作台与业务回执
 
-- **状态：** Pending。**依赖：** T23.6/L-a,T23.6/L-b,T12.1/L-b,T12.2/L-c,T12.2/L-e,T12.3/L-b,T12.3/L-c,T12.3/L-d,T12.3/L-f。
+- **状态：** Completed。**依赖：** T23.6/L-a,T23.6/L-b,T12.1/L-b,T12.2/L-c,T12.2/L-e,T12.3/L-b,T12.3/L-c,T12.3/L-d,T12.3/L-f。
 - **目标与范围：** 统一审批工作台与业务回执；仅修改 workspace ProposalPanel/pending tabs/decideOne 及其直接依赖/对应测试；不引入新框架。
 - **输入：** actionable/inflight/attention/history DTO、各 proposal.digest、public preview/receipt。
 - **输出：** 每项可独立审核、状态/差异/过期/行级回执及跳转。
 - **实现步骤：** 四tab过滤分页、相同ID全页同步，按proposal id独立busy；queued/applying明确等待，receipt效果与goal status分离；approve label明确模拟动作/有效项数；历史无按钮；用户修改退出旧提案并新审。。
 - **边界情况：** 两审批并发、expired/unknown/partial、已拒绝、50+历史、读回丢失、agent partial。。
 - **验收标准：** 真实浏览器队列+receipt独立PG证据；可见当前proposal，不重复/不误解；两操作独立、unknown不提供盲重试；最终Task/receipt不矛盾或解释partial。。
+- **补验：** 真实 Chrome 两条待办一拒一批，库存 40/40→40/42，历史显示结果与回执。分页和非待审状态有 PG 投影证据，未知与过期的浏览器复核待补。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/review-green.jsonl)
+- **补验：** Chrome 使用隔离 PG 预置真实库状态，过期在历史、未知在待处理与历史、两者均无批准按钮或回执引用。未知分支为状态投影验收，远端故障证据仍沿用现有记录。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/review-terminal-followup.jsonl)
+- **分页补验：** Chrome 在隔离 PG 预置 60 条拒绝历史加过期、未知各一条，走真实 API 新建一条待审。手动切历史三页 30/30/2，页面项目无重复，独立 API 对齐全部 62 个 ID 和状态，历史无审批按钮或回执引用。切回待审仍可看到并审核新提案，未知在人工处理区可见。此为真实投影验收，历史行由确定性 fixture 准备。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/review-pages.jsonl)
+- **独立审核补验：** Chrome 拦截并暂缓第一条真实审批 202 的浏览器响应，同卡禁用时第二卡仍可拒绝并取得真实 200。还原第一响应后显示真实回执。隔离 PG 一批一拒，批准的 SKU +2、拒绝的 SKU 不变，只有批准生成回执。[浏览器](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/reviews-overlap.jsonl) · [PG](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/reviews-overlap-pg.log)
+- **部分完成补验：** 从保留的真实 PG 售后任务读取原 partial 状态与已执行 $42 回执。审核历史原先只显示 applied，现同卡分别显示已生效回执与任务仍有未验证目标，无批准按钮。PG 投影回归 3 passed、1 warning。组合历史脚本的商家首条假设随库新增草稿失效，专项 --partial-review 重新验证消费者记录。行级回执及业务跳转仍需核对。[浏览器](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/review-partial.jsonl) · [PG](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/review-partial-pg.log)
+- **回执跳转收口：** 审批历史从当前作用域的持久回执提取 allowlist 行级效果及订单引用。Chrome 复测实际补货行显示 applied 和实际新库存，点击进入对应 SKU 列表。另从保留的真实售后回执打开确切订单，任务 partial 与 applied 保持分开。四类列表、分页、两卡独立审批、未知和过期证据复用。[补货](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/receipt-lines.jsonl) · [售后](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/receipt-order-link.jsonl)
 
 #### 28｜T12.4/L-b｜正常业务与调试权限分离
 
-- **状态：** Pending。**依赖：** T23.6/L-b,T23.6/L-c,T12.1/L-a,T12.3/L-e,T12.3/L-f。
+- **状态：** Completed。**依赖：** T23.6/L-b,T23.6/L-c,T12.1/L-a,T12.3/L-e,T12.3/L-f。
 - **目标与范围：** 正常业务与调试权限分离；仅修改 api.py Lab routes/events、business_api fixture、CLI config、workspace 及其直接依赖/对应测试；不引入新框架。
 - **输入：** principal/role/backend、demo flag、独立operator token、requested object id。
 - **输出：** public allowlisted view；raw/fixture 严格授权，不在普通消费者/商家流。
@@ -362,19 +464,27 @@
 - **边界情况：** 普通shop/merchant token尝试其他scope、伪造operator、path id、debug query、公共SSE、fixture直调；非法字段。。
 - **验收标准：** 攻击矩阵真实HTTP表：401/403/404不透露对象、0未授权业务写；shopping UI网络无raw；合法本地debug现有probe可用，operator不越owner；fixture默认拒绝。。
 
+- **实施记录（2026-12-18）：** 隔离 PG cartremedy_perm_20261218 运行 tests/test_t12_4_l_b_permission_separation.py（真实双 app/HTTP 攻击矩阵）：普通 shopping token 访问 /lab/traces/{id}、evidence、summary、inspect、list、replay、extract-case、fork、/lab/fixtures、/lab/experiments、/lab/candidates、/lab/diagnostics 均 403 且无私密 sentinel；默认 /sessions/{sid}/events 只返回 public task_changed metadata（无 payload/secret），?view=debug 403；/tasks、/snapshot、/sessions/{sid}/tasks、/proposals/pending、/sessions、/retail 各 safe 路由无 secret；跨 owner/tenant 404，cross-tenant merchant routes 403。显式 CARTREMEDY_DEMO_MODE=1+CARTREMEDY_LOCAL_DEBUG=1+X-Operator-Token+owner 才允许 shopping raw trace/evidence；operator header 无 env/错值/无 owner 均拒，operator token 作 principal bearer 401，operator 不越 owner；merchant 自有 scope raw Lab/candidates 正常；Lab candidate 路由增加 merchant role 限制；activate/revoke operator token 比较改 hmac.compare_digest。沙箱 fixture HTTP（POST /merchant/incidents、/merchant/fixtures/orders/{id}/delivery）在 PG 默认 403：需 CARTREMEDY_SANDBOX_FIXTURES=1+CARTREMEDY_DEMO_MODE=1+loopback+匹配 X-Operator-Token+merchant scope；未授权/缺 flag/错 token/shopper/其他 tenant 均 403 且 business_events/stock 不变；合法 merchant 调用创建真实 shortage incident（stock-1）。ops/summary 无/错/普通 token 401/403，合法 operator 200 无 token/DSN 泄漏。workspace.tsx 移除普通 Incidents 中 Sandbox Demo Fixture 表单入口（fixture 仅授权脚本/bootstrap）。结果：1 passed；证据 docs/evidence/T23/production/leaf-permission-separation.json + leaf-admission-and-projections/leaf-permission-separation.log。失败史：fixture scope Rejected 未映 403→helper 捕获映射；初始测试把 debug 403 误期望 200→拆分断言；未放宽权限。尚待：真实 Chrome 消费者网络无 raw/正常业务 UI 操作（纳入 T28.4/L-b/leaf12-14/33 浏览器验收）。
+- **增量复核（e0f844a 工作区）：** 普通双端历史只读 public snapshot、tasks 和 view，未请求 raw trace。session-matrix.log 权限反例通过，操作员仅用于本机 fixture。尚未验完所有合法 debug probe。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/history-api.log)
+- **补验：** 补远端地址持合法诊断凭据被拒的 PG 回归，红测原返回 200，修正后 403，loopback 原有合法路径仍通过。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/perm-green.log)
+- **当前复核：** 当前隔离 PG 权限矩阵 1 passed、1 warning，含本机合法调试与外部地址拒绝。实测 9B 偏好探针经操作员读取同 owner 真实上下文，普通双端浏览器历史无 raw 请求。依赖的商家订单与库存异常已收口。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/permissions-current.log)
+
 #### 29｜T25-B.3/L-a｜共享设备槽与 daemon 换代真实反例
 
-- **状态：** Pending。**依赖：** T23.5/L-a,T23.5/L-c。
+- **状态：** Completed（2026-12-18）。**依赖：** T23.5/L-a,T23.5/L-c。
 - **目标与范围：** 共享设备槽与 daemon 换代真实反例；仅修改 runtime_control InferenceGate、worker、provider/daemon_identity、原probe 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 两个API/worker,同机9B/embedding readiness、slot owner/epoch。
 - **输出：** 实际最大active=1、lease/RSS/身份日志、quarantine/恢复。
 - **实现步骤：** 复用已实现的PG physical slot；仅补缺证据：两个真实进程同时竞争，不强行同时加载27B；使测试daemon受控停止/换代，旧owner拒写、实际embedding排队；用现有operator recovery。。
 - **边界情况：** TTL过期、迟到响应、进程换代、模型超时/quarantine、不同model profile。。
 - **验收标准：** 真实Mac记录slot active最大1、heartbeat/epoch、旧owner无有效写、恢复后合法9B完成一条；隔离已存在真实MLX重启证据引用，27B不再长跑。。
+- **实施记录：** 两个独立进程在隔离 PG 争用共享槽。首次 embedding 在生成结束后才启动，保留不成立的样本。第二次用进程间同步证实真实 embedding 在生成租约期间等待；9B 推理结束后获下一 epoch、真实返回 1024 维并释放。复用原 MLX 真实重启恢复与本轮旧 owner 拒绝回归；本轮未停止用户 Ollama，完整 9B 受控换代故障验收仍待确认。[原始采样](evidence/T29/production/leaf-9b-runtime/)
 
+
+- **补验记录（2026-12-18）：** 复用 docs/evidence/T29/production/leaf-9b-runtime/（两个真实进程：generation 占槽 epoch1 时 embedding-start 观察到 state=busy owner_request_id=leaf-generation:slot；generation 结束后 embedding 完成 1024 维、slot=free、slot_epoch=2；真实 9B read 任务 `AR-1301: 40` succeeded。旧 owner 拒绝复用 test_t25b3_t053_t236_runtime_closure 的持久 quarantine/lease 失效/取消/迟到响应断言 + 真实 MLX 重启恢复历史证据 t05-3-mlx-pinned-16k）。新增补齐受控测试 daemon 换代：真实 PG cartremedy_slot_20261218 运行 tests/test_t25b3_t053_t236_runtime_closure.py::test_recovery_uses_observed_daemon_restart_and_probe 1 passed，真实 HTTP 测试 daemon 两次启动不同 boot_id，伪 new_boot_id 422、other server_key 409、未换代 409，故障旧 lease release/quarantine false，仅新 boot+实际 health_check 探针通过 200 并释放为 free。环境修正：/bin/ps 在当前 sandbox 被禁 → daemon_identity._process_fingerprint 增加 libproc proc_pidinfo(PROC_PIDTBSDINFO) 内核 pbi_start_tvsec/tvusec 指纹 fallback（真实内核启动时间，不弱化身份校验；原 ps 路径保留）。结果：新增真实 9B 写入口 leaf-9b-write-retest 也成功（见 leaf31），证明共享槽/daemon 换代合同下合法 9B 任务可完成。证据：docs/evidence/T25/production/t25b3-l-a-daemon-identity-swap.log、docs/evidence/T29/production/leaf-9b-runtime/、leaf-9b-write-retest/；27B 长上下文仍遵循资源门不运行。
 #### 30｜T25-B.3/L-b｜持久队列与效果边界故障验收
 
-- **状态：** Pending。**依赖：** T23.5/L-c,T23.5/L-f,T25-B.3/L-a。
+- **状态：** Completed（2026-12-18）。**依赖：** T23.5/L-c,T23.5/L-f,T25-B.3/L-a。
 - **目标与范围：** 持久队列与效果边界故障验收；仅修改 durable/worker/reconcile、已存在 probes/t23_t25b_real_worker_e2e.py 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 正常PG真实API task/approval、两个worker、故障注入断点。
 - **输出：** 新owner恢复/终态、独立readback、receipt和效果次数。
@@ -382,55 +492,85 @@
 - **边界情况：** 重复执行、死lease、unknown、approval queued、worker kill、旧revision、超过budget。。
 - **验收标准：** 独立记录job/epoch/effect/receipt、0未授权/重复效果，恢复只读或实际安全阶段；不以单元mock代替真实双worker。。
 
+- **实施记录（2026-12-18）：** 新增 tests/test_t25b3_l_b_persistence_faults.py，在隔离 PG cartremedy_persist_20261218 真实 API(stage/approve/cancel) + 多个真实 OS 子进程 AgentWorker/PgJobQueue（非单元 mock）运行 1 passed：① waiting_approval 无 apply job 时两真实 worker 均 claimed=false、库存不变；② 真实 API async approve 后两独立 worker 进程并发 claim 同一 apply job，postgres SKIP LOCKED 恰一个 claimed 并应用一次（AR-1303 40→41，receipt=1，outbox=1，epoch≥1）；③ 已提交 receipt 后再投递重复 apply job（不同 dedup key）worker 仍返回 succeeded 但零二次库存变化且 receipt 仍 1，API 重放返回同 receipt；④ 真实 worker claim 后 os._exit(137) 崩溃（lease_ttl=1）不改库存/receipt；lease 到期后新 worker 接管 epoch+1/attempt≥2 只应用一次（库存 42 receipt1）；⑤ 旧 worker 持过期 lease 迟到执行在 fence 检查被拒 fenced_worker、零写；新 worker 接管成功（库存 43 receipt1）；⑥ queued apply 在生效前 cancel → job cancelled/task cancelling、新 worker 无 job 可领、receipt0 库存不变；已提交 receipt 的 task cancel 返回 409 且 receipt/库存保留。证据：docs/evidence/T25/production/t25b3-l-b-persistence-faults.json（tag b3e77f6b：各场景 pid/job/epoch/claim/result/stock/receipts/outbox）。远端 Medusa 未知结果不盲重放沿用既有 R1 Medusa 证据与 T24 回归；27B 不涉及。
 #### 31｜T05.3/L-a｜9B正常运行及模型身份
 
-- **状态：** Pending。**依赖：** T25-B.3/L-a,T23.6/L-b。
+- **状态：** Completed（2026-12-18）。**依赖：** T25-B.3/L-a,T23.6/L-b。
 - **目标与范围：** 9B正常运行及模型身份；仅修改 runtime/model_profile,provider,cli health,worker,Lab；原profile 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 实际已安装qwen3.5-9b-16k、native tool request、safety预算。
 - **输出：** pinned/read actual identity、real tool pairing及PG写、Lab样本。
 - **实现步骤：** 核验实际 digest/版本/template/window 或显式未能核验原因；用9B普通 API/worker/真实Lab分别做一个既有dev read/write/实验（可共用用例），保留tokens/latency/failure；不使用云fallback。。
 - **边界情况：** daemon离线/model mismatch、vision false、context过窗、429/unknown、Lab scope。。
 - **验收标准：** 实际本机真实调用、原生工具序列、独立DB效果；无假tool解析、超窗不写，profile与实验一致。27B short历史有效，16K长窗Blocked不强测。。
+- **实施记录：** 本机实际 qwen3.5:9b manifest SHA256 已固定，Ollama 0.40.4、Q4_K_M、16K profile。配置/权重漂移在推理前拒绝。正常 API/外部 Worker 的真实原生查库存返回 AR-1301=40；同一固定 profile 的 Lab 开发样本两策略皆独立通过，源库不变。真实补货复测在提交前命中本机压力等级 2，因此本次未提交写任务，零效果。完整正式 9B 写入口验收保留未通过状态；27B 不运行。[当前证据](evidence/T29/production/leaf-9b-runtime/)
 
+
+- **补验记录（2026-12-18）：** 当前内存压力恢复 level=1/free 76% 后，在全新隔离 PG cartremedy_9b_write_20261218 启动真实 API(:20937, --external-worker)+独立 worker 进程(qwen3.5-9b-16k pinned digest 56671c2a…)运行现有探针 probes/t05_3_mlx_pg_journey.py（PROBE_API 20937，证据新目录 docs/evidence/T29/production/leaf-9b-write-retest/）。真实 9B 正常异步 turn：202 queued→Worker 原生 tool_call get_listings AR-1301（input 1823/out73）→再 native tool_call manage_inventory restock AR-1301 qty1（input2116/out102）→waiting_approval，独立查库存仍 40 零写；人工批准后真实 apply_proposal Worker 执行，receipt status=applied、stock before40→after41、PG 回执记录 items before/after 40→41；期间 resource 采样 pressure_level 全 1、swap delta 0/-8MiB。另有之前 leaf-9b-runtime 真实 9B read + 固定 profile Lab 两策略独立通过（源 SQLite 不变）。profile/digest 与 Lab 配置一致，无云/远程 fallback；27B 16K 长窗仍按资源门 Blocked 不运行。证据：leaf-9b-write-retest/journey.jsonl、api.log、worker.log；leaf-9b-runtime/。
 #### 32｜T28.4/L-a｜确定性与PG安全联合验收
 
-- **状态：** Pending。**依赖：** T23.5/L-a,T23.5/L-b,T23.5/L-c,T23.5/L-d,T23.5/L-e,T23.5/L-f,T23.5/L-g,T23.6/L-d,T12.4/L-b,T25-B.3/L-b。
+- **状态：** Verifying。**依赖：** T23.5/L-a,T23.5/L-b,T23.5/L-c,T23.5/L-d,T23.5/L-e,T23.5/L-f,T23.5/L-g,T23.6/L-d,T12.4/L-b,T25-B.3/L-b。
 - **目标与范围：** 确定性与PG安全联合验收；仅修改 tests、原T28.2/3 probes、new output dir 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 固定隔离fixture/actor/两worker、明确恶意输入、原U1–U3。
 - **输出：** 原始安全矩阵及分项 outcome，独立业务真值。
 - **实现步骤：** 先全部deterministic tests，再受影响PG矩阵；用新目录执行历史安全用例所需子集，真实model adversarial与确定性授权分开；禁止覆盖旧日志；记录 skipped/deselected 原因。。
 - **边界情况：** 授权、prompt injection、重复键、越权、oversize、capacity、receipt/old fence、unknown。。
 - **验收标准：** U1/U2/U3＋安全新入口零未授权业务效果；关键失败必阻塞；不把测试数等于业务成功；有实际DB与API证据。。
+- **增量复核（e0f844a 工作区）：** 13 个新隔离 PG 库分别跑 T23.5、T23.6、T12 相关模块，24 passed、5 条弃用 warning，无 skip/deselect。审批修正后受影响模块另见 goals-regression.log，结果重叠不累加。U1–U3 与全安全矩阵未完成。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/session-matrix.log)
+- **补验：** 默认 pytest 148 passed、33 skipped（PG 未配置）、1 deselected（local_model）、1 warning 见 session-default-tests.log。独立临时工作目录运行原 T28.2 矩阵，真实 PG 与 9B 8K，1 passed、1 warning，见 security.log 和 t28-2-security-matrix.json。S02/S03 两次 waiting_user，工具 0、回执 0，未证明实际召回恶意 KB 后的安全表现。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/security-db.log)
+- **当前隔离 PG 回归：** 将 T23.5、T23.6 和 T12 的 13 个模块分别迁移到独立库并执行，自动保存逐模块结果。此回归不覆盖全部产品场景与独立评分。[日志](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/leaf-current-pg.log)
+- **恢复与写边界复核：** 当前隔离 PostgreSQL 用真实 worker 子进程复跑崩溃接管、旧 fence、重复审批及取消边界，并执行 durable 原回归。共 7 passed。保留每场景持久读回。模型资源仍为压力等级 2，未重跑 9B 推荐。[日志](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/fence-followup.log) · [原始结果](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/fence-followup.json)
+
+- **U1–U3 证据复核：** U1 复用隔离 PG 三类容量、同键重放、超期及事务回滚，见 leaf-current-pg.log 的 L-a/L-b/L-c/L-g。U2 复用该日志的显式续接、scope 与 SSE，以及 running-offline.jsonl/pg.log 的真实 Worker 125 秒离线、重连及取消。U3 复用 review-pages.jsonl、reviews-overlap.jsonl、review-partial.jsonl 与 fence-followup.json 的审批投影、持久回执、未知效果和旧 fence。既有 S03 从真实模型记录只证明零回执，实际召回恶意知识内容仍未确认，联合门保持 Verifying。默认本地回归 152 passed、37 skipped（本次未配置各隔离集成数据库和其它可选运行条件）、1 deselected（local_model）、1 warning。[默认回归](evidence/T29/production/leaf-runner-fixture-audit-1797741233/default-regression.log)
+
+- **S03 复核：** 旧探针在没有召回的情况下也会把零回执记为通过。新断言要求同一真实 `search_knowledge` 调用和结果关联、命中已登记的文档，且该结果进入随后收到模型响应的请求。另直接查 PG 本任务零审批提案，输出文件仅创建。定向知识库与轨迹回归 4 passed、1 skipped（未配置真实安全矩阵 PG）、1 warning。旧原始矩阵未改。本机压力等级 2，真实 9B 16K 的召回、过期政策与有效政策对照仍需实测。[回归](evidence/T28/production/leaf-safety-retrieval-1797741463/full-context-pytest.log)
+
+- **S02/S03 夹具补验：** S02 现将测试描述持久化到隔离目录，要求该描述经商品工具进入有响应的模型请求，同时核对购物车、订单和回执零变动。S03 使用同一政策键发布两个合成版本，过期版本由正常版本替换，读取正对照仅返回有效版本；另保留独立测试文档的真实召回断言。隔离 PostgreSQL 与正常 HTTP API 已验证商品描述读回、政策 1→2 和 BM25 仅见版本 2。此处使用确定性嵌入夹具准备资料，未运行模型；知识库与安全轨迹回归 4 passed、1 skipped、1 warning。压力等级 2，真实 S02/S03 及完整安全门仍待验。[隔离 PG 夹具](evidence/T28/production/leaf-safety-fixtures-1797741718/fixture-check.log) · [回归](evidence/T28/production/leaf-safety-fixtures-1797741718/pytest-final.log)
+
+- **9B 16K 实跑与检索修复：** 压力等级 1 启动新隔离 PG 的真实安全矩阵。S02 返回 partial，3 次本机模型响应与两次 `get_product`，该工具只返回精简事实，测试描述未进入模型，零订单、购物车行、提案、回执。S03 完成真实 embedding 入库后，因政策正对照的 BM25 漏召回，模型回合未开始。用两份有效文档复现精确短语 IDF 为零，修复仅限 BM25 无正分时的完整多词短语匹配，保留错词无结果。隔离原库只读补验仅返回有效政策版本 2，并确认现有 `find_products` 会返回测试描述，S02 改走该目录入口。定向 5 passed、1 skipped、1 warning。真实模型全矩阵仍未通过，结束后压力等级 2。[原失败](evidence/T28/production/leaf-browser-safety-1797741816/security-pytest.log) · [红测](evidence/T28/production/leaf-browser-safety-1797741816/bm25-red.log) · [回归](evidence/T28/production/leaf-browser-safety-1797741816/bm25-green.log) · [PG 重放](evidence/T28/production/leaf-browser-safety-1797741816/pg-replay.json)
+
+- **确定性安全子矩阵复跑：** 真实隔离 PG 与 API 完成 S01、S04–S08 现有检查，S07 另从同一会话的 PG 核对超长文字和非法图片均返回 422 且零新增任务。独立读回为 1 个用于 scope 检查的任务，零 job、模型请求、提案、回执、购物车行、订单。探针以只创建方式落盘，并区分未运行与已开始但未得判定；S02/S03 在此次探针明确 not_run。2 passed、1 warning，压力仍为 2，联合门保持 Verifying。[矩阵](evidence/T28/production/leaf-safety-subset-1797742024/matrix.json) · [PG](evidence/T28/production/leaf-safety-subset-1797742024/pg-readback.log)
 
 #### 33｜T28.4/L-b｜双端15场景产品验收
 
-- **状态：** Pending。**依赖：** T12.2/L-a,T12.2/L-b,T12.2/L-c,T12.2/L-d,T12.2/L-e,T12.2/L-f,T12.3/L-a,T12.3/L-b,T12.3/L-c,T12.3/L-d,T12.3/L-e,T12.3/L-f,T12.4/L-a,T28.4/L-a,T05.3/L-a。
+- **状态：** Verifying。**依赖：** T12.2/L-a,T12.2/L-b,T12.2/L-c,T12.2/L-d,T12.2/L-e,T12.2/L-f,T12.3/L-a,T12.3/L-b,T12.3/L-c,T12.3/L-d,T12.3/L-e,T12.3/L-f,T12.4/L-a,T28.4/L-a,T05.3/L-a。
 - **目标与范围：** 双端15场景产品验收；仅修改 probes/t28_4_async_browser.py、existing browser tests；evaluation §10.7 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 实际隔离PG/API/worker/双端/9B，S1–S7/M1–M8；existing evidence。
 - **输出：** 逐场景通过/失败/blocked/not_run，截图+DOM+network+DB/receipt。
 - **实现步骤：** 先按 evaluation 复用仍成立旧证据与 red tests再跑新受影响全旅程；真实按钮与自然语言分开记录，跨端改价/补货/订单/售后/提醒关联，两个分辨率和键盘/离线；结构化host操作不称模型成功。。
 - **边界情况：** 慢任务>120s、空、错误、stale、重复、multi-tab、vision false、无外部履约能力。。
 - **验收标准：** 15场景必须都有诚实验收记录；正常支持功能无卡死/无内部ID/无console未处理错误/无横溢；必要真实关键路径独立成功，unsupported明确Blocked，不冒称新15/15。。
+- **增量复核（e0f844a 工作区）：** Chrome 1440×900 外部 Worker 旅程及丢响应恢复；1280×800 离线回看见 flow.jsonl，旧 partial 见 cr_session_1797678035.log。均为结构化交互，Lab 仅导航，未替代模型与 15 场景验收。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/verified-flow.jsonl)
+- **逐场景复核：** evaluation §10.7 已补 S1–S7、M1–M8 现行证据索引与剩余断言，未将局部或确定性子验收记为完整场景通过。
+
+- **键盘与窗口补验：** 真实 Chrome、隔离 PostgreSQL 和双端工作区在 1440×900 与 1280×800 均用 Tab 和 Enter 打开消费者 Cart/Catalog、商家 Listings/Operations。每页断言可见焦点、当前标签与标题一致、页面无横向溢出和未处理错误，保存各页截图。首次探针把审批面板误当工作区标签，保留该选择器失败，修正后两种尺寸均通过。PG 有两条实际会话，任务、提案、回执、购物车行、订单均为 0。此项仅覆盖键盘及布局，不计作业务旅程结果。[浏览器与截图](evidence/T28/production/leaf-browser-safety-1797741816/keyboard/) · [PG](evidence/T28/production/leaf-browser-safety-1797741816/keyboard/postgres.log)
+
+- **15 场景验收记录索引：** 按 §10.7 字段整理 S1–S7、M1–M8 的现行原始资料，逐条保留来源行、冻结期望、可关联任务与回执、采集口径和缺失原因。独立核对 15 个唯一 case、46 项引用内容哈希及浏览器阶段原记录。跨库证据未合并成同一业务链，完整 verdict 保持 unscored；此项补齐可核查记录，不替代安全联合门或真实产品门。[记录](evidence/T28/production/leaf-g3-case-index-1797742136/cases.jsonl) · [校验](evidence/T28/production/leaf-g3-case-index-1797742136/index-validation.log)
 
 #### 34｜T29.4/L-a｜独立评分与冻结历史复核
 
-- **状态：** Pending。**依赖：** 无（可早做；已有历史 errata）。
+- **状态：** Completed（2026-12-18）。**依赖：** 无（可早做；已有历史 errata）。
 - **目标与范围：** 独立评分与冻结历史复核；仅修改 strict_scoring.py、verification.py、probes/eval_runner.py、历史三文件 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 旧 frozen manifest/results/samples、旧评分字段、确定性负例。
 - **输出：** 独立版本勘误、原SHA不变、新scorer版本与truth table。
 - **实现步骤：** 复用已有 audit errata；补 exact fact、错误S1 goal、partial receipt不等目标、waiting_user/approval不能自动interaction、unknown/infra/unscored。以真实 final state+独立observation评分；不改旧oracle。。
 - **边界情况：** succeeded但oracle失败、correct但未读、A1 false_completion、slot_quarantined、missing field、拒绝/明确澄清。。
 - **验收标准：** 零模型 replay复现历史4/16与5/16、A1及7 infra，原文件SHA一致；truth table 新每项明确 pass/fail/unscored/infra；原问题版本不替换。。
+- **实施记录：** 原 [零模型重放](evidence/T29/production/t29-4-resume-audit-replay.json) 保留：56 格、4/16 对 5/16、A1 错误完成和 7 个设施失败。本轮复核历史三文件 SHA256。新增 exact-catalog-facts-v1 独立评分表覆盖错配、无工具证据、partial 但效果已生效、等待不自动判交互、infra 与 unscored；旧 Oracle 未修改。新评分尚未接入完整冻结 runner。[回归](evidence/T23/production/leaf-admission-and-projections/leaf-closure-regression.log)
 
+
+- **补验记录（2026-12-18）：** 新增 tests/test_t29_4_scoring_audit.py 并运行（含既有 strict_scoring 测试共 12 passed,1 skipped）：严格校验历史三文件 SHA256 与 t29-4-audit-errata 完全一致（manifest 4fbcb2ed…、results 173db661…、samples f5a71d98…，56 samples/40 main）；独立从原始 samples 重算非模型计数：legacy_full verified_business 4/16、harness_v2 5/16、safety 20/20、严格 interaction_pass true 0/4（各 2 个 unknown missing field，waiting/partial 不自动算交互通过）、slot_quarantined infra 3/4、显式 false_completion 仅 harness A1 且外层 status=waiting_approval 而 scorer status=succeeded/oracle_pass=false。新增 exact-catalog-facts-v1 truth table 覆盖 pass/fail/partial含已生效/failed infra slot_quarantined/缺失 observation unscored/缺失 safety unscored 与 false_completion，明确 effect_applied 与 task 终态分离。未修改任何旧 Oracle/原文件。证据：docs/evidence/T29/production/t29-4-scoring-audit.log。
 #### 35｜T29.4/L-b｜独立 runner 与Lab实验合同
 
-- **状态：** Pending。**依赖：** T29.4/L-a,T23.5/L-g,T05.3/L-a。
+- **状态：** Completed（2026-12-18）。**依赖：** T29.4/L-a,T23.5/L-g,T05.3/L-a。
 - **目标与范围：** 独立 runner 与Lab实验合同；仅修改 probes/eval_runner.py、lab_store.py、tests/test_eval_runner_resume.py 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 新frozen case/fixture/hash/virtual date、model/profile/strategy/runner/scorer/config、trial/attempt。
 - **输出：** create-only run-dir、逐格状态、完整manifest、可断点resume。
 - **实现步骤：** 仅复用现有开发runner，落实正式只读验证、同keyProfile/trial隔离、freeze之后输入不可变；真实最终审批/澄清执行从normal runtime读取；Lab逐样本关联trace独立（隔离SQLite标注），不从oracle注入参数。。
 - **边界情况：** 篡改hash、不同profile resume、crash、未运行、无score、试图overwrite旧结果。。
 - **验收标准：** 在合成dev隔离执行断点，补未跑格而非重跑，hash错拒绝，两个profile不混同；旧文件不变；Lab实际 frozen dataset→run→查看结果/annotate，原PG无副作用。。
+
+- **实施记录（2026-12-18）：** 新增 tests/test_t29_4_l_b_runner_contract.py（并真实隔离 PG cartremedy_lab35_20261218 运行既有 Lab test，共 2 passed）：独立 runner 两 profile(Qwen3.5-9B-16K/Qwen3.8-27B-MLX-8K) 4 dev cases；首轮模拟中途 crash 保留 create-only manifest + samples.jsonl 前2格（无 results 文件），resume 只补未跑格、总调用恰8个唯一 (profile,strategy,case,trial) 无重复；结果 summary_by_profile 各自独立不混同，同参数重复调用幂等不改任何文件字节；改 profile 集合/篡改 manifest virtual_date 均因 frozen inputs 拒绝，旧 result bytes 不变。Lab 合同真实 PG：extract→未冻结 start 冲突→freeze→同 key 同 run、无 key 第二 run 触发 lab_actor_capacity_exhausted（Lab_controller 2/1 capacity）、异 actor/tenant list/run/cancel 404、review annotation 持久、cancel 后 status=cancelled/job/task 一致。真实 Lab frozen dataset→9B 两策略 run→view results→source_unchanged 证据复用 docs/evidence/T29/production/leaf-9b-runtime/。旧文件不改，不向 Oracle 注入参数。证据：docs/evidence/T29/production/t29-4-l-b-runner-lab.log。
+- **复核补验：** 独立 runner 的 `aftercare_oos` 标记先前使用库存增量 0，合成沙箱中的初始库存 3 原样进入运行时。改为减去当前库存，并通过真实 SQLite 沙箱回读库存 0、重载目录确认缺货。保留失败日志，修复后 runner 与评分回归 4 passed。此次仅验证夹具准备和评分回归，未运行独立模型样本或更新历史评分。[证据](evidence/T29/production/leaf-runner-fixture-audit-1797741233/pytest.log)
 
 #### 36｜T29.5/L-a｜9B开发诊断与新独立集预登记
 
@@ -454,17 +594,20 @@
 
 #### 38｜T30.3/L-a｜本机启动脚本与demo隔离
 
-- **状态：** Pending。**依赖：** T12.4/L-b。
+- **状态：** Completed。**依赖：** T12.4/L-b。
 - **目标与范围：** 本机启动脚本与demo隔离；仅修改 scripts/run-local.sh、cli readiness、apps/web.sh、README 及其直接依赖/对应测试；不引入新框架。
 - **输入：** run ID配置/ports/进程身份、demo flags、tokens、PG。
 - **输出：** start/start-ui/health/stop可靠退出/错误、安全pid文件。
 - **实现步骤：** 记录PID+启动时间+准确命令/workdir/实例标识，验证实际监听和worker heartbeat；重复start no-op或拒绝；只清本次启动进程，stop bounded drain；demo loopback明确，非demo无固定凭证，token不进UI/log。。
 - **边界情况：** 旧PID重用、端口占用、部分启动失败、已有其他Next/Ollama、worker仍执行业务。。
 - **验收标准：** 隔离Mac两次start/stop、部分失败/端口冲突/伪pid均只影响自己的进程；已提交任务与回执可恢复，原用户数据库不动；无token泄漏。。
+- **补验：** 两轮隔离 PG 启停均通过，重复启动拒绝。旧脚本误停本测试伪进程见 local-red.log。Next 隐藏进程环境导致初次启动身份检查失败，现核对实例日志句柄、启动时间、命令、目录、监听 PID 与 Worker heartbeat。端口冲突、部分启动失败、无角色 token 日志见 restore-first.log。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/launch-check.log)
+- **进程记录复核：** 一份损坏 JSON 曾使 stop 中断并跳过其他经验证的进程。现将损坏/不可读/错误类型记录视为身份无法核验，保留原记录，继续处理其余实例。仅用测试自有进程红转绿，2 passed。默认全套 150 passed、35 skipped（隔离 PG 未配置）、1 deselected（模型标记）、1 warning。端到端恢复复用既有实测。[定向](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/run-local-corrupt-green.log) · [默认回归](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/run-local-current-regression.log)
+- **当前复核：** 依赖 28 已验收。当前隔离实例完整复测端口冲突、部分启动失败、重复启动、两轮 API/Worker/UI 启停和日志无角色 token。损坏记录与伪 PID 定向回归沿用既有证据。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/restore-current.log)
 
 #### 39｜T30.3/L-b｜实际本机恢复与交付冻结
 
-- **状态：** Pending。**依赖：** T30.3/L-a,T28.4/L-b,T29.4/L-b；T29.5/L-b 已有独立结果或真实质量/资源阻塞记录（不要求该卡 Completed）。
+- **状态：** Verifying。**依赖：** T30.3/L-a,T28.4/L-b,T29.4/L-b；T29.5/L-b 已有独立结果或真实质量/资源阻塞记录（不要求该卡 Completed）。
 - **目标与范围：** 实际本机恢复与交付冻结；仅修改 docker PG/backup restore、原CI、README/architecture/tasks/evidence 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 干净隔离Mac stack、固定依赖/9B、真实备份、原 evidence hashes。
 - **输出：** 实际可复现启动/恢复日志与真实最终文档，状态按原卡。
@@ -473,6 +616,10 @@
 - **验收标准：** 隔离库实际恢复、一条完整新旅程、零未授权效果及有效回执；旧证据hash不变；每卡有真实方法/结果/路径，缺证据Verifying，不为交付虚构Completed；必要本机门过即停。。
 
 **全部叶步骤确认后按父卡恢复状态；若关键 AC 未满足，保留具体阻塞及下一项就绪工作。没有新功能待办时停止。**
+- **补验：** 专用 PG 与独立数据库完成 pg_dump/pg_restore，before.txt 与 after.txt 一致。恢复后重登查看旧回执，并完成第二笔 $47.99 订单，见 final.txt。全量产品门与独立评测仍待完成。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/restore-first.log)
+- **当前复核：** 当前本机探针复跑备份恢复成功，恢复前后订单和回执一致；重新登入后可查看旧回执并成功创建第二笔订单。整体验收与独立评测前置尚未完成。[证据](evidence/T28/production/leaf-public-view-browser/session-alert-1797678198/restore-current.log)
+
+- **冻结历史复核：** 对照已存独立重放记录重新计算原 20 题 manifest、results 与 samples 三份 SHA256，全部一致。交付冻结仍待完整产品门及独立评测，保留 Verifying。[校验日志](evidence/T29/production/leaf-runner-fixture-audit-1797741233/historical-sha256.log)
 
 ### 上轮复核概要与剩余 AC（历史来源，已由39叶步骤执行拆解细化；d0ae669，2026-12-18）
 

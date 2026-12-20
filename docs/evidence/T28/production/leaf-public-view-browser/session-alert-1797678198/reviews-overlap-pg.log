@@ -1,0 +1,6 @@
+                id                |  status   | decision | receipts 
+----------------------------------+-----------+----------+----------
+ bef838199d4646be83df556ef4cf94ea | succeeded | approved |        1
+ 7078823549e242aaa71ef35f9cd1ae02 | cancelled | rejected |        0
+(2 rows)
+

@@ -108,6 +108,10 @@ def test_t23_1_t25b_1_t23_2_t23_3_t23_4_real_pg_runtime_controls(monkeypatch):
             check_pg_admission_capacity(conn, tenant_id=SHOPPER.tenant_id, actor_id=SHOPPER.actor_id, kind="turn", limits=tight)
         # Approval reserved capacity still passes!
         check_pg_admission_capacity(conn, tenant_id=SHOPPER.tenant_id, actor_id=SHOPPER.actor_id, kind="approval", limits=tight)
+        # Test hygiene: these real ready jobs must not leak into later global-queue worker tests.
+        conn.execute("DELETE FROM task_jobs WHERE session_id=?", (sess.id,))
+        # Test hygiene: these real ready jobs must not leak into later global-queue worker tests.
+        conn.execute("DELETE FROM task_jobs WHERE session_id=?", (sess.id,))
 
     # 4. T23.3 & T23.4: /health/live, /health/ready, and operator-only /ops/summary
     app = create_app(storage, {"shop": SHOPPER, "merch": MERCHANT}, provider=_StubProvider(), embedded_worker=False)

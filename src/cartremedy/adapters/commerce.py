@@ -21,6 +21,16 @@ TENANT = "acme-retail"
 SHOPPING = frozenset({"shopping"})
 MERCHANT = frozenset({"merchant"})
 
+# Plan §16.8 A "本地业务互斥": one transaction-scoped advisory lock serializes every local
+# write that mutates the shared Retail sandbox snapshot. Acquired BEFORE the live
+# version/quote/eligibility re-read; never held across model inference or remote HTTP.
+RETAIL_WRITE_LOCK = "cartremedy:retail:write"
+
+
+def lock_retail_write(conn):
+    if getattr(conn, "dialect", None) == "postgresql":
+        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", (RETAIL_WRITE_LOCK,))
+
 
 def cents(price):
     return int((Decimal(str(price)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
@@ -208,6 +218,7 @@ class Retail:
 
     def update_cart(self, conn, principal, product_id, quantity, *, expected_revision: int | None = None):
         self._scope(principal, "shopping")
+        lock_retail_write(conn)
         self._lock_cart_write(conn, principal.actor_id)
         store, product = self._cart_product(conn, principal, product_id, quantity)
         if expected_revision is not None:
@@ -270,6 +281,7 @@ class Retail:
 
     def deliver_fixture(self, conn, principal, order_id):
         self._scope(principal, "merchant")
+        lock_retail_write(conn)
         if not order_id.startswith("CR-"):
             raise Rejected("not_found")
         store, _ = self.snapshot(conn)
@@ -299,7 +311,7 @@ class Retail:
                 raise Rejected("unavailable")
             unit = self.price_cents(conn, product)
             line_total = unit * line["quantity"]
-            lines.append({"product_id": product.product_id, "unit_cents": unit, "quantity": line["quantity"],
+            lines.append({"product_id": product.product_id, "title": product.title, "unit_cents": unit, "quantity": line["quantity"],
                           "stock": stock, "revision": self._revision(conn, "inventory", product.product_id),
                           "offers": digest(self._promotions(conn, product.product_id)), "line_total_cents": line_total})
             total += line_total
@@ -342,6 +354,7 @@ class Retail:
 
     def _checkout(self, conn, principal, args):
         self._scope(principal, "shopping")
+        lock_retail_write(conn)
         self._lock_cart_write(conn, principal.actor_id)
         quote = self._checkout_quote(conn, principal, args["max_total_cents"])
         store, merchant = self.snapshot(conn)
@@ -417,6 +430,109 @@ class Retail:
             "currency": order["currency"], "policy_version": self.policy_digest,
         }
 
+    def aftercare_options(self, conn, principal, order_id, product_id):
+        """T12.2/L-d: shared eligibility facts for one owned order line (same rules as _aftercare_quote)."""
+        self._scope(principal, "shopping")
+        order = self.order(conn, principal, order_id)
+        if not order:
+            raise Rejected("not_found")
+        item = next((line for line in order["items"] if line["product_id"] == product_id), None)
+        if item is None:
+            raise Rejected("not_found")
+        key = f"{order['order_id']}:{product_id}"
+        existing_row = conn.execute(
+            "SELECT body FROM retail_state WHERE kind='aftercare' AND id=?", (key,),
+        ).fetchone()
+        existing = json.loads(existing_row["body"]) if existing_row else None
+        order_revision = self._revision(conn, "order", order["order_id"])
+        quantity = int(item["quantity"])
+        line_amount = cents(item["price"]) * quantity
+        policy_version = (existing or {}).get("policy_version") if existing else self.policy_digest
+        source = next((policy for policy in self.policies
+                       if policy.id == "returns" and policy.version == policy_version), None)
+        base = {
+            "order_id": order["order_id"], "product_id": product_id,
+            "order_revision": order_revision, "quantity": quantity,
+            "line_amount_cents": line_amount, "currency": order["currency"],
+            "policy_version": policy_version,
+            "policy_source": {"source": f"retail:policy:{source.id}", "version": source.version} if source else None,
+            "existing_aftercare": existing,
+        }
+        if existing is not None:
+            return base | {
+                "actions": [{"action": action, "available": False, "reason": "already_processed",
+                             "requires_condition_answer": False}
+                            for action in ("cancel", "return", "refund", "exchange")],
+                "replacement_options": [],
+            }
+        actions = [{"action": "cancel",
+                    "available": order["status"] == "processing",
+                    "reason": None if order["status"] == "processing" else "invalid_order_status",
+                    "requires_condition_answer": False}]
+        base_reason = None
+        product = None
+        delivered_days = None
+        store, merchant = self.snapshot(conn)
+        product = store.product(product_id)
+        if order["status"] != "delivered":
+            base_reason = "not_delivered"
+        else:
+            meta = conn.execute("SELECT body FROM retail_state WHERE kind='fulfillment' AND id=?",
+                                (order["order_id"],)).fetchone()
+            if meta is None:
+                base_reason = "delivery_date_unverified"
+            elif product is None:
+                base_reason = "not_found"
+            else:
+                delivered = date.fromisoformat(json.loads(meta["body"])["delivered_at"])
+                delivered_days = (date.today() - delivered).days
+                if delivered_days < 0 or delivered_days > 30:
+                    base_reason = "outside_policy"
+        electronic = bool(product is not None and product.category in {"electronics", "tech"})
+        requires_condition = (base_reason is None and
+                              (not electronic or (electronic and 15 < int(delivered_days) <= 30)))
+        replacements = []
+        if product is not None:
+            family_root = product.variant_of or product.product_id
+            candidates = []
+            seen_ids = set()
+            for root in store.products.values():
+                for candidate in [root, *getattr(root, "variants", [])]:
+                    if candidate.product_id in seen_ids:
+                        continue
+                    seen_ids.add(candidate.product_id)
+                    candidates.append(candidate)
+            for candidate in candidates:
+                if candidate.product_id == product.product_id or candidate.has_options:
+                    continue
+                if (candidate.variant_of or candidate.product_id) != family_root:
+                    continue
+                stock = merchant._state_row(candidate.product_id)["stock"]
+                replacements.append({
+                    "product_id": candidate.product_id, "title": candidate.title,
+                    "price_cents": self.price_cents(conn, candidate),
+                    "in_stock": bool(candidate.in_stock), "quantity_available": stock,
+                })
+            replacements.sort(key=lambda item_: item_["product_id"])
+        for action in ("return", "refund", "exchange"):
+            available = base_reason is None
+            reason = base_reason
+            action_requires = requires_condition
+            if base_reason is None and action == "exchange":
+                if not replacements:
+                    available = False
+                    reason = "replacement_unavailable"
+                elif not any(opt["in_stock"] and opt["quantity_available"] >= quantity for opt in replacements):
+                    available = False
+                    reason = "replacement_unavailable"
+                elif requires_condition:
+                    reason = "condition_required"
+            elif base_reason is None and requires_condition:
+                reason = "condition_required"
+            actions.append({"action": action, "available": available, "reason": reason,
+                            "requires_condition_answer": action_requires})
+        return base | {"actions": actions, "replacement_options": replacements}
+
     def _aftercare_version(self, conn, principal, args):
         try:
             return {"quote": self._aftercare_quote(conn, principal, args)}
@@ -424,6 +540,7 @@ class Retail:
             return {"aftercare_state": str(error), "order_revision": self._revision(conn, "order", args["order_id"])}
 
     def _aftercare(self, conn, principal, args):
+        lock_retail_write(conn)
         quote = self._aftercare_quote(conn, principal, args)
         order = self.order(conn, principal, quote["order_id"])
         key = f"{order['order_id']}:{quote['product_id']}"

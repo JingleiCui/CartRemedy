@@ -1,0 +1,5 @@
+{"stage": "approval_http", "url": "/sessions/8583b456243047d18dac57b1eff14001/proposals", "status": 201}
+{"stage": "approval_http", "url": "/sessions/3d6cfa4ebb664a06a3426c748ff7dcef/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/bb97fe837d2c4ea1bc779132bc9b963a/approve", "status": 202}
+{"stage": "last_unit_checkout", "stock": 0, "results": [{"proposal": "bb97fe837d2c4ea1bc779132bc9b963a", "effect": "applied", "receipt": "eb03e98bc93b417587d1ff5c92c857d1", "orders": ["CR-DD0E4A81A1A0"]}, {"proposal": "22b17144e6004ac9b1cb22e4d68756eb", "effect": "failed", "receipt": null, "orders": []}]}
+{"stage": "approval_http", "url": "/proposals/22b17144e6004ac9b1cb22e4d68756eb/approve", "status": 202}

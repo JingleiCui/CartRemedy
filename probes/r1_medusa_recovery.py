@@ -71,7 +71,8 @@ def main():
             task_id=task.id, revision=task.revision,
         ), publish_for_host=True))
         proposal_id, digest = draft["proposal_id"], draft["digest"]
-        queue.enqueue(task.id, session.id, dedup_key=proposal_id, task_revision=task.revision)
+        queue.enqueue(task.id, session.id, dedup_key=proposal_id, task_revision=task.revision,
+                      input_data={"kind": "apply_proposal"})
         ctx = multiprocessing.get_context("spawn")
         reader, writer = ctx.Pipe(duplex=False)
         child = ctx.Process(target=crash_after_write, args=(dsn, token, location, proposal_id, digest, task.id, writer))

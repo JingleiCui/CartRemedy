@@ -1,0 +1,5 @@
+{"stage": "approval_http", "url": "/sessions/9cc6f7a0ad0e48d18276b46b1735bc42/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/35d1fcf037864ea8960c551f152d5a97/approve", "status": 202}
+{"stage": "approval_http", "url": "/sessions/166f470b003743c18ffb6b3567d173c9/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/1f446ee9105e4b7db49c8261e5a5345a/approve", "status": 202}
+{"stage": "checkout_boundary", "order": "CR-6D068CDFDA07", "receipt": "f7e0e7aa4c2d4b28833c1c9e39fd681d", "before": {"AR-1306": 40, "AR-2005": 40}, "after": {"AR-1306": 38, "AR-2005": 39}, "subtotal_cents": 4900, "shipping_cents": 599, "total_cents": 5499}

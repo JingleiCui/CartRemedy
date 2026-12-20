@@ -1,0 +1,62 @@
+cr_promo_1797696662
+{'statuses': {'empty_description': 422, 'unknown_field': 201, 'reversed_dates': 409, 'invalid_campaign_sku': 201}, 'unchanged': False}
+F
+=================================== FAILURES ===================================
+_________ test_invalid_merchant_changes_leave_no_proposals_or_effects __________
+
+    def test_invalid_merchant_changes_leave_no_proposals_or_effects():
+        from fastapi.testclient import TestClient
+    
+        storage = PostgresStorage(PG_TEST_URL)
+        retail = Retail(ROOT)
+        principal = Principal(actor_id=uuid4().hex, role="merchant", tenant_id="acme-retail")
+        app = create_app(storage, {"merchant": principal}, retail=retail, embedded_worker=False)
+        session = storage.create_session(principal, "full")
+        sku = "AR-1301"
+    
+        def current():
+            with storage.connection() as conn:
+                return {
+                    "product": retail.product(conn, sku),
+                    "promotion": len(retail._promotions(conn, sku)),
+                    **{table: conn.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"]
+                       for table in ("tasks", "proposals", "receipts", "retail_state", "business_events")},
+                }
+    
+        cases = [
+            ("empty_description", "update_listing", {"items": [{"listing_id": sku, "changes": {"short_description": ""}}]}),
+            ("unknown_field", "update_listing", {"items": [{"listing_id": sku, "changes": {"unsupported_field": "text"}}]}),
+            ("reversed_dates", "manage_promotion", {"items": [{"listing_ids": [sku], "name": "Reversed",
+                "discount_pct": 10, "starts": "2026-12-23", "ends": "2026-12-20"}]}),
+            ("invalid_campaign_sku", "draft_campaign", {"name": "Draft", "listing_ids": [sku, "MISSING-SKU"]}),
+        ]
+        before = current()
+        failures = {}
+        with TestClient(app) as client:
+            for label, tool, arguments in cases:
+                response = client.post(f"/sessions/{session.id}/proposals",
+                                       headers={"Authorization": "Bearer merchant", "Idempotency-Key": uuid4().hex},
+                                       json={"tool": tool, "arguments": arguments})
+                failures[label] = response.status_code
+        after = current()
+        print({"statuses": failures, "unchanged": after == before})
+>       assert failures == {"empty_description": 422, "unknown_field": 409, "reversed_dates": 409,
+                            "invalid_campaign_sku": 404}
+E       AssertionError: assert {'empty_descr...ign_sku': 201} == {'empty_descr...ign_sku': 404}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Differing items:
+E         {'unknown_field': 201} != {'unknown_field': 409}
+E         {'invalid_campaign_sku': 201} != {'invalid_campaign_sku': 404}
+E         Use -v to get more diff
+
+tests/test_t12_3_l_b_invalid_batch.py:170: AssertionError
+=============================== warnings summary ===============================
+tests/test_t12_3_l_b_invalid_batch.py::test_invalid_merchant_changes_leave_no_proposals_or_effects
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_t12_3_l_b_invalid_batch.py::test_invalid_merchant_changes_leave_no_proposals_or_effects
+1 failed, 1 deselected, 1 warning in 1.26s

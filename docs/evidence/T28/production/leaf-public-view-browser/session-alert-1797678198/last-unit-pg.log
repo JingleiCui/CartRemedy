@@ -1,0 +1,11 @@
+  actor_id   |  status   | receipts 
+-------------+-----------+----------
+ last-unit-b | failed    |        0
+ last-unit-a | succeeded |        1
+(2 rows)
+
+    owner    | orders 
+-------------+--------
+ last-unit-a |      1
+(1 row)
+

@@ -1,0 +1,81 @@
+.cache/cr_session_1797695809
+WARN `playwright==1.66.0` needs to be downloaded from a registry
+WARN playwright needs to be downloaded from a registry
+approval_http
+approval_http
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_async_browser.py", line 265, in <module>
+    expect(ops.get_by_text("1 in stock · 0 affected orders")).to_be_visible()
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/sync_api/_generated.py", line 14844, in to_be_visible
+    self._sync(
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/_sync_base.py", line 124, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/assertions.py", line 869, in to_be_visible
+    await self._expect_impl(
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/assertions.py", line 122, in _expect_impl
+    _record_soft_or_raise(
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/_assertions.py", line 50, in _record_soft_or_raise
+    raise error
+AssertionError: Locator expected to be visible
+Actual value: None
+Error: element(s) not found 
+Call log:
+  - Expect "to_be_visible" get_by_text("1 in stock · 0 affected orders") with timeout 5000ms
+  - waiting for get_by_text("1 in stock · 0 affected orders")
+
+Aria snapshot:
+- banner:
+  - link "CartRemedy":
+    - /url: /
+  - text: Merchant
+  - button "Sign out"
+- navigation "Workspace":
+  - button "Overview"
+  - button "Listings"
+  - button "Operations"
+  - button "Orders"
+  - button "Incidents"
+  - button "Agent Lab"
+  - button "Hide assistant" [expanded]
+- main:
+  - heading "Incidents" [level=1]
+  - heading "Fulfillment incidents" [level=3]
+  - text: AR-1501
+  - button "Investigate"
+  - heading "Inventory incident · AR-1501" [level=3]
+  - paragraph: 0 in stock · 1 affected orders
+  - paragraph: AR-77903 · delayed · 1 needed
+  - button "Recheck latest stock"
+  - button "Review restock"
+  - complementary "Agent":
+    - heading "CartRemedy assistant" [level=3]
+    - text: Conversation
+    - combobox "Conversation":
+      - option "1 · New conversation" [selected]
+    - button "New conversation"
+    - text: What would you like to do?
+    - textbox "What would you like to do?"
+    - button "Send to assistant"
+    - heading "Approvals" [level=3]
+    - button "Awaiting review" [pressed]
+    - button "In progress"
+    - button "Needs attention"
+    - button "Review history"
+    - article "Approval card":
+      - heading "Review proposed action" [level=3]
+      - text: AR-1501 · Stock 1 2
+      - paragraph: manage inventory · Expires 12:01:53 AM
+      - button "Approve proposal"
+      - button "Reject proposal"
+    - heading "Recent tasks (1)" [level=3]
+    - list:
+      - listitem:
+        - text: waiting approval
+        - button "manage inventory"
+        - text: 12/19/2026, 11:56:53 PM
+- contentinfo:
+  - text: CartRemedy · Licensed under GNU AGPL-3.0-only ·
+  - link "Corresponding Source":
+    - /url: https://github.com/JingleiCui/CartRemedy
+- alert

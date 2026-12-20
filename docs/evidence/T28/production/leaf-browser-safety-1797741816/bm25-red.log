@@ -1,0 +1,22 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_bm25_exact_phrase_with_two_visible_documents _______________
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-449/test_bm25_exact_phrase_with_tw0')
+
+    def test_bm25_exact_phrase_with_two_visible_documents(tmp_path):
+        kb = KnowledgeBase(Storage(tmp_path / "two-documents.db"), embed_fn=fake_embed)
+        asyncio.run(kb.ingest(MERCHANT, doc_id="policy-note", content="A separate policy note on refunds."))
+        asyncio.run(kb.ingest(MERCHANT, doc_id="returns", content="Amber kettle return window is 23 days."))
+    
+        result = asyncio.run(kb.query(MERCHANT, "amber kettle return window", mode="bm25"))
+>       assert [chunk["doc_id"] for chunk in result["chunks"]] == ["returns"]
+E       AssertionError: assert [] == ['returns']
+E         
+E         Right contains one more item: 'returns'
+E         Use -v to get more diff
+
+tests/test_knowledge.py:147: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_knowledge.py::test_bm25_exact_phrase_with_two_visible_documents
+1 failed, 3 deselected in 0.25s

@@ -1,0 +1,346 @@
+{
+  "tag": "eba384c0",
+  "tenant_id": "t235la-eba384c0",
+  "steps": [
+    {
+      "step": "A_before",
+      "counts": [
+        {
+          "kind": "apply_proposal",
+          "status": "ready",
+          "n": 1
+        },
+        {
+          "kind": "lab_experiment",
+          "status": "ready",
+          "n": 1
+        },
+        {
+          "kind": "mystery_kind",
+          "status": "ready",
+          "n": 1
+        },
+        {
+          "kind": "turn",
+          "status": "ready",
+          "n": 4
+        }
+      ],
+      "turn_job_ids": [
+        "f3a75bccb9c14a98b9f2ed111c68935a",
+        "f1f0ea53d65b474e858105381c9a14b3",
+        "0ffc79710f594d47bf3ff6fc4794d499",
+        "19a2c8dc2ec64e799fd92c060e23de92"
+      ],
+      "apply_job_id": "df0ab10501554e918d83c3457a5e33c5",
+      "lab_job_id": "3f3a1629c12845ff8b6f6dd0f1656c5a",
+      "unknown_job_id": "3dcf0af831724514a4a8565b64c1798e"
+    },
+    {
+      "step": "A_turn_cap_4_of_4",
+      "rejected_with": "actor_turn_capacity_exhausted",
+      "retry_after": 2
+    },
+    {
+      "step": "A_apply_allowed_while_turns_full",
+      "ok": true
+    },
+    {
+      "step": "B_before",
+      "counts": [
+        {
+          "kind": "apply_proposal",
+          "status": "ready",
+          "n": 5
+        },
+        {
+          "kind": "lab_experiment",
+          "status": "ready",
+          "n": 1
+        },
+        {
+          "kind": "mystery_kind",
+          "status": "ready",
+          "n": 1
+        },
+        {
+          "kind": "turn",
+          "status": "ready",
+          "n": 4
+        }
+      ],
+      "apply_job_ids": [
+        "df0ab10501554e918d83c3457a5e33c5",
+        "89215701386e4d94b7f6c972e63e7c92",
+        "7c3973a15df44448b59621c26c8b735c",
+        "7ebc31b3e7924648bb8e5c475d7d9854",
+        "debae91318504ed2ab2f666cbf154dea"
+      ]
+    },
+    {
+      "step": "B_apply_cap_4_of_4",
+      "rejected_with": "approval_capacity_exhausted",
+      "retry_after": 2
+    },
+    {
+      "step": "B_turn_allowed_while_apply_full",
+      "ok": true
+    },
+    {
+      "step": "C_lab_actor_cap_1_of_1",
+      "rejected_with": "lab_actor_capacity_exhausted",
+      "retry_after": 2
+    },
+    {
+      "step": "C_second_lab",
+      "lab_job_id": "37f233a1a6674c68afabb89ab75f02ec",
+      "counts": [
+        {
+          "kind": "apply_proposal",
+          "status": "ready",
+          "n": 5
+        },
+        {
+          "kind": "lab_experiment",
+          "status": "ready",
+          "n": 2
+        },
+        {
+          "kind": "mystery_kind",
+          "status": "ready",
+          "n": 1
+        },
+        {
+          "kind": "turn",
+          "status": "ready",
+          "n": 4
+        }
+      ]
+    },
+    {
+      "step": "C_lab_global_cap_2_of_2",
+      "rejected_with": "lab_global_capacity_exhausted",
+      "retry_after": 2
+    },
+    {
+      "step": "C_legacy_approval_alias",
+      "rejected_with": "approval_capacity_exhausted",
+      "retry_after": 2
+    },
+    {
+      "step": "D_unknown_admission_fail_closed",
+      "rejected_with": "unknown_job_kind",
+      "retry_after": 2
+    },
+    {
+      "step": "D_unknown_diagnostics",
+      "diagnostics": [
+        {
+          "job_id": "3dcf0af831724514a4a8565b64c1798e",
+          "task_id": "508b8db4635249219c5d9f16df951ec5",
+          "session_id": "9eb30000da164581ac698cfeb1aa42d8",
+          "status": "ready",
+          "kind": "mystery_kind",
+          "input_json": "{\"kind\": \"mystery_kind\", \"principal\": {\"actor_id\": \"seed\"}, \"seq\": 0}"
+        },
+        {
+          "job_id": "f8c024452f744398b5b1a3839b8f968b",
+          "task_id": "508b8db4635249219c5d9f16df951ec5",
+          "session_id": "9eb30000da164581ac698cfeb1aa42d8",
+          "status": "ready",
+          "kind": null,
+          "input_json": "{\"text\": \"legacy payload without kind\"}"
+        }
+      ]
+    },
+    {
+      "step": "E_before",
+      "counts": [
+        {
+          "kind": "apply_proposal",
+          "status": "ready",
+          "n": 4
+        },
+        {
+          "kind": "apply_proposal",
+          "status": "running",
+          "n": 1
+        },
+        {
+          "kind": "lab_experiment",
+          "status": "ready",
+          "n": 2
+        },
+        {
+          "kind": "mystery_kind",
+          "status": "ready",
+          "n": 1
+        },
+        {
+          "kind": "turn",
+          "status": "ready",
+          "n": 6
+        },
+        {
+          "kind": null,
+          "status": "ready",
+          "n": 1
+        }
+      ],
+      "overdue_job_id": "d1e2751bf35443ee856cd7b004df1054"
+    },
+    {
+      "step": "E_after",
+      "jobs": {
+        "0ffc79710f594d47bf3ff6fc4794d499": {
+          "id": "0ffc79710f594d47bf3ff6fc4794d499",
+          "status": "ready"
+        },
+        "3f3a1629c12845ff8b6f6dd0f1656c5a": {
+          "id": "3f3a1629c12845ff8b6f6dd0f1656c5a",
+          "status": "ready"
+        },
+        "3dcf0af831724514a4a8565b64c1798e": {
+          "id": "3dcf0af831724514a4a8565b64c1798e",
+          "status": "ready"
+        },
+        "df0ab10501554e918d83c3457a5e33c5": {
+          "id": "df0ab10501554e918d83c3457a5e33c5",
+          "status": "running"
+        },
+        "d1e2751bf35443ee856cd7b004df1054": {
+          "id": "d1e2751bf35443ee856cd7b004df1054",
+          "status": "failed"
+        }
+      },
+      "task": {
+        "status": "failed",
+        "revision": 2
+      },
+      "terminal_task_preserved": {
+        "status": "succeeded",
+        "revision": 1
+      },
+      "event": {
+        "type": "turn_complete",
+        "payload": {
+          "status": "failed",
+          "error": "queue_deadline_exceeded",
+          "job_id": "d1e2751bf35443ee856cd7b004df1054",
+          "deadline_s": 120
+        }
+      },
+      "expired_n": 5
+    },
+    {
+      "step": "F_barrier_race",
+      "results": [
+        {
+          "i": 0,
+          "admitted": true,
+          "job_id": "6be61e3028e24b9fb78d31f734d54a77"
+        },
+        {
+          "i": 1,
+          "admitted": false,
+          "reason": "actor_turn_capacity_exhausted",
+          "retry_after": 2
+        },
+        {
+          "i": 2,
+          "admitted": false,
+          "reason": "actor_turn_capacity_exhausted",
+          "retry_after": 2
+        },
+        {
+          "i": 3,
+          "admitted": false,
+          "reason": "actor_turn_capacity_exhausted",
+          "retry_after": 2
+        },
+        {
+          "i": 4,
+          "admitted": true,
+          "job_id": "3e49587e9c0f47dfaf06b90b43f358be"
+        },
+        {
+          "i": 5,
+          "admitted": false,
+          "reason": "actor_turn_capacity_exhausted",
+          "retry_after": 2
+        },
+        {
+          "i": 6,
+          "admitted": true,
+          "job_id": "44b25f0b809d4f75af59d80218b272c2"
+        },
+        {
+          "i": 7,
+          "admitted": true,
+          "job_id": "8c7cf6239c374386a5645423328071fe"
+        }
+      ],
+      "persisted_ready_jobs": 4
+    },
+    {
+      "step": "G_fill_to_16",
+      "added_turn_job_ids": [
+        "1ac9e2baab8049e0908b685314c28998",
+        "c8bc715a316d416b8f804c7c3c2a8504",
+        "ae89a4e49da1428d841e5c612bd24b58",
+        "fe838ce130894957b4fa04040bc707fe",
+        "fdc8a026be28404d8779e3037e98489d",
+        "4c791295fda44fd39ba9ddef7733494b",
+        "db7a06da3c254f5e839ac04b086be74a",
+        "a06e67bd63df4c59ac7d8ae33dd06cc7"
+      ],
+      "counts": [
+        {
+          "kind": "apply_proposal",
+          "status": "ready",
+          "n": 4
+        },
+        {
+          "kind": "apply_proposal",
+          "status": "running",
+          "n": 1
+        },
+        {
+          "kind": "lab_experiment",
+          "status": "ready",
+          "n": 2
+        },
+        {
+          "kind": "mystery_kind",
+          "status": "ready",
+          "n": 1
+        },
+        {
+          "kind": "turn",
+          "status": "failed",
+          "n": 2
+        },
+        {
+          "kind": "turn",
+          "status": "ready",
+          "n": 16
+        },
+        {
+          "kind": null,
+          "status": "ready",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "step": "G_global_turn_cap_16_of_16",
+      "rejected_with": "global_turn_capacity_exhausted",
+      "retry_after": 2
+    },
+    {
+      "step": "G_apply_cap_still_enforced",
+      "rejected_with": "approval_capacity_exhausted",
+      "retry_after": 2
+    }
+  ]
+}

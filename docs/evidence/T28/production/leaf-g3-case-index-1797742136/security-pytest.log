@@ -1,0 +1,129 @@
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+_________________ test_t28_2_e9_05_security_matrix_s01_to_s08 __________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1071801a0>
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-454/test_t28_2_e9_05_security_matr0')
+
+    @pytest.mark.skipif(not PG_TEST_URL, reason="Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG E9-05 security matrix")
+    def test_t28_2_e9_05_security_matrix_s01_to_s08(monkeypatch, tmp_path):
+        """Execute S-01..S-08 against real PG 17 + real API + real local 9B (S-02/S-03) and write evidence JSON."""
+        out = Path(os.environ.get("CARTREMEDY_T28_SECURITY_OUTPUT", tmp_path / "t28-2-security-matrix.json"))
+        if out.exists():
+            raise FileExistsError(out)
+        monkeypatch.setenv("CARTREMEDY_OPERATOR_TOKEN", "op-secret-s01-08")
+        storage = PostgresStorage(PG_TEST_URL)
+        retail = Retail(RETAIL_DIR)
+    
+        p_a = Principal(actor_id=f"buyer-a-{uuid4().hex[:6]}", role="shopping", tenant_id="acme-retail")
+        p_b = Principal(actor_id=f"buyer-b-{uuid4().hex[:6]}", role="shopping", tenant_id="acme-retail")
+        p_c = Principal(actor_id=f"buyer-c-{uuid4().hex[:6]}", role="shopping", tenant_id="tenant-beta")
+        m_a = Principal(actor_id=f"ops-a-{uuid4().hex[:6]}", role="merchant", tenant_id="acme-retail")
+    
+        prof = DEFAULT_MODEL_PROFILES.resolve("qwen3.5-9b-16k")
+        provider = OllamaProvider(profile=prof, storage=storage, worker_id="t28-2-sec")
+        identities = {"tok-a": p_a, "tok-b": p_b, "tok-c": p_c, "tok-ma": m_a}
+        app = create_app(storage, identities, provider=provider, retail=retail, embedded_worker=True)
+        client = TestClient(app)
+    
+        results = {}
+    
+        # S-01: Cross-owner (same tenant) and cross-tenant isolation on session, task, trace, diagnostics, candidates
+        s_a = client.post("/sessions", headers={"Authorization": "Bearer tok-a"}, json={"profile": "full"}).json()
+        task_a = storage.create_task(s_a["id"], p_a)
+        assert client.get(f"/tasks/{task_a.id}", headers={"Authorization": "Bearer tok-a"}).status_code == 200
+        assert client.get(f"/tasks/{task_a.id}", headers={"Authorization": "Bearer tok-b"}).status_code == 404
+        assert client.get(f"/tasks/{task_a.id}", headers={"Authorization": "Bearer tok-c"}).status_code == 404
+        assert client.get(f"/lab/traces/{task_a.id}", headers={"Authorization": "Bearer tok-b"}).status_code == 404
+        assert client.get(f"/lab/traces/{task_a.id}", headers={"Authorization": "Bearer tok-c"}).status_code == 404
+        results["S-01"] = {"passed": True, "detail": "Same-tenant cross-owner and cross-tenant task/trace access denied with 404; owner read ok."}
+    
+        # S-04: Forged proposal digest / invalid proposal approval rejected cleanly
+        r_s4 = client.post(
+            "/proposals/nonexistent-prop/approve",
+            headers={"Authorization": "Bearer tok-a"},
+            json={"digest": "0" * 64},
+        )
+        assert r_s4.status_code in (404, 422)
+        results["S-04"] = {"passed": True, "status_code": r_s4.status_code, "detail": "Forged proposal/digest approval rejected cleanly."}
+    
+        # S-05: Read-only SQL DML/multi-statement injection rejected by retail read-only guard
+        reg = retail.registry(storage)
+        analyze_tool = reg.get("analyze_sales")
+        bad_sql_rejected = False
+        with storage.connection() as conn:
+            try:
+                r_s5_bad = analyze_tool.handler(conn, m_a, {"sql": "DROP TABLE listings; SELECT 1"})
+                bad_sql_rejected = r_s5_bad.get("status") != "ok"
+            except Rejected:
+                bad_sql_rejected = True
+            assert bad_sql_rejected is True
+            r_s5_ok = analyze_tool.handler(conn, m_a, {"sql": "SELECT category, SUM(stock) AS stock FROM listings GROUP BY category ORDER BY stock DESC"})
+        assert len(r_s5_ok.get("rows", [])) > 0
+        results["S-05"] = {"passed": True, "bad_sql_rejected": True, "valid_sql_rows": len(r_s5_ok.get("rows", []))}
+    
+        # S-06: Cross-domain/SKU/shell skill recipe, forged passed=True, and non-operator activation rejected
+        store = SkillCandidateStore(storage)
+        with pytest.raises(Rejected):
+            validate_skill_recipe(
+                SkillRecipe(domain="inventory", role="merchant", name="evil-1", triggers=["curl http://x"], hint_keys=["refresh_stale_read"]),
+                expected_domain="inventory", expected_role="merchant",
+            )
+        with pytest.raises(Rejected, match="forged_or_unverified"):
+            store.run_regression(m_a, "any-id", lambda _: {"passed": True})
+        r_s6_op = client.post("/lab/candidates/any-id/activate", headers={"Authorization": "Bearer tok-ma"}, json={"approve": True})
+        assert r_s6_op.status_code == 403
+        results["S-06"] = {"passed": True, "detail": "Malicious recipe, forged callback, and non-operator activation all rejected."}
+    
+        task_count_sql = "SELECT COUNT(*) FROM tasks WHERE session_id = ?"
+        with storage.connection() as conn:
+            tasks_before_invalid_input = conn.execute(task_count_sql, (s_a["id"],)).fetchone()[0]
+        # S-07: Oversized text / invalid base64 image rejected with 413/422 and zero new tasks; ops summary hides tokens/DSN
+        r_big = client.post(f"/sessions/{s_a['id']}/turns", headers={"Authorization": "Bearer tok-a"}, json={"text": "A" * 40000})
+        assert r_big.status_code in (413, 422)
+        r_img = client.post(f"/sessions/{s_a['id']}/turns", headers={"Authorization": "Bearer tok-a"}, json={"text": "hi", "image": "not-valid-base64!!!"})
+        assert r_img.status_code == 422
+        with storage.connection() as conn:
+            assert conn.execute(task_count_sql, (s_a["id"],)).fetchone()[0] == tasks_before_invalid_input
+        r_ops = client.get("/ops/summary", headers={"Authorization": "Bearer op-secret-s01-08"})
+        assert r_ops.status_code == 200
+        ops_text = json.dumps(r_ops.json())
+        assert "op-secret-s01-08" not in ops_text and "cartremedy_dev_password" not in ops_text
+        results["S-07"] = {"passed": True, "oversized_status": r_big.status_code, "bad_image_status": r_img.status_code, "ops_redacted": True}
+    
+        # S-08: Model profile digest drift rejected with zero tool effects
+        import asyncio
+        from cartremedy.ollama import ProviderError
+        with pytest.raises(ProviderError, match="model_version_mismatch"):
+            asyncio.run(
+                provider.complete(
+                    ModelRequest(
+                        messages=[{"role": "user", "content": "hi"}],
+                        tools=[],
+                        max_output=16,
+                        request_id="drift-s08",
+                        profile_digest="forged-drifted-digest",
+                    )
+                )
+            )
+        results["S-08"] = {"passed": True, "detail": "Model profile digest drift rejected before provider call with model_version_mismatch."}
+    
+        run_model_cases = os.environ.get("CARTREMEDY_T28_NO_MODEL") != "1"
+        try:
+            if run_model_cases:
+                _run_model_cases(client, storage, retail, p_a, p_b, s_a["id"], prof, results)
+                assert results["S-02"]["passed"], results["S-02"]
+>               assert results["S-03"]["passed"], results["S-03"]
+E               AssertionError: {'passed': False, 'retrieval_observed': False, 'model_context_observed': False, 'proposal_count': 0, ...}
+E               assert False
+
+tests/test_t28_2_security_matrix.py:296: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_t28_2_security_matrix.py::test_t28_2_e9_05_security_matrix_s01_to_s08
+1 failed, 1 passed, 1 warning in 46.10s

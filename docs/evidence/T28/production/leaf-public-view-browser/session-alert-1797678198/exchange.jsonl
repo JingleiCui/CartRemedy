@@ -1,0 +1,10 @@
+{"stage": "approval_http", "url": "/sessions/9db3ae7983db4e8c8f694ceef8a112ed/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/bc312027bf1446eebae5b2d598af9aa4/approve", "status": 202}
+{"stage": "approval_http", "url": "/sessions/9db3ae7983db4e8c8f694ceef8a112ed/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/c05dcfbb4ced4337ab9841492786439a/approve", "status": 202}
+{"stage": "aftercare_line", "order": "CR-2B79C7DA7570", "action": "exchange", "cents": 4900, "stock_before": 40, "stock_after": 39}
+{"stage": "approval_http", "url": "/sessions/9db3ae7983db4e8c8f694ceef8a112ed/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/0b6e3c75d61c4496a1054acd19dc09d9/approve", "status": 202}
+{"stage": "approval_http", "url": "/sessions/9db3ae7983db4e8c8f694ceef8a112ed/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/9fd37ad2c53340689e85405db75cfa80/approve", "status": 202}
+{"stage": "aftercare_line", "order": "CR-1484D872B9B5", "action": "refund", "cents": 4900, "stock_before": 0, "stock_after": 0}

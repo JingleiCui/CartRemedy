@@ -317,6 +317,11 @@ class KnowledgeBase:
             if len(corpus) == 1 and bm25_order:
                 # BM25Okapi can report a nonpositive IDF for every term in a singleton corpus.
                 score_map[0] = float(len(set(terms) & set(corpus[0])))
+            elif ranked_indices and bm25_scores[ranked_indices[0]] <= 0.0 and len(terms) > 1:
+                # An exact phrase can have zero IDF in a small corpus.
+                phrase = " " + " ".join(terms) + " "
+                ranked_indices = [i for i in ranked_indices if phrase in " " + " ".join(corpus[i]) + " "]
+                score_map = {i: float(len(terms)) for i in ranked_indices}
         elif mode == "dense":
             ranked_indices = dense_order
             score_map = {i: float(dense_scores[i]) for i in ranked_indices}

@@ -1,96 +1,201 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "$0")/.."
+exec .venv/bin/python - "$@" <<'PY'
+"""Mac local process lifecycle. No signals based on a PID file alone."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import secrets
+import signal
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT"
-PID_DIR="${CARTREMEDY_RUN_STATE_DIR:-$ROOT/.cache/run-local}"
-mkdir -p "$PID_DIR"
+os.umask(0o077)
+root = Path.cwd()
+state = Path(os.getenv("CARTREMEDY_RUN_STATE_DIR", ".cache/run-local")).resolve()
+state.mkdir(mode=0o700, parents=True, exist_ok=True)
+lock = (state / "lock").open("a")
+fcntl.flock(lock, fcntl.LOCK_EX)
+action = sys.argv[1] if len(sys.argv) == 2 else ""
+run_id = secrets.token_hex(16)
+api_port = int(os.getenv("CARTREMEDY_API_PORT", "20830"))
+profile = os.environ.setdefault("CARTREMEDY_MODEL_PROFILE", "qwen3.5-9b-16k")
+worker_id = "local-" + run_id
+created = {}
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
-export CARTREMEDY_DATABASE_URL="${CARTREMEDY_DATABASE_URL:-postgresql+psycopg://cartremedy:cartremedy_dev_password@127.0.0.1:55432/cartremedy}"
-export CARTREMEDY_MODEL_PROFILE="${CARTREMEDY_MODEL_PROFILE:-qwen3.5-9b-16k}"
-API_PORT="${CARTREMEDY_API_PORT:-20830}"
 
-# Require explicit tokens in non-demo runs; generate ephemeral local dev tokens if unset (never logged)
-export CARTREMEDY_SHOPPER_TOKEN="${CARTREMEDY_SHOPPER_TOKEN:-local-shopper-token}"
-export CARTREMEDY_MERCHANT_TOKEN="${CARTREMEDY_MERCHANT_TOKEN:-local-merchant-token}"
-export CARTREMEDY_OPERATOR_TOKEN="${CARTREMEDY_OPERATOR_TOKEN:-local-operator-token}"
+def output(*argv):
+    return subprocess.run(argv, text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          timeout=4).stdout.strip()
 
-cmd="${1:-help}"
 
-pid_matches_project() {
-  local pid="$1"
-  local pattern="$2"
-  if ! kill -0 "$pid" 2>/dev/null; then
-    return 1
-  fi
-  local cmdline
-  cmdline="$(ps -p "$pid" -o command= 2>/dev/null || true)"
-  [[ "$cmdline" == *"$pattern"* ]]
-}
+def identity(name, pid, marker):
+    if type(pid) is not int or pid <= 1 or not marker:
+        return None
+    process = str(pid)
+    # Next rewrites argv and hides its environment. Verify the run-specific open log instead.
+    log = state / f"{name}-{marker}.log"
+    if "n" + str(log) not in output("lsof", "-a", "-p", process, "-d", "1", "-Fn").splitlines():
+        return None
+    cmd = output("ps", "-ww", "-p", process, "-o", "command=")
+    start = output("ps", "-p", process, "-o", "lstart=")
+    cwd = next((line[1:] for line in output("lsof", "-a", "-p", process, "-d", "cwd", "-Fn").splitlines()
+                if line.startswith("n")), None)
+    if cmd and start and cwd and Path(cwd).is_relative_to(root):
+        return dict(pid=pid, run_id=marker, start=start, command=cmd, cwd=cwd)
+    return None
 
-cleanup_started() {
-  for name in api worker storefront merchant; do
-    local pf="$PID_DIR/${name}.pid"
-    [ -f "$pf" ] || continue
-    local pid
-    pid="$(cat "$pf" 2>/dev/null || true)"
-    if [[ -n "$pid" ]] && (pid_matches_project "$pid" "cartremedy" || pid_matches_project "$pid" "next"); then
-      kill -TERM "$pid" 2>/dev/null || true
-    fi
-    rm -f "$pf"
-  done
-}
 
-case "$cmd" in
-  start)
-    if [[ ! -d .cache/upstream/commerce/.git ]]; then
-      echo "Prepare the pinned Retail checkout with bash probes/retail.sh" >&2
-      exit 2
-    fi
-    if [ -f "$PID_DIR/api.pid" ] && pid_matches_project "$(cat "$PID_DIR/api.pid")" "cartremedy"; then
-      echo "CartRemedy API is already running (pid $(cat "$PID_DIR/api.pid")). Run stop first." >&2
-      exit 0
-    fi
-    if [[ "${CARTREMEDY_SKIP_COMPOSE:-0}" != 1 ]]; then
-      docker compose -f "$ROOT/docker-compose.yml" up -d --wait
-    fi
-    uv run --locked --python 3.12 alembic upgrade head
-    nohup uv run --locked --python 3.12 --project "$ROOT" cartremedy serve --storage postgres --external-worker --port "$API_PORT" --model-profile "$CARTREMEDY_MODEL_PROFILE" > "$PID_DIR/api.log" 2>&1 &
-    echo $! > "$PID_DIR/api.pid"
-    nohup uv run --locked --python 3.12 --project "$ROOT" cartremedy worker --worker-id local-worker-1 --lease-ttl 30 --model-profile "$CARTREMEDY_MODEL_PROFILE" > "$PID_DIR/worker.log" 2>&1 &
-    echo $! > "$PID_DIR/worker.pid"
-    for _ in {1..60}; do
-      if curl -fsS "http://127.0.0.1:${API_PORT}/health/ready" >/dev/null 2>&1 &&
-         pid_matches_project "$(cat "$PID_DIR/worker.pid")" "cartremedy"; then
-        echo "CartRemedy API and Worker (${CARTREMEDY_MODEL_PROFILE}) are ready on port ${API_PORT}."
-        exit 0
-      fi
-      sleep 0.5
-    done
-    echo "Startup failed; cleaning up only CartRemedy child processes. See $PID_DIR/api.log and $PID_DIR/worker.log." >&2
-    cleanup_started
-    exit 1
-    ;;
-  health)
-    curl -fsS "http://127.0.0.1:${API_PORT}/health/ready"
-    echo
-    ;;
-  start-ui)
-    if [ -f "$PID_DIR/storefront.pid" ] && pid_matches_project "$(cat "$PID_DIR/storefront.pid")" "next"; then
-      echo "UI processes already running." >&2
-      exit 0
-    fi
-    nohup bash "$ROOT/apps/web.sh" start-storefront > "$PID_DIR/storefront.log" 2>&1 &
-    echo $! > "$PID_DIR/storefront.pid"
-    nohup bash "$ROOT/apps/web.sh" start-merchant > "$PID_DIR/merchant.log" 2>&1 &
-    echo $! > "$PID_DIR/merchant.pid"
-    echo "Started Storefront (:20831) and Merchant/Lab (:20832)."
-    ;;
-  stop)
-    cleanup_started
-    echo "Stopped CartRemedy processes safely (PID identity verified)."
-    ;;
-  *)
-    echo "Usage: bash scripts/run-local.sh {start|health|start-ui|stop}"
-    ;;
-esac
+def owns_port(pid, port):
+    return str(pid) in output("lsof", "-nP", "-a", "-p", str(pid), "-iTCP@127.0.0.1:" + str(port),
+                              "-sTCP:LISTEN", "-t").splitlines()
+
+
+def saved(name):
+    path = state / (name + ".json")
+    if not path.is_file():
+        return None
+    try:
+        record = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(record, dict):
+        return None
+    marker = record.get("run_id")
+    if not isinstance(marker, str) or not marker:
+        return None
+    if identity(name, record.get("pid"), marker) == record:
+        return record
+    return None
+
+
+def stop(name):
+    path = state / (name + ".json")
+    record = saved(name)
+    if not record:
+        if path.exists():
+            print(name, "identity mismatch or already stopped; no signal sent")
+        return
+    pid = record["pid"]
+    os.kill(pid, signal.SIGTERM)
+    deadline = time.monotonic() + (30 if name == "worker" else 10)
+    while time.monotonic() < deadline:
+        if not output("ps", "-p", str(pid), "-o", "stat=").strip("Z+ "):
+            path.unlink()
+            print("stopped", name)
+            return
+        time.sleep(.2)
+    raise SystemExit(name + " still draining; retained identity for follow-up")
+
+
+def ready(port):
+    with opener.open(f"http://127.0.0.1:{port}/health/ready", timeout=4) as response:
+        return json.load(response)["status"] == "ready"
+
+
+def heartbeat(pid, wid):
+    import psycopg
+    url = os.environ["CARTREMEDY_DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://", 1)
+    with psycopg.connect(url, connect_timeout=3) as conn:
+        return bool(conn.execute("SELECT 1 FROM worker_health WHERE worker_id=%s AND pid=%s "
+                                "AND status='running' AND last_heartbeat > NOW()-INTERVAL '30 seconds'",
+                                (wid, pid)).fetchone())
+
+
+def spawn(name, args):
+    env = dict(os.environ, CARTREMEDY_RUN_ID=run_id)
+    if name in ("storefront", "merchant"):
+        env = {key: value for key, value in env.items() if not key.startswith("CARTREMEDY_") or key == "CARTREMEDY_RUN_ID"}
+    with (state / f"{name}-{run_id}.log").open("x") as log:
+        created[name] = subprocess.Popen(args, env=env, stdout=log, stderr=subprocess.STDOUT,
+                                         stdin=subprocess.DEVNULL, start_new_session=True)
+
+
+def start(ui):
+    ports = {"storefront": 20831, "merchant": 20832} if ui else {"api": api_port, "worker": None}
+    for name, port in ports.items():
+        if saved(name):
+            raise SystemExit(name + " already running; no changes")
+        if port:
+            with socket.socket() as sock:
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                sock.bind(("127.0.0.1", port))
+    if ui:
+        for name in ports:
+            spawn(name, ["bash", "apps/web.sh", "start-" + name])
+    else:
+        tokens = [os.getenv("CARTREMEDY_" + role + "_TOKEN") for role in ("SHOPPER", "MERCHANT", "OPERATOR")]
+        if not all(tokens) or len(set(tokens)) != 3:
+            raise SystemExit("Set three distinct shopper, merchant and operator tokens.")
+        if os.getenv("CARTREMEDY_SKIP_COMPOSE") != "1":
+            subprocess.run(["docker", "compose", "up", "-d", "--wait"], check=True)
+        subprocess.run([".venv/bin/alembic", "upgrade", "head"], check=True)
+        spawn("api", [".venv/bin/cartremedy", "serve", "--storage", "postgres", "--external-worker",
+                      "--port", str(api_port), "--model-profile", profile])
+        spawn("worker", [".venv/bin/cartremedy", "worker", "--worker-id", worker_id,
+                         "--lease-ttl", "30", "--model-profile", profile])
+    deadline = time.monotonic() + 35
+    while time.monotonic() < deadline:
+        time.sleep(.4)
+        if any(proc.poll() is not None for proc in created.values()):
+            raise SystemExit("Child exited during startup. Inspect local run logs.")
+        if not all(owns_port(created[name].pid, port) for name, port in ports.items() if port):
+            continue
+        try:
+            if not ui and not (ready(api_port) and heartbeat(created["worker"].pid, worker_id)):
+                continue
+            if ui:
+                for port in ports.values():
+                    with opener.open(f"http://127.0.0.1:{port}/", timeout=4) as response:
+                        if response.status != 200:
+                            raise OSError("UI unavailable")
+        except OSError:
+            continue
+        records = {name: identity(name, proc.pid, run_id) for name, proc in created.items()}
+        if not all(records.values()):
+            continue
+        for name, record in records.items():
+            temp = state / (name + "." + run_id)
+            temp.write_text(json.dumps(record))
+            temp.replace(state / (name + ".json"))
+        print("ready", ", ".join(records), run_id)
+        return
+    raise SystemExit("Readiness or process identity check timed out")
+
+
+if action == "stop":
+    for name in ("merchant", "storefront", "api", "worker"):
+        stop(name)
+elif action in ("start", "start-ui", "health"):
+    from cartremedy.storage.postgres import DEFAULT_PG_URL
+    os.environ.setdefault("CARTREMEDY_DATABASE_URL", DEFAULT_PG_URL)
+    if action == "health":
+        api, worker = saved("api"), saved("worker")
+        if not api or not worker or not owns_port(api["pid"], api_port) or not ready(api_port) or not heartbeat(
+            worker["pid"], "local-" + worker["run_id"]
+        ):
+            raise SystemExit("Local API or worker is not ready")
+        print("ready")
+    else:
+        try:
+            start(action == "start-ui")
+        except BaseException:
+            for proc in created.values():
+                if proc.poll() is None:
+                    proc.terminate()
+            for proc in created.values():
+                try:
+                    proc.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+            raise
+else:
+    raise SystemExit("Usage: scripts/run-local.sh {start|health|start-ui|stop}")
+PY

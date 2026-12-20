@@ -1,0 +1,4 @@
+{"stage": "merchant_order", "order": "CR-6BEC9910246A", "status": "refunded"}
+{"stage": "approval_http", "url": "/sessions/7be061959e2c4efd81ff23fe870d0832/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/09140bdd221f4277b4ec24e57dff8007/approve", "status": 202}
+{"stage": "draft_copy", "old": "draft-8a4d4fb0b600", "new": "draft-94a8566e75e2"}

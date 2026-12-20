@@ -1,0 +1,9 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________________ test_exact_catalog_fact_scorer_truth_table __________________
+tests/test_t26_strict_scoring.py:116: in test_exact_catalog_fact_scorer_truth_table
+    from cartremedy.strict_scoring import score_catalog_facts
+E   ImportError: cannot import name 'score_catalog_facts' from 'cartremedy.strict_scoring' (/Users/cuijinglei/PycharmProjects/CartRemedy/src/cartremedy/strict_scoring.py)
+=========================== short test summary info ============================
+FAILED tests/test_t26_strict_scoring.py::test_exact_catalog_fact_scorer_truth_table
+1 failed, 10 deselected in 0.18s

@@ -1,0 +1,18 @@
+  status   |   goal    |                id                |                                                             payload                                                              
+-----------+-----------+----------------------------------+----------------------------------------------------------------------------------------------------------------------------------
+ succeeded | satisfied | de9c484af6a04c429357965d01f73024 | {"kind": "checkout_effect", "goal_ids": ["d9b04ee6310e4d68a821abded12ee536"], "receipt_id": "de9c484af6a04c429357965d01f73024"}
+ succeeded | satisfied | 486b825ab91242b5975237471def4e93 | {"kind": "aftercare_effect", "goal_ids": ["f2aafa8d97eb4c5daaeebff4bc28a80c"], "receipt_id": "486b825ab91242b5975237471def4e93"}
+(2 rows)
+
+    kind     |           id            |  status  | total | action 
+-------------+-------------------------+----------+-------+--------
+ fulfillment | CR-2925A8BD5B8E         |          |       | 
+ aftercare   | CR-2925A8BD5B8E:AR-1301 |          |       | refund
+ order       | CR-2925A8BD5B8E         | refunded | 47.99 | 
+(3 rows)
+
+ lines 
+-------
+     0
+(1 row)
+

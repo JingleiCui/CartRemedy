@@ -96,8 +96,18 @@ uv run --locked alembic upgrade head
 ### 3. Start API + Independent Worker (or use `scripts/run-local.sh`)
 ```bash
 export CARTREMEDY_DATABASE_URL="postgresql+psycopg://cartremedy:cartremedy_dev_password@127.0.0.1:55432/cartremedy"
-export CARTREMEDY_SHOPPER_TOKEN="local-shopper-token"
-export CARTREMEDY_MERCHANT_TOKEN="local-merchant-token"
+export CARTREMEDY_SHOPPER_TOKEN="$(openssl rand -hex 24)"
+export CARTREMEDY_MERCHANT_TOKEN="$(openssl rand -hex 24)"
+export CARTREMEDY_OPERATOR_TOKEN="$(openssl rand -hex 24)"
+
+# Run both processes from this shell
+bash scripts/run-local.sh start
+bash scripts/run-local.sh health
+```
+
+For separate terminals, export the same configuration in each and use these commands in place of the managed start.
+
+```bash
 
 # Terminal 1: API host (enqueues durable jobs to PG)
 uv run --locked cartremedy serve --storage postgres --external-worker --port 20830
@@ -108,16 +118,20 @@ uv run --locked cartremedy worker --worker-id worker-1 --lease-ttl 30
 
 Health check:
 ```bash
-curl -fsS http://127.0.0.1:20830/health
+curl -fsS http://127.0.0.1:20830/health/ready
 ```
 
 ### 4. Dual-End UI (Shopping :20831, Merchant & Lab :20832)
 ```bash
 bash apps/web.sh build
 bash scripts/run-local.sh start-ui
-# Stop all local processes:
+# Stop only the processes created by this launcher:
 bash scripts/run-local.sh stop
 ```
+
+Sign in with the corresponding shopper or merchant token. Keep the operator token on the server. The launcher checks loopback listeners and the worker heartbeat and refuses duplicate starts. Its private state and logs live under `.cache/run-local`. Run `stop` from the same checkout and state directory. PostgreSQL and Ollama keep running.
+
+For the isolated recovery check, build both UIs, have Chrome and the local Playwright and HTTPX packages cached for uv, and leave ports 20830–20832 free. Run `bash probes/t30_local_restore.sh`. It uses the locally cached PG17 image on a random loopback port, verifies a sandbox order and receipt across backup and restore, and checks a second checkout. Only the test container is stopped. Keep the backup under the private cache directory.
 
 ### 5. Lightweight SQLite Mode & Offline Tests
 ```bash

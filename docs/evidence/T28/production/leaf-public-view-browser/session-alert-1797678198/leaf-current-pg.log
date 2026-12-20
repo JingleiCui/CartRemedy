@@ -1,0 +1,69 @@
+tests/test_t23_5_atomic_admission.py cr_matrix_1797696392_1
+.                                                                        [100%]
+1 passed in 1.38s
+tests/test_t23_5_l_a_job_kinds_capacity.py cr_matrix_1797696392_2
+...                                                                      [100%]
+3 passed in 0.50s
+tests/test_t23_5_l_b_structured_proposal.py cr_matrix_1797696392_3
+...                                                                      [100%]
+3 passed in 2.61s
+tests/test_t23_5_l_c_decision_and_deadline.py cr_matrix_1797696392_4
+..                                                                       [100%]
+2 passed in 1.44s
+tests/test_t23_5_l_d_cart_idempotency.py cr_matrix_1797696392_5
+.                                                                        [100%]
+1 passed in 1.11s
+tests/test_t23_5_l_e_subscriptions.py cr_matrix_1797696392_6
+.                                                                        [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 1 warning in 1.44s
+tests/test_t23_5_l_f_retail_write_lock.py cr_matrix_1797696392_7
+....                                                                     [100%]
+4 passed in 1.65s
+tests/test_t23_5_l_g_lab_admission.py cr_matrix_1797696392_8
+.                                                                        [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 1 warning in 0.97s
+tests/test_t23_6_l_d_continuation.py cr_matrix_1797696392_9
+..                                                                       [100%]
+2 passed in 1.12s
+tests/test_t23_6_projections_safety_sse.py cr_matrix_1797696392_10
+...                                                                      [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+3 passed, 1 warning in 2.49s
+tests/test_t12_2_l_d_aftercare_options_and_merchant_orders.py cr_matrix_1797696392_11
+....                                                                     [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+4 passed, 1 warning in 1.99s
+tests/test_t12_3_l_b_invalid_batch.py cr_matrix_1797696392_12
+.                                                                        [100%]
+1 passed in 1.11s
+tests/test_t12_4_l_b_permission_separation.py cr_matrix_1797696392_13
+.                                                                        [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 1 warning in 1.18s

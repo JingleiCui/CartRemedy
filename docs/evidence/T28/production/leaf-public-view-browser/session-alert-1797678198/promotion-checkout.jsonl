@@ -1,0 +1,5 @@
+{"stage": "approval_http", "url": "/sessions/b5e7fc36f5ff4f549c976e0536ab76fd/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/6b978c0925704be1a15e405700d3ae6f/approve", "status": 202}
+{"stage": "approval_http", "url": "/sessions/c80cb415f6ab486d9dfbc62d0b92a087/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/9229c5724e71484aa6e6270bb10e6e00/approve", "status": 202}
+{"stage": "promotion_checkout", "order": "CR-524C37F30A94", "base_price": 42, "effective_price": 39.9, "total": 45.89}

@@ -1,0 +1,3 @@
+{"stage": "approval_http", "url": "/sessions/2378042f27c44f158035d1cccfe157d7/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/d2a5c426e2a54c4d883c64e16cce09c2/approve", "status": 202}
+{"stage": "aftercare_window_closed", "order": "CR-30ACC970FD62", "days": 31, "line_effect": null}

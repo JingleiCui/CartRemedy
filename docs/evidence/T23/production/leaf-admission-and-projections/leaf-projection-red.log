@@ -1,0 +1,21 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______________ test_actionable_proposal_survives_history_limit ________________
+tests/test_t23_5_l_b_structured_proposal.py:181: in test_actionable_proposal_survives_history_limit
+    asyncio.run(check())
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py:194: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/base_events.py:684: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/test_t23_5_l_b_structured_proposal.py:178: in check
+    cursor = page["next_cursor"]
+             ^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'next_cursor'
+=========================== short test summary info ============================
+FAILED tests/test_t23_5_l_b_structured_proposal.py::test_actionable_proposal_survives_history_limit
+1 failed, 2 deselected in 1.33s

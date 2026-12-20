@@ -1,0 +1,8 @@
+{"stage": "approval_http", "url": "/sessions/c951e1dd8f804e6bb044684ed15dfc76/proposals", "status": 409}
+{"stage": "blank_listing_rejected", "status": 409}
+{"stage": "approval_http", "url": "/sessions/c951e1dd8f804e6bb044684ed15dfc76/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/791afce0512f445ea51e6804ea73e404/approve", "status": 202}
+{"stage": "approval_http", "url": "/proposals/16d673c51c9542cd90bd0c1b6f768366/approve", "status": 202}
+{"stage": "stale_task_terminal", "task": "701ddb951f954eada24a621ccb03cd01", "status": "failed"}
+{"stage": "listing_context_retained", "sku": "AR-1301", "filter": "AR-1301", "selected": true}
+{"stage": "stale_listing", "old": "16d673c51c9542cd90bd0c1b6f768366", "applied": "791afce0512f445ea51e6804ea73e404", "result": {"status": "failed", "error": "stale_state"}, "current": "Current description from second session"}

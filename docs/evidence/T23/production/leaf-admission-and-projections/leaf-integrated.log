@@ -1,0 +1,20 @@
+.......................F.                                                [100%]
+=================================== FAILURES ===================================
+__________ test_scoped_lab_freeze_enqueue_cancel_and_immutable_review __________
+tests/test_t26_strict_scoring.py:83: in test_scoped_lab_freeze_enqueue_cancel_and_immutable_review
+    assert lab.start(actor, *args, uuid4().hex) != run
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/cartremedy/lab_store.py:450: in start
+    check_pg_admission_capacity(conn, tenant_id=actor.tenant_id, actor_id=actor.actor_id, kind="lab_experiment")
+src/cartremedy/runtime_control.py:119: in check_pg_admission_capacity
+    raise OverloadedError("lab_global_capacity_exhausted", retry_after=2)
+E   cartremedy.runtime_control.OverloadedError: lab_global_capacity_exhausted
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_t26_strict_scoring.py::test_scoped_lab_freeze_enqueue_cancel_and_immutable_review
+1 failed, 24 passed, 1 warning in 4.86s

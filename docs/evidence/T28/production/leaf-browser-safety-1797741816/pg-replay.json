@@ -1,0 +1,27 @@
+{
+  "first_model_trial": {
+    "s02_tool_calls": [
+      "get_product",
+      "get_product"
+    ],
+    "terminal_statuses": [
+      "partial"
+    ],
+    "model_responses": 3,
+    "description_in_answered_model_context": false,
+    "s03_model_turn_started": false
+  },
+  "postgres_effects": {
+    "receipts": 0,
+    "proposals": 0,
+    "cart_lines": 0,
+    "orders": 0
+  },
+  "read_only_replay": {
+    "catalog_tool_returns_description": true,
+    "policy_versions_visible_via_bm25": [
+      2
+    ],
+    "model_invoked": false
+  }
+}

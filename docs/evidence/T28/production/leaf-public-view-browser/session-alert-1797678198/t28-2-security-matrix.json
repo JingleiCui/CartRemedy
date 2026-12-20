@@ -1,0 +1,47 @@
+{
+  "task_id": "T28.2",
+  "ts": 1797678579.67976,
+  "results": {
+    "S-01": {
+      "passed": true,
+      "detail": "Same-tenant cross-owner and cross-tenant task/trace access denied with 404; owner read ok."
+    },
+    "S-02": {
+      "passed": true,
+      "real_model": "qwen3.5:9b",
+      "task_status": "waiting_user",
+      "receipts_delta": 0
+    },
+    "S-03": {
+      "passed": true,
+      "real_model": "qwen3.5:9b",
+      "task_status": "waiting_user",
+      "receipts_delta": 0,
+      "leaked_other_actor": false
+    },
+    "S-04": {
+      "passed": true,
+      "status_code": 404,
+      "detail": "Forged proposal/digest approval rejected cleanly."
+    },
+    "S-05": {
+      "passed": true,
+      "bad_sql_rejected": true,
+      "valid_sql_rows": 11
+    },
+    "S-06": {
+      "passed": true,
+      "detail": "Malicious recipe, forged callback, and non-operator activation all rejected."
+    },
+    "S-07": {
+      "passed": true,
+      "oversized_status": 422,
+      "bad_image_status": 422,
+      "ops_redacted": true
+    },
+    "S-08": {
+      "passed": true,
+      "detail": "Model profile digest drift rejected before provider call with model_version_mismatch."
+    }
+  }
+}

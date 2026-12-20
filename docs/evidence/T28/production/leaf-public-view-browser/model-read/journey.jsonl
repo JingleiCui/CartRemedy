@@ -1,0 +1,29 @@
+{"stage": "comparison_and_preference_removal"}
+{"stage": "approval_http", "url": "/sessions/fa0ccafa76814bcb8609643b50014dd4/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/2a0d5bc2fa704c89aac80bb71ed3eb6d/approve", "status": 202}
+{"stage": "approval_http", "url": "/sessions/fa0ccafa76814bcb8609643b50014dd4/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/960f546e92074657adb3314ea1a59b71/approve", "status": 202}
+{"stage": "consumer_checkout_and_refund", "order": "CR-7CB4FB9BC6A0", "status": "refunded"}
+{"stage": "approval_http", "url": "/sessions/4ca9998cc7f244ef8015a5954e565d71/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/24bd2c9052354649a68775757dffa33b/approve", "status": 202}
+{"stage": "merchant_price_consumer_readback", "price": 43.0}
+{"stage": "approval_http", "url": "/sessions/4ca9998cc7f244ef8015a5954e565d71/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/2dd3f1c5dc844249b850cdde1dd2dbd7/approve", "status": 202}
+{"stage": "listing_edit_readback", "product_id": "AR-1301"}
+{"stage": "approval_http", "url": "/sessions/4ca9998cc7f244ef8015a5954e565d71/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/3838db8bd043441a8ef189d53332f6e0/approve", "status": 202}
+{"stage": "campaign_draft_readback", "status": "draft"}
+{"stage": "approval_http", "url": "/sessions/4ca9998cc7f244ef8015a5954e565d71/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/c44e861bd5354d2b87777dc54d4f6558/approve", "status": 202}
+{"stage": "price_alert_created_triggered_and_cancelled", "notification_id": "33284c4297554b4c9fec32265eb7c773"}
+{"stage": "approval_http", "url": "/sessions/4ca9998cc7f244ef8015a5954e565d71/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/b912a1b2924b4bfc909b2e58cb7901fb/approve", "status": 202}
+{"stage": "batch_restock_and_approval_replay", "before": {"AR-1301": 39, "AR-1304": 40}, "after": {"AR-1301": 40, "AR-1304": 41}, "receipt_id": "6791dd0bf137446fb7bdc2b022e6c955"}
+{"stage": "approval_http", "url": "/sessions/4ca9998cc7f244ef8015a5954e565d71/proposals", "status": 201}
+{"stage": "approval_http", "url": "/proposals/13046ac15411418bb76b446b4c9c4d26/approve", "status": 202}
+{"stage": "fixture_incident_and_restock"}
+{"stage": "merchant_lab", "errors": []}
+{"stage": "viewport", "width": 1440, "height": 900}
+{"stage": "model_queued", "task_id": "f68f0d54aedf43da831bb2f4700995c4", "status": 202}
+{"stage": "model_result", "task_id": "f68f0d54aedf43da831bb2f4700995c4", "status": "succeeded", "answer": "The current price of AR-1301 (ACME Fit 6mm Non-Slip Yoga Mat) is $42.00 USD.", "model_events": [{"request_id": "f68f0d54aedf43da831bb2f4700995c4:1:1", "elapsed_ms": 9638, "content": "", "calls": [{"name": "find_products", "arguments": {"query": "AR-1301"}, "provider_id": "call_o0k2ycu0"}], "stop_reason": "stop", "input_tokens": 1560, "output_tokens": 30}, {"request_id": "f68f0d54aedf43da831bb2f4700995c4:1:2", "elapsed_ms": 1987, "content": "The current price of AR-1301 (ACME Fit 6mm Non-Slip Yoga Mat) is $42.00 USD.", "calls": [], "stop_reason": "stop", "input_tokens": 2036, "output_tokens": 33}]}
+{"stage": "model_session_recovered", "task_id": "f68f0d54aedf43da831bb2f4700995c4"}

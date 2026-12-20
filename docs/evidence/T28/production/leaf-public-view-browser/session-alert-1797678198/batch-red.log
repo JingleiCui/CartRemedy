@@ -1,0 +1,586 @@
+.cache/cr_session_1797678719
+WARN `playwright==1.66.0` needs to be downloaded from a registry
+WARN playwright needs to be downloaded from a registry
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_async_browser.py", line 57, in <module>
+    expect(ops.get_by_role("button", name="Select filtered")).to_be_disabled()
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/sync_api/_generated.py", line 14616, in to_be_disabled
+    self._sync(self._impl_obj.to_be_disabled(timeout=to_milliseconds(timeout)))
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/_sync_base.py", line 124, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/assertions.py", line 755, in to_be_disabled
+    await self._expect_impl(
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/assertions.py", line 122, in _expect_impl
+    _record_soft_or_raise(
+  File "/Users/cuijinglei/.cache/uv/archive-v0/2-8_u5BfyH0RVHpb/lib/python3.12/site-packages/playwright/_impl/_assertions.py", line 50, in _record_soft_or_raise
+    raise error
+AssertionError: Locator expected to be disabled
+Actual value: None
+Error: element(s) not found 
+Call log:
+  - Expect "to_be_disabled" get_by_role("button", name="Select filtered") with timeout 5000ms
+  - waiting for get_by_role("button", name="Select filtered")
+
+Aria snapshot:
+- banner:
+  - link "CartRemedy":
+    - /url: /
+  - text: Merchant
+  - button "Sign out"
+- navigation "Workspace":
+  - button "Overview"
+  - button "Listings"
+  - button "Operations"
+  - button "Incidents"
+  - button "Agent Lab"
+  - button "Hide assistant" [expanded]
+- main:
+  - heading "Listings" [level=1]
+  - heading "Live listings" [level=3]
+  - table:
+    - rowgroup:
+      - row "SKU Product Price Stock Status":
+        - columnheader "SKU"
+        - columnheader "Product"
+        - columnheader "Price"
+        - columnheader "Stock"
+        - columnheader "Status"
+    - rowgroup:
+      - row "AR-1601 ACME Glow Fast-Dry Hair Dryer $89.00 31 active":
+        - cell "AR-1601"
+        - cell "ACME Glow Fast-Dry Hair Dryer"
+        - cell "$89.00"
+        - cell "31"
+        - cell "active"
+      - row "AR-1602 ACME Daily Sonic Electric Toothbrush, 2-Pack $69.00 40 active":
+        - cell "AR-1602"
+        - cell "ACME Daily Sonic Electric Toothbrush, 2-Pack"
+        - cell "$69.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1603 ACME Glow Vitamin C Brightening Serum Duo $48.00 40 active":
+        - cell "AR-1603"
+        - cell "ACME Glow Vitamin C Brightening Serum Duo"
+        - cell "$48.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1604 ACME Daily Precision Beard Trimmer Kit $54.00 40 active":
+        - cell "AR-1604"
+        - cell "ACME Daily Precision Beard Trimmer Kit"
+        - cell "$54.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1605 ACME Glow Mineral SPF 50 Sunscreen, 3-Pack $36.00 48 active":
+        - cell "AR-1605"
+        - cell "ACME Glow Mineral SPF 50 Sunscreen, 3-Pack"
+        - cell "$36.00"
+        - cell "48"
+        - cell "active"
+      - row "AR-1606 ACME Rest Mulberry Silk Pillowcase $29.00 280 active":
+        - cell "AR-1606"
+        - cell "ACME Rest Mulberry Silk Pillowcase"
+        - cell "$29.00"
+        - cell "280"
+        - cell "active"
+      - row "AR-1607 ACME Daily Salon-Grade Manicure Set, 18 Pieces $25.00 40 active":
+        - cell "AR-1607"
+        - cell "ACME Daily Salon-Grade Manicure Set, 18 Pieces"
+        - cell "$25.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1721 ACME Beauty Eye Palette $34.00 40 active":
+        - cell "AR-1721"
+        - cell "ACME Beauty Eye Palette"
+        - cell "$34.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1722 ACME Beauty Tinted Moisturizer SPF 30 $28.00 240 active":
+        - cell "AR-1722"
+        - cell "ACME Beauty Tinted Moisturizer SPF 30"
+        - cell "$28.00"
+        - cell "240"
+        - cell "active"
+      - row "AR-1723 ACME Beauty Long-Wear Mascara $19.00 40 active":
+        - cell "AR-1723"
+        - cell "ACME Beauty Long-Wear Mascara"
+        - cell "$19.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1301 ACME Fit 6mm Non-Slip Yoga Mat $42.00 40 active":
+        - cell "AR-1301"
+        - cell "ACME Fit 6mm Non-Slip Yoga Mat"
+        - cell "$42.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1302 ACME Fit Adjustable Dumbbells, 5-50 lb Pair $429.00 40 active":
+        - cell "AR-1302"
+        - cell "ACME Fit Adjustable Dumbbells, 5-50 lb Pair"
+        - cell "$429.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1303 ACME Fit Cast Iron Kettlebell, 35 lb $54.00 40 active":
+        - cell "AR-1303"
+        - cell "ACME Fit Cast Iron Kettlebell, 35 lb"
+        - cell "$54.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1304 ACME Fit Resistance Band Set with Door Anchor $29.00 7 active":
+        - cell "AR-1304"
+        - cell "ACME Fit Resistance Band Set with Door Anchor"
+        - cell "$29.00"
+        - cell "7"
+        - cell "active"
+      - row "AR-1305 ACME Fit High-Density Foam Roller $24.00 40 active":
+        - cell "AR-1305"
+        - cell "ACME Fit High-Density Foam Roller"
+        - cell "$24.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1306 ACME Fit Speed Rope with Ball Bearings $19.00 40 active":
+        - cell "AR-1306"
+        - cell "ACME Fit Speed Rope with Ball Bearings"
+        - cell "$19.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1307 ACME Fit Indoor Exercise Bike $549.00 40 active":
+        - cell "AR-1307"
+        - cell "ACME Fit Indoor Exercise Bike"
+        - cell "$549.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1308 ACME Fit Percussion Massage Gun $119.00 40 active":
+        - cell "AR-1308"
+        - cell "ACME Fit Percussion Massage Gun"
+        - cell "$119.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1901 ACME Sleep Queen Platform Bed Frame $379.00 40 active":
+        - cell "AR-1901"
+        - cell "ACME Sleep Queen Platform Bed Frame"
+        - cell "$379.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1902 ACME Sleep Hybrid Mattress $349.00 65 active":
+        - cell "AR-1902"
+        - cell "ACME Sleep Hybrid Mattress"
+        - cell "$349.00"
+        - cell "65"
+        - cell "active"
+      - row "AR-1903 ACME Sleep Washed-Cotton Duvet Set, Queen $89.00 35 active":
+        - cell "AR-1903"
+        - cell "ACME Sleep Washed-Cotton Duvet Set, Queen"
+        - cell "$89.00"
+        - cell "35"
+        - cell "active"
+      - row "AR-2001 ACME Pantry Atlantic Salmon Fillets (2 lb, frozen) $18.00 40 active":
+        - cell "AR-2001"
+        - cell "ACME Pantry Atlantic Salmon Fillets (2 lb, frozen)"
+        - cell "$18.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-2002 ACME Pantry Lemon-Herb Marinade & Glaze $6.00 40 active":
+        - cell "AR-2002"
+        - cell "ACME Pantry Lemon-Herb Marinade & Glaze"
+        - cell "$6.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-2003 ACME Pantry Weeknight Stir-Fry Dinner Kit $12.00 40 active":
+        - cell "AR-2003"
+        - cell "ACME Pantry Weeknight Stir-Fry Dinner Kit"
+        - cell "$12.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-2004 ACME Pantry 90% Lean Ground Beef (1.5 lb) $11.00 40 active":
+        - cell "AR-2004"
+        - cell "ACME Pantry 90% Lean Ground Beef (1.5 lb)"
+        - cell "$11.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-2005 ACME Pantry Fresh Pasta Duo — Rigatoni & Fettuccine $9.00 40 active":
+        - cell "AR-2005"
+        - cell "ACME Pantry Fresh Pasta Duo — Rigatoni & Fettuccine"
+        - cell "$9.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-2006 ACME Pantry Slow-Simmered Tomato-Basil Sauce $8.00 40 active":
+        - cell "AR-2006"
+        - cell "ACME Pantry Slow-Simmered Tomato-Basil Sauce"
+        - cell "$8.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-2007 ACME Pantry Garlic Brioche Dinner Rolls (8 pc) $5.00 40 active":
+        - cell "AR-2007"
+        - cell "ACME Pantry Garlic Brioche Dinner Rolls (8 pc)"
+        - cell "$5.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-2008 ACME Pantry Rainbow Veggie Roasting Mix (2 lb) $8.00 40 active":
+        - cell "AR-2008"
+        - cell "ACME Pantry Rainbow Veggie Roasting Mix (2 lb)"
+        - cell "$8.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-2009 ACME Pantry Caesar Salad Kit (family size) $7.00 40 active":
+        - cell "AR-2009"
+        - cell "ACME Pantry Caesar Salad Kit (family size)"
+        - cell "$7.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-2010 ACME Pantry Weekend Brownie Skillet Kit $9.00 40 active":
+        - cell "AR-2010"
+        - cell "ACME Pantry Weekend Brownie Skillet Kit"
+        - cell "$9.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1001 ACME Everyday 12-Cup Programmable Drip Coffee Maker $79.00 27 active":
+        - cell "AR-1001"
+        - cell "ACME Everyday 12-Cup Programmable Drip Coffee Maker"
+        - cell "$79.00"
+        - cell "27"
+        - cell "active"
+      - row "AR-1002 ACME Signature 15-Bar Espresso Machine with Steam Wand $329.00 0 out_of_stock":
+        - cell "AR-1002"
+        - cell "ACME Signature 15-Bar Espresso Machine with Steam Wand"
+        - cell "$329.00"
+        - cell "0"
+        - cell "out_of_stock"
+      - row "AR-1003 ACME Signature 8-Inch Forged Chef's Knife $64.00 40 active":
+        - cell "AR-1003"
+        - cell "ACME Signature 8-Inch Forged Chef's Knife"
+        - cell "$64.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1004 ACME Signature 6-Quart Enameled Cast Iron Dutch Oven $89.00 22 active":
+        - cell "AR-1004"
+        - cell "ACME Signature 6-Quart Enameled Cast Iron Dutch Oven"
+        - cell "$89.00"
+        - cell "22"
+        - cell "active"
+      - row "AR-1005 ACME Everyday Ceramic Nonstick 10-Piece Cookware Set $149.00 40 active":
+        - cell "AR-1005"
+        - cell "ACME Everyday Ceramic Nonstick 10-Piece Cookware Set"
+        - cell "$149.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1006 ACME Home HEPA Air Purifier for Large Rooms $189.00 13 active":
+        - cell "AR-1006"
+        - cell "ACME Home HEPA Air Purifier for Large Rooms"
+        - cell "$189.00"
+        - cell "13"
+        - cell "active"
+      - row "AR-1007 ACME Everyday Robot Vacuum with Self-Empty Base $399.00 40 active":
+        - cell "AR-1007"
+        - cell "ACME Everyday Robot Vacuum with Self-Empty Base"
+        - cell "$399.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1008 ACME Rest Weighted Blanket, Queen $49.00 120 active":
+        - cell "AR-1008"
+        - cell "ACME Rest Weighted Blanket, Queen"
+        - cell "$49.00"
+        - cell "120"
+        - cell "active"
+      - row "AR-2101 ACME Kids Under-the-Sea Twin Bedding Set $54.00 21 active":
+        - cell "AR-2101"
+        - cell "ACME Kids Under-the-Sea Twin Bedding Set"
+        - cell "$54.00"
+        - cell "21"
+        - cell "active"
+      - row "AR-2102 ACME Kids Peel-and-Stick Ocean Wall Decals (36 pc) $24.00 3 active":
+        - cell "AR-2102"
+        - cell "ACME Kids Peel-and-Stick Ocean Wall Decals (36 pc)"
+        - cell "$24.00"
+        - cell "3"
+        - cell "active"
+      - row "AR-2103 ACME Kids Tide-Pool Print Area Rug 4x5 ft $49.00 17 active":
+        - cell "AR-2103"
+        - cell "ACME Kids Tide-Pool Print Area Rug 4x5 ft"
+        - cell "$49.00"
+        - cell "17"
+        - cell "active"
+      - row "AR-2104 ACME Makers 300-Piece Meadow Puzzle $27.00 26 active":
+        - cell "AR-2104"
+        - cell "ACME Makers 300-Piece Meadow Puzzle"
+        - cell "$27.00"
+        - cell "26"
+        - cell "active"
+      - row "AR-2105 ACME Playroom Storybook Bear (14 in) $32.00 33 active":
+        - cell "AR-2105"
+        - cell "ACME Playroom Storybook Bear (14 in)"
+        - cell "$32.00"
+        - cell "33"
+        - cell "active"
+      - row "AR-2106 ACME Kids Toy Storage Bins (Set of 3) $29.00 4 active":
+        - cell "AR-2106"
+        - cell "ACME Kids Toy Storage Bins (Set of 3)"
+        - cell "$29.00"
+        - cell "4"
+        - cell "active"
+      - row "AR-2107 ACME Kids Rocket Table Lamp $22.00 19 active":
+        - cell "AR-2107"
+        - cell "ACME Kids Rocket Table Lamp"
+        - cell "$22.00"
+        - cell "19"
+        - cell "active"
+      - row "AR-2108 ACME Playroom Solar System Poster Set (4 pc) $18.00 44 active":
+        - cell "AR-2108"
+        - cell "ACME Playroom Solar System Poster Set (4 pc)"
+        - cell "$18.00"
+        - cell "44"
+        - cell "active"
+      - row "AR-2109 ACME Kids Deep Sea Blackout Curtains (2 panels) $36.00 23 active":
+        - cell "AR-2109"
+        - cell "ACME Kids Deep Sea Blackout Curtains (2 panels)"
+        - cell "$36.00"
+        - cell "23"
+        - cell "active"
+      - row "AR-1101 ACME Select 27\" 4K IPS Monitor with USB-C $349.00 40 active":
+        - cell "AR-1101"
+        - cell "ACME Select 27\" 4K IPS Monitor with USB-C"
+        - cell "$349.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1102 ACME Studio Mesh Office Chair $289.00 40 active":
+        - cell "AR-1102"
+        - cell "ACME Studio Mesh Office Chair"
+        - cell "$289.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1103 ACME Studio 48\" Electric Standing Desk $379.00 40 active":
+        - cell "AR-1103"
+        - cell "ACME Studio 48\" Electric Standing Desk"
+        - cell "$379.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1104 ACME Select Low-Profile Mechanical Keyboard $99.00 40 active":
+        - cell "AR-1104"
+        - cell "ACME Select Low-Profile Mechanical Keyboard"
+        - cell "$99.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1105 ACME Select Noise-Cancelling Headphones $249.00 40 active":
+        - cell "AR-1105"
+        - cell "ACME Select Noise-Cancelling Headphones"
+        - cell "$249.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1106 ACME Select 1080p Webcam with Auto-Framing $69.00 40 active":
+        - cell "AR-1106"
+        - cell "ACME Select 1080p Webcam with Auto-Framing"
+        - cell "$69.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1107 ACME Studio Adjustable Aluminum Laptop Stand $39.00 40 active":
+        - cell "AR-1107"
+        - cell "ACME Studio Adjustable Aluminum Laptop Stand"
+        - cell "$39.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1108 ACME Select LED Desk Lamp with Wireless Charger $54.00 40 active":
+        - cell "AR-1108"
+        - cell "ACME Select LED Desk Lamp with Wireless Charger"
+        - cell "$54.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1201 ACME Basecamp 2-Person Backpacking Tent $149.00 16 active":
+        - cell "AR-1201"
+        - cell "ACME Basecamp 2-Person Backpacking Tent"
+        - cell "$149.00"
+        - cell "16"
+        - cell "active"
+      - row "AR-1202 ACME Basecamp 4-Person Family Tent $219.00 40 active":
+        - cell "AR-1202"
+        - cell "ACME Basecamp 4-Person Family Tent"
+        - cell "$219.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1203 ACME Basecamp 20°F Insulated Sleeping Bag $89.00 40 active":
+        - cell "AR-1203"
+        - cell "ACME Basecamp 20°F Insulated Sleeping Bag"
+        - cell "$89.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1204 ACME Signature Two-Burner Camp Stove $64.50 40 active":
+        - cell "AR-1204"
+        - cell "ACME Signature Two-Burner Camp Stove"
+        - cell "$64.50"
+        - cell "40"
+        - cell "active"
+      - row "AR-1205 ACME Journey 45L Hard Cooler $199.00 40 active":
+        - cell "AR-1205"
+        - cell "ACME Journey 45L Hard Cooler"
+        - cell "$199.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1206 ACME Basecamp 400-Lumen Rechargeable Headlamp $34.00 52 active":
+        - cell "AR-1206"
+        - cell "ACME Basecamp 400-Lumen Rechargeable Headlamp"
+        - cell "$34.00"
+        - cell "52"
+        - cell "active"
+      - row "AR-1207 ACME Journey 55L Hiking Backpack $159.00 64 paused":
+        - cell "AR-1207"
+        - cell "ACME Journey 55L Hiking Backpack"
+        - cell "$159.00"
+        - cell "64"
+        - cell "paused"
+      - row "AR-1208 ACME Basecamp Gravity Water Filter, 3L $74.00 40 active":
+        - cell "AR-1208"
+        - cell "ACME Basecamp Gravity Water Filter, 3L"
+        - cell "$74.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1501 ACME Paws Orthopedic Memory Foam Dog Bed, Large $79.00 40 active":
+        - cell "AR-1501"
+        - cell "ACME Paws Orthopedic Memory Foam Dog Bed, Large"
+        - cell "$79.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1502 ACME Paws 5-Level Cat Tree with Scratching Posts $119.00 40 active":
+        - cell "AR-1502"
+        - cell "ACME Paws 5-Level Cat Tree with Scratching Posts"
+        - cell "$119.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1503 ACME Paws Automatic Pet Feeder $89.00 40 active":
+        - cell "AR-1503"
+        - cell "ACME Paws Automatic Pet Feeder"
+        - cell "$89.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1504 ACME Paws Retractable Leash, 5 m $24.00 40 active":
+        - cell "AR-1504"
+        - cell "ACME Paws Retractable Leash, 5 m"
+        - cell "$24.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1505 ACME Paws Hooded Litter Box with Carbon Filter $44.00 40 active":
+        - cell "AR-1505"
+        - cell "ACME Paws Hooded Litter Box with Carbon Filter"
+        - cell "$44.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1506 ACME Paws Insulated Dog Jacket $39.00 40 active":
+        - cell "AR-1506"
+        - cell "ACME Paws Insulated Dog Jacket"
+        - cell "$39.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1507 ACME Paws Interactive Feather Wand Bundle $16.00 40 active":
+        - cell "AR-1507"
+        - cell "ACME Paws Interactive Feather Wand Bundle"
+        - cell "$16.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1508 ACME Paws 10-Gallon Aquarium Starter Kit $99.00 0 out_of_stock":
+        - cell "AR-1508"
+        - cell "ACME Paws 10-Gallon Aquarium Starter Kit"
+        - cell "$99.00"
+        - cell "0"
+        - cell "out_of_stock"
+      - row "AR-1401 ACME Playroom Stacking Wooden Block Set (54 pc) $34.00 38 active":
+        - cell "AR-1401"
+        - cell "ACME Playroom Stacking Wooden Block Set (54 pc)"
+        - cell "$34.00"
+        - cell "38"
+        - cell "active"
+      - row "AR-1402 ACME Makers 540-Piece Building Brick Set $49.00 40 active":
+        - cell "AR-1402"
+        - cell "ACME Makers 540-Piece Building Brick Set"
+        - cell "$49.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1403 ACME Makers Coding Robot Kit $89.00 40 active":
+        - cell "AR-1403"
+        - cell "ACME Makers Coding Robot Kit"
+        - cell "$89.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1404 ACME Playroom Family Trail Board Game $32.00 40 active":
+        - cell "AR-1404"
+        - cell "ACME Playroom Family Trail Board Game"
+        - cell "$32.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1405 ACME Makers 86-Piece Art Studio Kit $27.00 40 active":
+        - cell "AR-1405"
+        - cell "ACME Makers 86-Piece Art Studio Kit"
+        - cell "$27.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1406 ACME Playroom Otter Plush, 40 cm $22.00 40 active":
+        - cell "AR-1406"
+        - cell "ACME Playroom Otter Plush, 40 cm"
+        - cell "$22.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1407 ACME Playroom National Parks 1000-Piece Puzzle $19.00 40 active":
+        - cell "AR-1407"
+        - cell "ACME Playroom National Parks 1000-Piece Puzzle"
+        - cell "$19.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1408 ACME Makers 3-Wheel Kids Scooter $59.00 40 active":
+        - cell "AR-1408"
+        - cell "ACME Makers 3-Wheel Kids Scooter"
+        - cell "$59.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1801 ACME Journey 22\" Carry-On Spinner $179.00 18 active":
+        - cell "AR-1801"
+        - cell "ACME Journey 22\" Carry-On Spinner"
+        - cell "$179.00"
+        - cell "18"
+        - cell "active"
+      - row "AR-1802 ACME Journey 28\" Checked Spinner $229.00 40 active":
+        - cell "AR-1802"
+        - cell "ACME Journey 28\" Checked Spinner"
+        - cell "$229.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1803 ACME Journey Compression Packing Cubes, Set of 6 $39.00 41 active":
+        - cell "AR-1803"
+        - cell "ACME Journey Compression Packing Cubes, Set of 6"
+        - cell "$39.00"
+        - cell "41"
+        - cell "active"
+      - row "AR-1804 ACME Rest Memory Foam Travel Pillow $32.00 57 active":
+        - cell "AR-1804"
+        - cell "ACME Rest Memory Foam Travel Pillow"
+        - cell "$32.00"
+        - cell "57"
+        - cell "active"
+      - row "AR-1805 ACME Select Universal Travel Adapter with 65W GaN Charging $49.00 40 active":
+        - cell "AR-1805"
+        - cell "ACME Select Universal Travel Adapter with 65W GaN Charging"
+        - cell "$49.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1806 ACME Journey Hanging Toiletry Bag $27.00 40 active":
+        - cell "AR-1806"
+        - cell "ACME Journey Hanging Toiletry Bag"
+        - cell "$27.00"
+        - cell "40"
+        - cell "active"
+      - row "AR-1807 ACME Select Item Tracker, 4-Pack $79.00 40 active":
+        - cell "AR-1807"
+        - cell "ACME Select Item Tracker, 4-Pack"
+        - cell "$79.00"
+        - cell "40"
+        - cell "active"
+  - complementary "Agent":
+    - heading "CartRemedy assistant" [level=3]
+    - text: Conversation
+    - combobox "Conversation":
+      - option "1 · New conversation" [selected]
+    - button "New conversation"
+    - text: What would you like to do?
+    - textbox "What would you like to do?"
+    - button "Send to assistant"
+    - paragraph: No tasks in this conversation.
+- contentinfo:
+  - text: CartRemedy · Licensed under GNU AGPL-3.0-only ·
+  - link "Corresponding Source":
+    - /url: https://github.com/JingleiCui/CartRemedy
+- alert

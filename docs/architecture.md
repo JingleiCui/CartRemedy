@@ -38,7 +38,7 @@ flowchart TD
 | Retail | `adapters/commerce.py` 由 immutable fixtures 与 SQLite/PG overlay 恢复 pinned Retail 后端，双方共享商品及库存；Checkout、aftercare、notifications 是本地扩展。 |
 | Governance | `governance.py` 校验 schema/role/scope，确认写与 operation digest、expected business version、审批、幂等和实际 receipt 绑定。相同批准重试可读取既有 receipt；受 fence 保护的本地效果事务保存回执和事件。 |
 | Storage 与 Worker | `storage/postgres.py`、`durable.py`、`worker.py`、Alembic `0001_initial_pg.py`；正式持久 task/session/event、approval、receipt、业务 overlay、知识向量、outbox 与 `task_jobs`；数据库时间 lease heartbeat、单调 fencing_epoch、`FOR UPDATE SKIP LOCKED`、取消与接管。SQLite WAL lite 保留单进程用途，fresh database 可从固定 fixture 初始化。 |
-| 检索/记忆/技能 | `knowledge.py`、`skills.py`、`skill_candidates.py`，版本化政策和文档、BM25/本地 embedding/RRF、scope/version、明确偏好及审查后的候选技能。 |
+| 检索/记忆/技能 | `knowledge.py`、`skills.py`、`skill_candidates.py`，版本化政策和文档、BM25/本地 embedding/RRF、scope/version、明确偏好及审查后的候选技能。纯 BM25 查询在有效文档无正分时可按完整多词短语返回精确匹配。 |
 | Agent Lab | `lab.py`、`lab_store.py`、`strict_scoring.py`、Alembic `0002_lab_experiments.py`；owner-scoped traces、支持的 deterministic replay、历史任务起点隔离重跑、PG 多 case dataset/run/sample/annotation、隔离 Retail SQLite 运行、已实现四领域 Oracle 类型及全宽 UI。四领域独立 Observation/strict scorer、实际 per-case 2×N、SVG DAG/归档点击/Review 已有真实浏览器及实验记录；Analytics 并列评分语义待校准。 |
 
 正式 PG HTTP turn/approval → 持久 job → Worker 合法 lease/fence → TaskState/决策与 Context → Agent Loop/Ollama → Controller/tool → 业务效果/receipt → 独立核验 → SSE/UI。API 的 running checkpoint、输入、队列项在短事务提交；Worker 在推理及远端审批期间续租；取消及租约失效后的迟到结果不得提交。等待审批不占用 Worker。Medusa 已授权 intent 优先进入只读对账；单凭库存数量无法归因时记录效果未知并要求人工处理，不重发未知写。
@@ -169,3 +169,11 @@ MLX 本机 launcher 对权重分片、索引、模板和 tokenizer 文件计算�
 - `api.py` 用户 task/model内部状态及 raw trace/事件本身是历史工程入口，需要 scoped public projection。真实 tool decision 与公开用户业务卡分离，不需要新 agent runtime。
 
 详细合同行动见 plan §16.8 和 tasks 当前39个叶步骤；已核实/待复现状态由新 PG、browser、model evidence 更新，不因计划条目存在而变成已实现。
+
+### 5.4 e0f844a 工作区真实改动
+
+生产 PG 中，订阅创建以同一 Retail 写锁读取当前事实和事件游标，订阅消费与取消按行互斥。Lab admission 与 turn/approval 共用全局 admission 锁，冻结摘要校验后在同事务写 session/task/job/run。现有 Lab worker 仍在隔离样本中执行。
+
+会话和任务列表按时间游标查询，审批按真实状态先过滤再分页。公共流仅通知变化，任务视图从同一 PG 快照读任务与回执。正式异步续接通过 parent revision 和 question binding 消费同一问题，普通新输入不继承上一任务。UI 已接入公共 task view 与后台事件刷新，旧工程 JSON 路径及其权限迁移仍待专项验收。
+
+双端工作区从 scoped sessions 选择或新建会话，切换时清除旧任务的续接与展示状态。结构化任务标题来自持久化 operation，历史业务回执与任务状态分开显示。结构化 checkout / aftercare 在发布提案时生成以 proposal_id 为 ID 的步骤，审批时按操作、步骤及提案绑定识别当前写入，由既有领域验证器回读业务事实。商品卡可携带具体 SKU 进入提醒表单，操作员凭据仅由本机探针发送到 fixture 接口。

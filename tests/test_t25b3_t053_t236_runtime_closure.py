@@ -257,7 +257,8 @@ server.serve_forever()
         assert process.stdout.readline().strip() == "ready"
         return process
 
-    profile = DEFAULT_MODEL_PROFILES.resolve("qwen3.5-9b-8k").model_copy(update={"server_key": url})
+    profile = DEFAULT_MODEL_PROFILES.resolve("qwen3.5-9b-8k").model_copy(update={"server_key": url, "expected_digest": None,
+                                                                       "ollama_version": None, "quantization": None})
     app = create_app(storage, {}, provider=OllamaProvider(profile=profile, storage=storage), embedded_worker=False)
     client = TestClient(app)
     headers = {"Authorization": "Bearer test-recovery-token"}

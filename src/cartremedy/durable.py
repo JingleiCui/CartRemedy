@@ -308,8 +308,10 @@ class PgJobQueue:
             row = conn.execute(
                 "SELECT id, task_id, session_id, fencing_epoch, attempt_count, task_revision, input_json "
                 "FROM task_jobs "
-                "WHERE (status = 'ready' AND available_at <= NOW()) "
-                "   OR (status = 'running' AND lease_until <= NOW() AND attempt_count < max_attempts) "
+                "WHERE ((status = 'ready' AND available_at <= NOW()) "
+                "    OR (status = 'running' AND lease_until <= NOW() AND attempt_count < max_attempts)) "
+                # Fail closed: unknown/missing kinds stay ready with original bytes for manual recovery.
+                "  AND (input_json::jsonb->>'kind') IN ('turn', 'apply_proposal', 'lab_experiment') "
                 "ORDER BY priority DESC, available_at ASC "
                 "FOR UPDATE SKIP LOCKED LIMIT 1"
             ).fetchone()

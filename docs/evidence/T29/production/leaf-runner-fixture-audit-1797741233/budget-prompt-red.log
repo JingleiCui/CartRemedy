@@ -1,0 +1,62 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_catalog_recommendation_keeps_hard_budget_with_saved_preference ______
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-439/test_catalog_recommendation_ke0')
+
+    def test_catalog_recommendation_keeps_hard_budget_with_saved_preference(tmp_path):
+        import json
+    
+        from fastapi.testclient import TestClient
+    
+        from cartremedy.api import create_app
+        from cartremedy.runtime.provider import ModelResponse, ProposedCall
+    
+        class ScriptedProvider:
+            def __init__(self):
+                self.requests = []
+    
+            async def complete(self, request):
+                self.requests.append(request)
+                if len(self.requests) == 1:
+                    # The preferred item is deliberately over the user's hard limit.
+                    return ModelResponse(calls=[
+                        ProposedCall(name="find_products", arguments={"query": "AR-1301", "max_price_cents": 9999}),
+                        ProposedCall(name="find_products", arguments={"query": "AR-2009", "max_price_cents": 9999}),
+                    ])
+                tools = [json.loads(item["content"]) for item in request.messages if item["role"] == "tool"]
+                assert tools[0]["data"]["products"] == []
+                assert [row["product_id"] for row in tools[1]["data"]["products"]] == ["AR-2009"]
+                return ModelResponse(content="AR-2009: $7.00")
+    
+        storage = Storage(tmp_path / "preference-budget.db")
+        retail = Retail(ROOT)
+        provider = ScriptedProvider()
+        headers = {"Authorization": "Bearer buyer"}
+        with TestClient(create_app(storage, {"buyer": SHOPPER}, provider=provider, retail=retail)) as client:
+            preference = client.put("/retail/memory/preferred_item", headers=headers,
+                                    json={"value": "AR-1301", "confirmed": True})
+            assert preference.status_code == 200
+            session = client.post("/sessions", headers=headers, json={"profile": "full"}).json()
+            reply = client.post(f"/sessions/{session['id']}/turns", headers=headers,
+                                json={"text": "Recommend in-stock products under $15 per item. Give SKU and price."})
+            assert reply.status_code == 201
+            assert reply.json()["result"]["status"] == "succeeded"
+            assert "preferred_item" in json.dumps(provider.requests[0].messages)
+            assert "Keep prices and stock claims" in json.dumps(provider.requests[0].messages)
+>           assert "Start directly with the first SKU. Omit headings, introductions, and summaries." in json.dumps(provider.requests[-1].messages)
+E           assert 'Start directly with the first SKU. Omit headings, introductions, and summaries.' in '[{"role": "system", "content": "You are the CartRemedy shopping assistant. Use available tools for live facts. Extern...utons stay crunchy to the bottom of the bowl\\", \\"The shaved parm is the upgrade\\"], \\"base_price\\": 7.0}]}}}}"}]'
+E            +  where '[{"role": "system", "content": "You are the CartRemedy shopping assistant. Use available tools for live facts. Extern...utons stay crunchy to the bottom of the bowl\\", \\"The shaved parm is the upgrade\\"], \\"base_price\\": 7.0}]}}}}"}]' = <function dumps at 0x104fcf6a0>([{'role': 'system', 'content': 'You are the CartRemedy shopping assistant. Use available tools for live facts. Externa...made", "Croutons stay crunchy to the bottom of the bowl", "The shaved parm is the upgrade"], "base_price": 7.0}]}}}}'}])
+E            +    where <function dumps at 0x104fcf6a0> = <module 'json' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/json/__init__.py'>.dumps
+E            +    and   [{'role': 'system', 'content': 'You are the CartRemedy shopping assistant. Use available tools for live facts. Externa...made", "Croutons stay crunchy to the bottom of the bowl", "The shaved parm is the upgrade"], "base_price": 7.0}]}}}}'}] = ModelRequest(messages=[{'role': 'system', 'content': 'You are the CartRemedy shopping assistant. Use available tools f...ut=1024, request_id='996bdb8c7da64758943350754447716c:1:2', retry_attempt=0, context_window=16384, profile_digest=None).messages
+
+tests/test_shopping.py:510: AssertionError
+=============================== warnings summary ===============================
+tests/test_shopping.py::test_catalog_recommendation_keeps_hard_budget_with_saved_preference
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_shopping.py::test_catalog_recommendation_keeps_hard_budget_with_saved_preference
+1 failed, 13 deselected, 1 warning in 1.01s

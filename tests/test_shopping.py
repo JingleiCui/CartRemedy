@@ -320,3 +320,192 @@ def test_find_products_matches_exact_sku_and_respects_budget(tmp_path):
             retail._search(conn, SHOPPER, {"query": "AR-1301", "max_price_cents": 100})
         )
         assert under_budget["products"] == []
+
+
+def test_catalog_verifier_rejects_swapped_prices_and_accepts_exact_unbudgeted_fact(tmp_path):
+    from cartremedy.verification import CatalogGoal, business_goal, infer_read_goal
+
+    storage = Storage(tmp_path / "catalog-facts.db")
+    retail = Retail(ROOT)
+    import json
+    records = [{"product_id": "AR-1301", "price": 42}, {"product_id": "AR-1304", "price": 29}]
+    history = [{"role": "tool", "tool_name": "find_products",
+                "content": json.dumps({"status": "ok", "data": {"products": records}})},
+               {"role": "assistant", "content": "AR-1301: $29; AR-1304: $42"}]
+    recommended = business_goal(CatalogGoal(kind="catalog", max_price_cents=5000), storage, retail, SHOPPER)
+    assert not asyncio.run(recommended(history))
+    history[-1]["content"] = "AR-1301: $42; AR-1304: $29"
+    assert asyncio.run(recommended(history))
+    exact = infer_read_goal("What is the current price of AR-1301?", SHOPPER, [])
+    assert exact is not None and exact.kind == "exact_catalog_fact"
+    verify = business_goal(exact, storage, retail, SHOPPER)
+    history[-1]["content"] = "AR-1301 is $42.00."
+    assert asyncio.run(verify(history))
+    assert not asyncio.run(verify(history[-1:]))
+    records[0]["price"] = 40
+    history[0]["content"] = json.dumps({"status": "ok", "data": {"products": records}})
+    assert not asyncio.run(verify(history))
+
+
+def test_exact_catalog_fact_matrix_variant_stock_missing_evidence_and_multi_claim(tmp_path):
+    from cartremedy.verification import ExactCatalogFactGoal, business_goal, infer_read_goal
+    import json
+
+    storage = Storage(tmp_path / "fact-matrix.db")
+    retail = Retail(ROOT)
+    variant = "AR-1008-12LB"
+    goal = infer_read_goal(f"What is the price and stock of {variant}?", SHOPPER, [])
+    assert isinstance(goal, ExactCatalogFactGoal) and goal.product_id == variant
+    assert set(goal.requested_fields) == {"price", "in_stock"}
+    verify = business_goal(goal, storage, retail, SHOPPER)
+    with storage.connection() as conn:
+        real = retail.product(conn, variant)
+    price = f"${real['price']:.2f}"
+    avail = "In stock" if real["in_stock"] else "Out of stock"
+    with storage.connection() as conn:
+        mother = retail.product(conn, "AR-1008")
+    variant_row = next(v for v in mother["variants"] if v["product_id"] == variant)
+    # Real get_product on a variant returns the mother root plus its variants list (upstream shape).
+    good_tool = {"role": "tool", "tool_name": "get_product", "content": json.dumps(
+        {"status": "ok", "data": {
+            "product_id": mother["product_id"], "title": mother["title"],
+            "price": mother["price"], "in_stock": mother["in_stock"],
+            "variants": [{"product_id": variant, "price": variant_row["price"], "in_stock": variant_row["in_stock"]}],
+        }})}
+    good_answer = {"role": "assistant", "content": f"{variant}: {price}, {avail}."}
+    assert asyncio.run(verify([good_tool, good_answer]))
+    # Wrong field value / wrong SKU / missing required field are unverified.
+    assert not asyncio.run(verify([good_tool, {"role": "assistant", "content": f"{variant}: {price}."}]))
+    assert not asyncio.run(verify([good_tool, {"role": "assistant", "content": "AR-1301: $1.00, In stock."}]))
+    # Missing tool evidence cannot be replaced by answer text alone.
+    assert not asyncio.run(verify([good_answer]))
+    # Tool evidence for another SKU cannot verify the requested target.
+    other_tool = {"role": "tool", "tool_name": "get_product", "content": json.dumps(
+        {"status": "ok", "data": {"product_id": "AR-1301", "title": "lamp", "price": 42, "in_stock": True, "variants": []}})}
+    assert not asyncio.run(verify([other_tool, good_answer]))
+    # Stale observed price (differs from current DB) is rejected even if answer matches DB.
+    stale_tool = {"role": "tool", "tool_name": "get_product", "content": json.dumps(
+        {"status": "ok", "data": {
+            "product_id": mother["product_id"], "title": mother["title"],
+            "price": mother["price"], "in_stock": mother["in_stock"],
+            "variants": [{"product_id": variant, "price": variant_row["price"] + 1,
+                          "in_stock": variant_row["in_stock"]}],
+        }})}
+    assert not asyncio.run(verify([stale_tool, good_answer]))
+    # Multi-SKU answer with one swapped/wrong displayed pair fails overall.
+    records = [{"product_id": "AR-1301", "price": 42, "in_stock": True},
+               {"product_id": "AR-1304", "price": 29, "in_stock": True}]
+    catalog_goal = infer_read_goal("Recommend in-stock products under $50 (show prices).", SHOPPER,
+                                   [__import__("cartremedy.runtime.state", fromlist=["Constraint"]).Constraint(
+                                       id="b", source_message_id="b", text="$50", kind="hard",
+                                       predicate={"usd_budget_cents": 5000})])
+    if catalog_goal is not None:
+        verify_catalog = business_goal(catalog_goal, storage, retail, SHOPPER)
+        tool = {"role": "tool", "tool_name": "recommend_products",
+                "content": json.dumps({"status": "ok", "data": {"products": records}})}
+        assert not asyncio.run(verify_catalog([tool, {"role": "assistant", "content": "AR-1301: $29; AR-1304: $42"}]))
+        assert asyncio.run(verify_catalog([tool, {"role": "assistant", "content": "AR-1301: $42; AR-1304: $29"}]))
+
+
+def test_exact_catalog_fact_matrix_variant_stock_missing_evidence_and_multi_claim(tmp_path):
+    from cartremedy.verification import ExactCatalogFactGoal, business_goal, infer_read_goal
+    import json
+
+    storage = Storage(tmp_path / "fact-matrix.db")
+    retail = Retail(ROOT)
+    variant = "AR-1008-12LB"
+    goal = infer_read_goal(f"What is the price and stock of {variant}?", SHOPPER, [])
+    assert isinstance(goal, ExactCatalogFactGoal) and goal.product_id == variant
+    assert set(goal.requested_fields) == {"price", "in_stock"}
+    verify = business_goal(goal, storage, retail, SHOPPER)
+    with storage.connection() as conn:
+        real = retail.product(conn, variant)
+    price = f"${real['price']:.2f}"
+    avail = "In stock" if real["in_stock"] else "Out of stock"
+    with storage.connection() as conn:
+        mother = retail.product(conn, "AR-1008")
+    variant_row = next(v for v in mother["variants"] if v["product_id"] == variant)
+    # Real get_product on a variant returns the mother root plus its variants list (upstream shape).
+    good_tool = {"role": "tool", "tool_name": "get_product", "content": json.dumps(
+        {"status": "ok", "data": {
+            "product_id": mother["product_id"], "title": mother["title"],
+            "price": mother["price"], "in_stock": mother["in_stock"],
+            "variants": [{"product_id": variant, "price": variant_row["price"], "in_stock": variant_row["in_stock"]}],
+        }})}
+    good_answer = {"role": "assistant", "content": f"{variant}: {price}, {avail}."}
+    assert asyncio.run(verify([good_tool, good_answer]))
+    # Wrong field value / wrong SKU / missing required field are unverified.
+    assert not asyncio.run(verify([good_tool, {"role": "assistant", "content": f"{variant}: {price}."}]))
+    assert not asyncio.run(verify([good_tool, {"role": "assistant", "content": "AR-1301: $1.00, In stock."}]))
+    # Missing tool evidence cannot be replaced by answer text alone.
+    assert not asyncio.run(verify([good_answer]))
+    # Tool evidence for another SKU cannot verify the requested target.
+    other_tool = {"role": "tool", "tool_name": "get_product", "content": json.dumps(
+        {"status": "ok", "data": {"product_id": "AR-1301", "title": "lamp", "price": 42, "in_stock": True, "variants": []}})}
+    assert not asyncio.run(verify([other_tool, good_answer]))
+    # Stale observed price (differs from current DB) is rejected even if answer matches DB.
+    stale_tool = {"role": "tool", "tool_name": "get_product", "content": json.dumps(
+        {"status": "ok", "data": {
+            "product_id": mother["product_id"], "title": mother["title"],
+            "price": mother["price"], "in_stock": mother["in_stock"],
+            "variants": [{"product_id": variant, "price": variant_row["price"] + 1,
+                          "in_stock": variant_row["in_stock"]}],
+        }})}
+    assert not asyncio.run(verify([stale_tool, good_answer]))
+    # Multi-SKU answer with one swapped/wrong displayed pair fails overall.
+    records = [{"product_id": "AR-1301", "price": 42, "in_stock": True},
+               {"product_id": "AR-1304", "price": 29, "in_stock": True}]
+    catalog_goal = infer_read_goal("Recommend in-stock products under $50 (show prices).", SHOPPER,
+                                   [__import__("cartremedy.runtime.state", fromlist=["Constraint"]).Constraint(
+                                       id="b", source_message_id="b", text="$50", kind="hard",
+                                       predicate={"usd_budget_cents": 5000})])
+    if catalog_goal is not None:
+        verify_catalog = business_goal(catalog_goal, storage, retail, SHOPPER)
+        tool = {"role": "tool", "tool_name": "recommend_products",
+                "content": json.dumps({"status": "ok", "data": {"products": records}})}
+        assert not asyncio.run(verify_catalog([tool, {"role": "assistant", "content": "AR-1301: $29; AR-1304: $42"}]))
+        assert asyncio.run(verify_catalog([tool, {"role": "assistant", "content": "AR-1301: $42; AR-1304: $29"}]))
+
+
+def test_catalog_recommendation_keeps_hard_budget_with_saved_preference(tmp_path):
+    import json
+
+    from fastapi.testclient import TestClient
+
+    from cartremedy.api import create_app
+    from cartremedy.runtime.provider import ModelResponse, ProposedCall
+
+    class ScriptedProvider:
+        def __init__(self):
+            self.requests = []
+
+        async def complete(self, request):
+            self.requests.append(request)
+            if len(self.requests) == 1:
+                # The preferred item is deliberately over the user's hard limit.
+                return ModelResponse(calls=[
+                    ProposedCall(name="find_products", arguments={"query": "AR-1301", "max_price_cents": 9999}),
+                    ProposedCall(name="find_products", arguments={"query": "AR-2009", "max_price_cents": 9999}),
+                ])
+            tools = [json.loads(item["content"]) for item in request.messages if item["role"] == "tool"]
+            assert tools[0]["data"]["products"] == []
+            assert [row["product_id"] for row in tools[1]["data"]["products"]] == ["AR-2009"]
+            return ModelResponse(content="AR-2009: $7.00")
+
+    storage = Storage(tmp_path / "preference-budget.db")
+    retail = Retail(ROOT)
+    provider = ScriptedProvider()
+    headers = {"Authorization": "Bearer buyer"}
+    with TestClient(create_app(storage, {"buyer": SHOPPER}, provider=provider, retail=retail)) as client:
+        preference = client.put("/retail/memory/preferred_item", headers=headers,
+                                json={"value": "AR-1301", "confirmed": True})
+        assert preference.status_code == 200
+        session = client.post("/sessions", headers=headers, json={"profile": "full"}).json()
+        reply = client.post(f"/sessions/{session['id']}/turns", headers=headers,
+                            json={"text": "Recommend in-stock products under $15 per item. Give SKU and price."})
+        assert reply.status_code == 201
+        assert reply.json()["result"]["status"] == "succeeded"
+        assert "preferred_item" in json.dumps(provider.requests[0].messages)
+        assert "Keep prices and stock claims" in json.dumps(provider.requests[0].messages)
+        assert "Start directly with the first SKU. Omit headings, introductions, and summaries." in json.dumps(provider.requests[-1].messages)
+        assert client.get("/retail/cart", headers=headers).json()["items"] == []

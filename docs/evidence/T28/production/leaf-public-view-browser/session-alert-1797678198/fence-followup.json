@@ -1,0 +1,110 @@
+{
+  "tag": "faaf0b3c",
+  "sku": "AR-1303",
+  "original_stock": 40,
+  "steps": [
+    {
+      "waiting_approval_idle_workers": [
+        {
+          "claimed": false,
+          "job_id": null,
+          "epoch": null,
+          "pid": 46034
+        },
+        {
+          "claimed": false,
+          "job_id": null,
+          "epoch": null,
+          "pid": 46035
+        }
+      ]
+    },
+    {
+      "race": {
+        "claimed": [
+          [
+            {
+              "claimed": true,
+              "job_id": "1d8bae4cfdab45e082dc57b0522fcfb2",
+              "epoch": 1,
+              "pid": 46054
+            },
+            {
+              "result": "succeeded",
+              "epoch": 1,
+              "pid": 46054
+            }
+          ]
+        ],
+        "idle": [
+          [
+            {
+              "claimed": false,
+              "job_id": null,
+              "epoch": null,
+              "pid": 46055
+            }
+          ]
+        ],
+        "stock": 41,
+        "receipts": 1,
+        "outbox": 1,
+        "job": {
+          "status": "succeeded",
+          "fencing_epoch": 1,
+          "attempt_count": 1
+        }
+      }
+    },
+    {
+      "duplicate_redelivery": {
+        "dup_job": "ed35814efcbb40aea7a50d8906002c78",
+        "result": "succeeded",
+        "receipts": 1,
+        "stock": 41
+      }
+    },
+    {
+      "crash_pre_commit_takeover": {
+        "claimed": {
+          "claimed": true,
+          "job_id": "13eb97b77e104a4e90c28505562b07f1",
+          "epoch": 2,
+          "pid": 46096
+        },
+        "after": {
+          "status": "succeeded",
+          "fencing_epoch": 2,
+          "attempt_count": 2
+        },
+        "receipts": 1,
+        "stock": 42
+      }
+    },
+    {
+      "stale_worker_fenced": {
+        "stale": {
+          "claimed": true,
+          "job_id": "52597cd52c5a4da29a85956208bbd282",
+          "epoch": 2,
+          "pid": 46164
+        },
+        "stale_result": "fenced_worker",
+        "fresh": "succeeded",
+        "receipts": 1,
+        "stock": 43
+      }
+    },
+    {
+      "cancel_before_effect": {
+        "status": "cancelling",
+        "job": "cancelled",
+        "receipts": 0
+      },
+      "cancel_committed": {
+        "status": 409,
+        "receipts": 1
+      }
+    }
+  ]
+}

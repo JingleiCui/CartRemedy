@@ -1,0 +1,14 @@
+{
+  "tag": "0cad00bd",
+  "checks": {
+    "shopping_raw_denied": true,
+    "debug_requires_demo_debug_operator_owner": true,
+    "safe_scoped_projections": true,
+    "fixture_gate": {
+      "sku": "AR-1001",
+      "stock_before": 27,
+      "stock_after": 26
+    },
+    "ops_operator_auth": true
+  }
+}

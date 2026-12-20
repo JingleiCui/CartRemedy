@@ -1,0 +1,15 @@
+.cache/cr_session_1797678004
+WARN `playwright==1.66.0` needs to be downloaded from a registry
+WARN playwright needs to be downloaded from a registry
+catalog_unit_budget_filters
+comparison_and_preference_removal
+approval_http
+approval_http
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_async_browser.py", line 85, in <module>
+    shopper_aftercare(shop, api, buyer, merchant)
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/browser.py", line 124, in shopper_aftercare
+    require(api.post(f"/merchant/fixtures/orders/{current}/delivery", headers=merchant_headers))
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/acceptance.py", line 24, in require
+    assert response.status_code == code, (response.status_code, response.text)
+AssertionError: (403, '{"detail":"operator_auth_required"}')

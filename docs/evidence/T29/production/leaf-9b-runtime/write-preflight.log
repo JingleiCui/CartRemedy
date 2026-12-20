@@ -1,0 +1,6 @@
+ready
+stock_before
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t05_3_mlx_pg_journey.py", line 51, in <module>
+    raise RuntimeError("resource gate active before submitting model turn")
+RuntimeError: resource gate active before submitting model turn

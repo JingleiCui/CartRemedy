@@ -1,0 +1,142 @@
+.F.                                                                      [100%]
+=================================== FAILURES ===================================
+___________ test_t23_6_l_b_task_view_partial_unknown_safe_and_scope ____________
+
+    def test_t23_6_l_b_task_view_partial_unknown_safe_and_scope():
+        storage = PostgresStorage(PG_TEST_URL)
+        retail = Retail(ROOT)
+        tag = uuid4().hex[:8]
+        actor = Principal(actor_id=f"view-m-{tag}", role="merchant", tenant_id=TENANT)
+        shopper = Principal(actor_id=f"view-s-{tag}", role="shopping", tenant_id=TENANT)
+        other = Principal(actor_id=f"view-o-{tag}", role="merchant", tenant_id=TENANT)
+        app = create_app(storage, {"m": actor, "s": shopper, "o": other}, retail=retail, embedded_worker=False)
+        client = TestClient(app)
+        mh = {"Authorization": "Bearer m"}
+        sh = {"Authorization": "Bearer s"}
+    
+        session = storage.create_session(shopper, "full")
+        task = storage.create_task(session.id, shopper)
+        question = ClarificationQuestion(id=uuid4().hex, intent_revision=1, missing_field="target_ref",
+                                         options=["AR-1301", "AR-1302"], prompt="Which product did you mean?")
+        task = storage.checkpoint(task.model_copy(update={
+            "status": "waiting_user", "pending_questions": [question], "intent_revision": 1,
+        }), shopper, uuid4().hex, "turn_started", {"text": "Find it under $20"})
+        secret = "SECRET-RAW-PROMPT-SENTINEL"
+        storage.append_event(task.id, shopper, uuid4().hex, "model_request", {"secret": secret, "html": "<script>alert(1)</script>"})
+        storage.append_event(task.id, shopper, uuid4().hex, "tool_call", {"call_id": "c1", "name": "get_product", "arguments": {"product_id": "AR-1301"}})
+        storage.append_event(task.id, shopper, uuid4().hex, "tool_result", {"call_id": "c1", "status": "ok",
+            "data": {"product_id": "AR-1301", "title": "<img src=x onerror=alert(1)>", "price": 1, "in_stock": True,
+                     "html_link": "javascript:alert(1)", "secret": secret}})
+        view = client.get(f"/tasks/{task.id}/view", headers=sh)
+        assert view.status_code == 200, view.text
+        body = view.json()
+        text = json.dumps(body)
+        assert secret not in text and "javascript:alert" not in text and "onerror" not in text
+        assert body["status"] == "waiting_user" and body["phase"] == "waiting_user"
+        assert body["questions"][0]["id"] == question.id and body["questions"][0]["options"] == ["AR-1301", "AR-1302"]
+        assert "next_actions" in body and body["last_event_seq"] > 0
+        product_cards = [r for r in body["results"] if r["type"] == "product"]
+        assert product_cards and product_cards[0]["stable_id"] == "AR-1301"
+        with storage.connection() as conn:
+            real_price = retail.product(conn, "AR-1301")["price"]
+        assert product_cards[0]["public_fields"]["price"] == real_price
+        # cross actor / cross tenant / wrong backend are 404
+        assert client.get(f"/tasks/{task.id}/view", headers={"Authorization": "Bearer o"}).status_code == 404
+        medusa = TestClient(create_app(storage, {"s": shopper}, retail=None, embedded_worker=False))
+        assert medusa.get(f"/tasks/{task.id}/view", headers=sh).status_code == 404
+    
+        # Real staged/approved restock receipt -> view; then represent remaining unverified goal (partial).
+        sess_m = storage.create_session(actor, "basic")
+        mtask = storage.create_task(sess_m.id, actor)
+        control = Controller(storage, retail.registry(), actor, mtask.id)
+        staged = asyncio.run(control.invoke(ToolCall(
+            call_id=uuid4().hex, name="manage_inventory",
+            arguments={"items": [{"listing_id": "AR-1303", "action": "restock", "quantity": 1}]},
+            task_id=mtask.id, revision=mtask.revision,
+        ), publish_for_host=True))
+        assert staged["status"] == "waiting_approval"
+        v_before = client.get(f"/tasks/{mtask.id}/view", headers=mh).json()
+        assert any(p["status"] == "pending" and p["id"] == staged["proposal_id"] for p in v_before["proposals"])
+        assert v_before["current_action_count"] == 1 and "revise" in v_before["next_actions"]
+        from cartremedy.worker import AgentWorker
+    
+        approval = client.post(f"/proposals/{staged['proposal_id']}/approve",
+                               headers=mh | {"Prefer": "respond-async"}, json={"digest": staged["digest"]})
+        assert approval.status_code == 202, approval.text
+        asyncio.run(AgentWorker(storage, None, retail.registry(), retail).run_once())
+        # Force a real applied receipt followed by remaining unverified goal state.
+        current = storage.get_task(mtask.id, actor)
+        storage.checkpoint(current.model_copy(update={"status": "partial"}), actor, uuid4().hex,
+                           "partial_remaining_goal", {"reason": "unverified_remaining"})
+        v_partial = client.get(f"/tasks/{mtask.id}/view", headers=mh).json()
+        assert v_partial["status"] == "partial" and v_partial["effect_status"] == "applied", v_partial
+        assert v_partial["proposals"][0]["receipt_ref"] is not None
+        assert any(r["type"] == "receipt" for r in v_partial["results"])
+        with storage.connection() as conn:
+            real_receipt = conn.execute("SELECT count(*) AS n FROM receipts WHERE proposal_id=?", (staged["proposal_id"],)).fetchone()["n"]
+        assert real_receipt == 1
+    
+        # Expired + effect_unknown + rejected views
+        now = datetime.now(UTC)
+        sid_seed = storage.create_session(actor, "basic")
+        expired = _seed_proposal(storage, sid_seed.id, actor, mode="expired")
+        unknown = _seed_proposal(storage, sid_seed.id, actor, mode="unknown_job")
+        rejected = _seed_proposal(storage, sid_seed.id, actor, mode="rejected")
+        for seeded, expect in ((expired, "expired"), (unknown, "effect_unknown"), (rejected, "rejected")):
+            v = client.get(f"/tasks/{seeded['task'].id}/view", headers=mh).json()
+            p = next(x for x in v["proposals"] if x["id"] == seeded["proposal_id"])
+            assert p["status"] == expect, (p, v)
+            if expect == "effect_unknown":
+                assert v["phase"] == "attention" and v["effect_status"] == "effect_unknown"
+                assert "continue" not in v["next_actions"] and "revise" not in v["next_actions"]
+    
+        # No-evidence fresh task: empty results and no unverified next action buttons.
+        empty_task = storage.create_task(sid_seed.id, actor)
+        v_empty = client.get(f"/tasks/{empty_task.id}/view", headers=mh).json()
+        assert v_empty["results"] == [] and v_empty["proposals"] == [] and v_empty["effect_status"] == "none"
+        assert v_empty["next_actions"] == []
+    
+        # Merchant analysis result card is allowlisted (columns/rows only), raw extra/secret omitted.
+        analysis_task = storage.create_task(sid_seed.id, actor)
+        analysis_task = storage.checkpoint(analysis_task.model_copy(update={"status": "running"}), actor,
+                                           uuid4().hex, "turn_started", {"text": "analyze stock"})
+        storage.append_event(analysis_task.id, actor, uuid4().hex, "tool_call",
+                             {"call_id": "an1", "name": "analyze_sales", "arguments": {"sql": "SELECT 1"}})
+        storage.append_event(analysis_task.id, actor, uuid4().hex, "tool_result", {
+            "call_id": "an1", "status": "ok", "data": {
+                "columns": ["category", "stock"], "rows": [["camping", 12]], "snapshot_version": 7,
+                "secret": secret, "html": "<script>x</script>",
+            }})
+        v_an = client.get(f"/tasks/{analysis_task.id}/view", headers=mh)
+        assert v_an.status_code == 200 and secret not in v_an.text and "<script>" not in v_an.text
+        an_cards = [r for r in v_an.json()["results"] if r["type"] == "analysis"]
+        assert an_cards and an_cards[0]["public_fields"]["columns"] == ["category", "stock"]
+        assert an_cards[0]["public_fields"]["rows"] == [["camping", 12]]
+        assert an_cards[0]["public_fields"]["snapshot_version"] == 7
+    
+        storage.append_event(analysis_task.id, actor, uuid4().hex, "tool_call",
+                             {"call_id": "an2", "name": "analyze_sales", "arguments": {"sql": "SELECT SUM(stock) FROM listings"}})
+        storage.append_event(analysis_task.id, actor, uuid4().hex, "tool_result", {
+            "call_id": "an2", "status": "ok", "data": {
+                "columns": ["total"], "rows": [[12]], "snapshot_version": 7, "secret": secret,
+            }})
+        second = client.get(f"/tasks/{analysis_task.id}/view", headers=mh)
+        assert second.status_code == 200 and secret not in second.text and "an2" not in second.text
+        reports = [r for r in second.json()["results"] if r["type"] == "analysis"]
+>       assert [row["public_fields"]["rows"] for row in reports] == [[["camping", 12]], [[12]]]
+E       AssertionError: assert [[[12]]] == [[['camping', 12]], [[12]]]
+E         
+E         At index 0 diff: [[12]] != [['camping', 12]]
+E         Right contains one more item: [[12]]
+E         Use -v to get more diff
+
+tests/test_t23_6_projections_safety_sse.py:369: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_t23_6_projections_safety_sse.py::test_t23_6_l_b_task_view_partial_unknown_safe_and_scope
+1 failed, 2 passed, 1 warning in 2.90s

@@ -1,0 +1,8 @@
+.cache/cr_session_1797740963
+WARN `playwright==1.66.0` needs to be downloaded from a registry
+WARN playwright needs to be downloaded from a registry
+budget_recommendation
+Traceback (most recent call last):
+  File "/Users/cuijinglei/PycharmProjects/CartRemedy/probes/t28_4_async_browser.py", line 418, in <module>
+    assert detail["status"] == "succeeded" and facts
+AssertionError

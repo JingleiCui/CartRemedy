@@ -57,6 +57,10 @@ def verify_live_profile_digest(profile: ModelProfile, live_metadata: dict) -> No
         raise ProviderError("model_version_mismatch")
     if profile.expected_digest and live_metadata.get("digest") != profile.expected_digest:
         raise ProviderError("model_version_mismatch")
+    if profile.ollama_version and live_metadata.get("version") != profile.ollama_version:
+        raise ProviderError("model_version_mismatch")
+    if profile.quantization and (live_metadata.get("details") or {}).get("quantization_level") != profile.quantization:
+        raise ProviderError("model_version_mismatch")
 
 
 class ModelProfileRegistry:
@@ -84,12 +88,18 @@ DEFAULT_MODEL_PROFILES = ModelProfileRegistry([
     ModelProfile(
         profile_id="qwen3.5-9b-8k",
         model_tag="qwen3.5:9b",
+        expected_digest="56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+        ollama_version="0.40.4",
+        quantization="Q4_K_M",
         context_window=8192,
         capabilities=ModelCapabilities(native_tool_calls=True, vision=True),
     ),
     ModelProfile(
         profile_id="qwen3.5-9b-16k",
         model_tag="qwen3.5:9b",
+        expected_digest="56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+        ollama_version="0.40.4",
+        quantization="Q4_K_M",
         context_window=16384,
         capabilities=ModelCapabilities(native_tool_calls=True, vision=True),
     ),

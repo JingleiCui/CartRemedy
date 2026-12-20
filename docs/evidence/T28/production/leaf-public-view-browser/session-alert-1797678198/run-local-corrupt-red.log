@@ -1,0 +1,51 @@
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+__________ test_stop_skips_corrupt_record_and_stops_verified_sibling ___________
+
+tmp_path = PosixPath('/private/var/folders/8y/3l0m259x2198l7jg2q1wtmvm0000gn/T/pytest-of-cuijinglei/pytest-429/test_stop_skips_corrupt_record0')
+
+    def test_stop_skips_corrupt_record_and_stops_verified_sibling(tmp_path):
+        import json
+        from pathlib import Path
+    
+        marker = "test-owned-worker"
+        log = tmp_path / f"worker-{marker}.log"
+        with log.open("w") as out:
+            proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], stdout=out)
+        try:
+            def ps(*args):
+                return subprocess.check_output(["ps", *args], text=True).strip()
+    
+            (tmp_path / "merchant.json").write_text('{"pid":')
+            (tmp_path / "worker.json").write_text(json.dumps({
+                "pid": proc.pid,
+                "run_id": marker,
+                "start": ps("-p", str(proc.pid), "-o", "lstart="),
+                "command": ps("-ww", "-p", str(proc.pid), "-o", "command="),
+                "cwd": str(Path.cwd().resolve()),
+            }))
+            result = subprocess.run(["bash", "scripts/run-local.sh", "stop"], timeout=8,
+                                    capture_output=True, text=True,
+                                    env={**os.environ, "CARTREMEDY_RUN_STATE_DIR": str(tmp_path)})
+>           assert result.returncode == 0, result.stderr
+E           AssertionError: Traceback (most recent call last):
+E               File "<stdin>", line 162, in <module>
+E               File "<stdin>", line 68, in stop
+E               File "<stdin>", line 60, in saved
+E               File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/json/__init__.py", line 346, in loads
+E                 return _default_decoder.decode(s)
+E                        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/json/decoder.py", line 337, in decode
+E                 obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+E                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/json/decoder.py", line 355, in raw_decode
+E                 raise JSONDecodeError("Expecting value", s, err.value) from None
+E             json.decoder.JSONDecodeError: Expecting value: line 1 column 8 (char 7)
+E             
+E           assert 1 == 0
+E            +  where 1 = CompletedProcess(args=['bash', 'scripts/run-local.sh', 'stop'], returncode=1, stdout='', stderr='Traceback (most recen..."Expecting value", s, err.value) from None\njson.decoder.JSONDecodeError: Expecting value: line 1 column 8 (char 7)\n').returncode
+
+tests/test_run_local.py:43: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_run_local.py::test_stop_skips_corrupt_record_and_stops_verified_sibling
+1 failed, 1 passed in 0.20s

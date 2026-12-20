@@ -1,0 +1,55 @@
+{
+  "tag": "400704d6",
+  "steps": [
+    {
+      "cas_race": [
+        409,
+        200
+      ],
+      "cart": {
+        "items": [
+          {
+            "product_id": "AR-1301",
+            "title": "ACME Fit 6mm Non-Slip Yoga Mat",
+            "price": 42.0,
+            "quantity": 2,
+            "image_url": null,
+            "option_values": {},
+            "variant_of": null
+          }
+        ],
+        "item_count": 2,
+        "subtotal": 84.0,
+        "subtotal_cents": 8400,
+        "currency": "USD",
+        "revision": 1,
+        "applied_revision": 1,
+        "replayed": false
+      }
+    },
+    {
+      "replay_after_tab_change": {
+        "applied_revision": 2,
+        "revision": 3,
+        "quantity": 5
+      }
+    },
+    {
+      "remove": [
+        {
+          "product_id": "AR-1301",
+          "title": "ACME Fit 6mm Non-Slip Yoga Mat",
+          "price": 42.0,
+          "quantity": 2,
+          "image_url": null,
+          "option_values": {},
+          "variant_of": null
+        }
+      ],
+      "isolation": {
+        "a_has_AR1301": 2,
+        "b_qty": 1
+      }
+    }
+  ]
+}

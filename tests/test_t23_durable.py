@@ -148,8 +148,10 @@ def test_pg_turn_submission_rollback_and_cancel_fence(monkeypatch):
         pytest.skip("Requires a dedicated migrated PostgreSQL test database")
     storage = PostgresStorage(dsn)
     queue = PgJobQueue(storage)
-    session = storage.create_session(SHOPPER, "basic")
-    initial = storage.create_task(session.id, SHOPPER)
+    # claim_next is a global queue read; isolate this test's tenant from other tests' residual ready jobs
+    shopper = Principal(actor_id="alice", role="shopping", tenant_id=f"t23-durable-{uuid4().hex[:8]}")
+    session = storage.create_session(shopper, "basic")
+    initial = storage.create_task(session.id, shopper)
     running = initial.model_copy(update={"status": "running"})
     with monkeypatch.context() as failure:
         def abort(*args):
@@ -157,18 +159,22 @@ def test_pg_turn_submission_rollback_and_cancel_fence(monkeypatch):
 
         failure.setattr(queue, "_enqueue", abort)
         with pytest.raises(RuntimeError, match="interrupted"):
-            queue.start_turn(running, SHOPPER, uuid4().hex, {"text": "test"}, {"text": "test"})
-    assert storage.get_task(initial.id, SHOPPER).status == "created"
-    assert storage.trace(initial.id, SHOPPER) == []
-    task, job_id = queue.start_turn(running, SHOPPER, uuid4().hex, {"text": "test"}, {"text": "test"})
-    assert queue.get_job(job_id)["input_json"] == '{"text": "test"}'
-    job = queue.claim_next("r1-test")
-    assert job.job_id == job_id
-    assert queue.cancel_task_jobs(task.id, SHOPPER) == "cancelling"
-    with pytest.raises(Conflict, match="fenced_worker"):
-        queue.fenced_checkpoint(job, task.model_copy(update={"status": "succeeded"}), SHOPPER,
-                                uuid4().hex, "turn_complete", {})
-    assert storage.get_task(task.id, SHOPPER).status == "cancelled"
+            queue.start_turn(running, shopper, uuid4().hex, {"text": "test"}, {"kind": "turn", "text": "test"})
+    assert storage.get_task(initial.id, shopper).status == "created"
+    assert storage.trace(initial.id, shopper) == []
+    task, job_id = queue.start_turn(running, shopper, uuid4().hex, {"text": "test"}, {"kind": "turn", "text": "test"})
+    assert queue.get_job(job_id)["input_json"] == '{"kind": "turn", "text": "test"}'
+    # claim_next is a global queue read; park other tests' residual claimable jobs for this assertion
+    from pg_queue_isolation import isolated_global_queue
+
+    with isolated_global_queue(storage, keep_tenant=shopper.tenant_id):
+        job = queue.claim_next("r1-test")
+        assert job.job_id == job_id
+        assert queue.cancel_task_jobs(task.id, shopper) == "cancelling"
+        with pytest.raises(Conflict, match="fenced_worker"):
+            queue.fenced_checkpoint(job, task.model_copy(update={"status": "succeeded"}), shopper,
+                                    uuid4().hex, "turn_complete", {})
+    assert storage.get_task(task.id, shopper).status == "cancelled"
 
 
 def test_worker_heartbeat_error_cancels_active_inference():

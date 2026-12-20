@@ -120,7 +120,9 @@ async def run_isolated_case(case: dict, *, strategy: str, trial: int, profile_id
                     (actor.actor_id, json.dumps({"delivered_at": FIXED_VIRTUAL_DATE})),
                 )
                 if case["fixture"].get("aftercare_oos"):
-                    retail._stock_change(iconn, istore, imerchant, "AR-1008-15LB", 0)
+                    replacement_sku = "AR-1008-15LB"
+                    stock = imerchant._state_row(replacement_sku)["stock"]
+                    retail._stock_change(iconn, istore, imerchant, replacement_sku, -stock)
         session = isolated.create_session(actor, "full")
         task = isolated.create_task(session.id, actor)
         goal_id = uuid4().hex

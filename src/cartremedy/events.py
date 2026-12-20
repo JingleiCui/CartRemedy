@@ -8,6 +8,9 @@ from cartremedy.governance import Rejected, canonical
 
 
 def persist_event(conn, kind, product_id, body, event_id=None):
+    from cartremedy.adapters.commerce import lock_retail_write
+
+    lock_retail_write(conn)
     key = event_id or uuid4().hex
     payload = canonical(body)
     prior = conn.execute("SELECT kind, product_id, payload FROM business_events WHERE id=?", (key,)).fetchone()
@@ -34,18 +37,56 @@ class RetailEvents:
         return persist_event(conn, kind, product["product_id"],
                              {"price_cents": cents(product["price"]), "in_stock": product["in_stock"]}, event_id)
 
-    def subscribe(self, principal, product_id, condition, max_cents):
+    def subscribe(self, principal, product_id, condition, max_cents, *, idempotency_key=None):
+        from cartremedy.adapters.commerce import cents, lock_retail_write
+        from cartremedy.runtime_control import canonical_digest, check_turn_submission_idempotency
+        from cartremedy.storage import Conflict
+
         self.retail._scope(principal, "shopping")
-        if condition not in {"stock", "price"} or condition == "price" and (max_cents is None or max_cents < 0):
+        if (
+            condition not in {"stock", "price"}
+            or condition == "price" and (max_cents is None or max_cents < 0)
+            or condition == "stock" and max_cents is not None
+        ):
             raise Rejected("invalid_condition")
         with self.storage.connection(write=True) as conn:
+            lock_retail_write(conn)
+            keyed = idempotency_key is not None and getattr(conn, "dialect", None) == "postgresql"
+            namespace = f"subscription:retail:{principal.role}"
+            digest = canonical_digest({"product_id": product_id, "condition": condition, "max_cents": max_cents})
+            if keyed:
+                try:
+                    existing = check_turn_submission_idempotency(
+                        conn, tenant_id=principal.tenant_id, actor_id=principal.actor_id,
+                        session_id=namespace, idempotency_key=idempotency_key, request_digest=digest,
+                    )
+                except Conflict as exc:
+                    raise Rejected(str(exc)) from exc
+                if existing is not None:
+                    return existing
             product = self.retail.product(conn, product_id)
             if product is None:
                 raise Rejected("not_found")
-            last_seq = conn.execute("SELECT COALESCE(MAX(seq), 0) FROM business_events").fetchone()[0]
-            subscription_id = uuid4().hex
-            conn.execute("INSERT INTO subscriptions VALUES (?,?,?,?,?,?,1,0)",
-                         (subscription_id, principal.actor_id, product["product_id"], condition, max_cents, last_seq))
+            active = conn.execute(
+                "SELECT id FROM subscriptions WHERE owner=? AND product_id=? AND condition=? "
+                "AND (max_cents=? OR (max_cents IS NULL AND CAST(? AS INTEGER) IS NULL)) AND active=1 ORDER BY id LIMIT 1",
+                (principal.actor_id, product["product_id"], condition, max_cents, max_cents),
+            ).fetchone()
+            if active is not None:
+                subscription_id = active["id"]
+            else:
+                last_seq = conn.execute("SELECT COALESCE(MAX(seq), 0) FROM business_events").fetchone()[0]
+                matched = product["in_stock"] if condition == "stock" else cents(product["price"]) <= max_cents
+                subscription_id = uuid4().hex
+                conn.execute("INSERT INTO subscriptions VALUES (?,?,?,?,?,?,1,?)",
+                             (subscription_id, principal.actor_id, product["product_id"], condition,
+                              max_cents, last_seq, int(matched)))
+            if keyed:
+                conn.execute(
+                    "INSERT INTO turn_submissions(tenant_id, actor_id, session_id, idempotency_key, request_digest, task_id) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (principal.tenant_id, principal.actor_id, namespace, idempotency_key, digest, subscription_id),
+                )
         return subscription_id
 
     def _owned(self, table, principal):
@@ -58,19 +99,45 @@ class RetailEvents:
         return self._owned("subscriptions", principal)
 
     def notifications(self, principal):
-        return self._owned("notifications", principal)
+        self.retail._scope(principal, "shopping")
+        with self.storage.connection() as conn:
+            rows = conn.execute(
+                "SELECT n.id, n.subscription_id, n.business_event_id, n.product_id, n.payload, "
+                "e.created_at FROM notifications n LEFT JOIN business_events e ON e.id = n.business_event_id "
+                "WHERE n.owner = ? ORDER BY n.id", (principal.actor_id,),
+            ).fetchall()
+        out = []
+        for row in rows:
+            try:
+                payload = json.loads(row["payload"])
+            except (TypeError, ValueError):
+                payload = {}
+            out.append({
+                "id": row["id"], "subscription_id": row["subscription_id"],
+                "event_id": row["business_event_id"], "product_id": row["product_id"],
+                "payload": payload, "created_at": row["created_at"],
+            })
+        return out
 
     def cancel(self, principal, subscription_id):
         self.retail._scope(principal, "shopping")
         with self.storage.connection(write=True) as conn:
-            result = conn.execute("UPDATE subscriptions SET active=0 WHERE id=? AND owner=? AND active=1",
-                                  (subscription_id, principal.actor_id))
-            return result.rowcount == 1
+            row_lock = " FOR UPDATE" if getattr(conn, "dialect", None) == "postgresql" else ""
+            subscription = conn.execute(
+                "SELECT active FROM subscriptions WHERE id=? AND owner=?" + row_lock,
+                (subscription_id, principal.actor_id),
+            ).fetchone()
+            if subscription is None:
+                return False
+            if subscription["active"]:
+                conn.execute("UPDATE subscriptions SET active=0 WHERE id=?", (subscription_id,))
+            return True
 
     def consume(self):
         created = 0
         with self.storage.connection(write=True) as conn:
-            active = conn.execute("SELECT * FROM subscriptions WHERE active = 1").fetchall()
+            row_lock = " FOR UPDATE SKIP LOCKED" if getattr(conn, "dialect", None) == "postgresql" else ""
+            active = conn.execute("SELECT * FROM subscriptions WHERE active=1 ORDER BY id" + row_lock).fetchall()
             for subscription in active:
                 events = conn.execute(
                     "SELECT * FROM business_events WHERE seq > ? AND product_id = ? ORDER BY seq",
@@ -94,10 +161,13 @@ class RetailEvents:
         return created
 
     def simulate_shortage(self, principal, product_id, stock):
+        from cartremedy.adapters.commerce import lock_retail_write
+
         self.retail._scope(principal, "merchant")
         if not 0 <= stock <= 1000:
             raise Rejected("invalid_stock")
         with self.storage.connection(write=True) as conn:
+            lock_retail_write(conn)
             store, merchant = self.retail.snapshot(conn)
             product = store.product(product_id)
             if product is None or product.has_options:
@@ -112,9 +182,18 @@ class RetailEvents:
     def incidents(self, principal):
         self.retail._scope(principal, "merchant")
         with self.storage.connection() as conn:
-            return [dict(row) for row in conn.execute(
+            rows = conn.execute(
                 "SELECT id, product_id, created_at FROM business_events WHERE kind='inventory_shortage' ORDER BY seq DESC"
-            )]
+            ).fetchall()
+            if not rows:
+                return []
+            snapshot = self.retail.snapshot(conn)
+            by_sku = {}
+            for row in rows:
+                sku = row["product_id"]
+                if sku not in by_sku:
+                    by_sku[sku] = self._incident_view(conn, self.retail, row, snapshot)["resolution"]
+            return [dict(row) | {"resolution": by_sku[row["product_id"]]} for row in rows]
 
     def investigate(self, principal, incident_id):
         with self.storage.connection() as conn:
@@ -133,7 +212,11 @@ class RetailEvents:
             ).fetchone()
         if not event:
             raise Rejected("not_found")
-        store, merchant = retail.snapshot(conn)
+        return RetailEvents._incident_view(conn, retail, event, retail.snapshot(conn))
+
+    @staticmethod
+    def _incident_view(conn, retail, event, snapshot):
+        store, merchant = snapshot
         sku = event["product_id"]
         stock = merchant._state_row(sku)["stock"]
         affected = []

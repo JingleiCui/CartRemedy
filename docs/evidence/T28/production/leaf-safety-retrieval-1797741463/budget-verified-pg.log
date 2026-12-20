@@ -1,0 +1,19 @@
+BEGIN
+                id                |  status   |                                                                                 budget                                                                                 
+----------------------------------+-----------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 2314529ab6a949dcb52bd05b008ee5a3 | succeeded | {"tools": 2, "rounds": 4, "max_tools": 20, "max_rounds": 12, "max_seconds": 599.9703506659716, "input_tokens": 8307, "output_tokens": 323, "max_output_tokens": 12288}
+(1 row)
+
+ seq |     type     |                                                                                                              payload                                                                                                              
+-----+--------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  13 | tool_call    | {"name": "find_products", "call_id": "2314529ab6a949dcb52bd05b008ee5a3:1:2:0", "task_id": "2314529ab6a949dcb52bd05b008ee5a3", "revision": 1, "arguments": {"query": "household", "in_stock_only": true, "max_price_cents": 1499}}
+  19 | tool_call    | {"name": "recommend_products", "call_id": "2314529ab6a949dcb52bd05b008ee5a3:1:3:0", "task_id": "2314529ab6a949dcb52bd05b008ee5a3", "revision": 1, "arguments": {"query": "household", "max_price_cents": 1499}}
+  25 | verification | {"kind": "catalog", "passed": true, "goal_id": "f8e0084ef3814a968d53c022cf19b0a8"}
+(3 rows)
+
+ receipts | proposals | cart_lines | orders 
+----------+-----------+------------+--------
+        0 |         0 |          0 |      0
+(1 row)
+
+COMMIT

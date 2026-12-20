@@ -1,0 +1,82 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________________ test_permission_separation_attack_matrix ___________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x107c39b50>
+
+    def test_permission_separation_attack_matrix(monkeypatch):
+        monkeypatch.setenv("CARTREMEDY_OPERATOR_TOKEN", OP_TOKEN)
+        for key in ("CARTREMEDY_DEMO_MODE", "CARTREMEDY_LOCAL_DEBUG", "CARTREMEDY_SANDBOX_FIXTURES"):
+            monkeypatch.delenv(key, raising=False)
+        storage = PostgresStorage(PG_TEST_URL)
+        retail = Retail(ROOT)
+        tag = uuid4().hex[:8]
+        shopper = Principal(actor_id=f"perm-s-{tag}", role="shopping", tenant_id=TENANT)
+        shopper2 = Principal(actor_id=f"perm-s2-{tag}", role="shopping", tenant_id=TENANT)
+        merchant = Principal(actor_id=f"perm-m-{tag}", role="merchant", tenant_id=TENANT)
+        merchant2 = Principal(actor_id=f"perm-m2-{tag}", role="merchant", tenant_id=TENANT)
+        alien = Principal(actor_id=f"perm-x-{tag}", role="shopping", tenant_id="tenant-beta")
+        alien_m = Principal(actor_id=f"perm-xm-{tag}", role="merchant", tenant_id="tenant-beta")
+        tokens = {"s": shopper, "s2": shopper2, "m": merchant, "m2": merchant2, "x": alien, "xm": alien_m}
+        app = create_app(storage, tokens, retail=retail, embedded_worker=False)
+        client = TestClient(app)
+        H = lambda t: {"Authorization": f"Bearer {t}"}
+        evidence = {"tag": tag, "checks": {}}
+    
+        # Build real scoped session/task/event with private sentinel and evidence call_id.
+        app2 = create_app(storage, tokens, retail=retail, embedded_worker=False)
+        c2 = TestClient(app2)
+        sid = client.post("/sessions", headers=H("s"), json={"profile": "full"}).json()["id"]
+        from cartremedy.storage.postgres import PostgresStorage as PS
+        task = storage.create_task(sid, shopper)
+        from cartremedy.runtime.state import TaskState
+        task = storage.checkpoint(task.model_copy(update={"status": "running"}), shopper, uuid4().hex,
+                                  "turn_started", {"text": "where is my lamp"})
+        private = "PERM-PRIVATE-TRACE-SENTINEL"
+        storage.append_event(task.id, shopper, uuid4().hex, "tool_call", {"call_id": "perm-call-1", "name": "get_product",
+                                                                         "arguments": {"product_id": "AR-1301", "secret": private}})
+        storage.append_event(task.id, shopper, uuid4().hex, "tool_result", {"call_id": "perm-call-1", "status": "ok",
+            "data": {"product_id": "AR-1301", "secret": private}})
+        msid = storage.create_session(merchant, "basic")
+        mtask = storage.create_task(msid.id, merchant)
+        storage.append_event(mtask.id, merchant, uuid4().hex, "tool_call", {"call_id": "m-call-1", "name": "get_overview"})
+    
+        # 1. Normal shopping token never receives raw debug payloads.
+        for path in (f"/lab/traces/{task.id}", f"/lab/traces/{task.id}/evidence/perm-call-1",
+                     f"/lab/traces/{task.id}/summary", f"/lab/traces/{task.id}/inspect", "/lab/traces",
+                     "/lab/fixtures", "/lab/experiments", "/lab/candidates", "/lab/diagnostics"):
+            r = client.get(path, headers=H("s"))
+            assert r.status_code == 403, (path, r.status_code, r.text)
+            assert private not in r.text
+        for path in (f"/lab/traces/{task.id}/replay", f"/lab/traces/{task.id}/extract-case", f"/lab/traces/{task.id}/fork"):
+            r = client.post(path, headers=H("s"), json={})
+            assert r.status_code == 403, (path, r.status_code, r.text)
+            assert private not in r.text
+        r_debug = client.get(f"/sessions/{sid}/events?view=debug", headers=H("s"))
+        assert r_debug.status_code == 403 and private not in r_debug.text
+        r_pub = client.get(f"/sessions/{sid}/events", headers=H("s"))
+        assert r_pub.status_code == 200 and private not in r_pub.text
+        assert all(item["type"] == "task_changed" and "payload" not in item for item in r_pub.json())
+        evidence["checks"]["shopping_raw_denied"] = True
+    
+        # 2. Operator token alone/misconfig never opens shopper raw data; explicit local debug+operator+owner works.
+        assert client.get(f"/lab/traces/{task.id}", headers=H("s") | {"X-Operator-Token": OP_TOKEN}).status_code == 403
+        monkeypatch.setenv("CARTREMEDY_DEMO_MODE", "1")
+        monkeypatch.setenv("CARTREMEDY_LOCAL_DEBUG", "1")
+        assert client.get(f"/lab/traces/{task.id}", headers=H("s") | {"X-Operator-Token": "wrong"}).status_code == 403
+        remote = TestClient(app, client=("192.0.2.10", 53412))
+        denied = remote.get(f"/lab/traces/{task.id}", headers=H("s") | {"X-Operator-Token": OP_TOKEN})
+>       assert denied.status_code == 403 and private not in denied.text
+E       assert (200 == 403)
+E        +  where 200 = <Response [200 OK]>.status_code
+
+tests/test_t12_4_l_b_permission_separation.py:90: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/cuijinglei/PycharmProjects/CartRemedy/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_t12_4_l_b_permission_separation.py::test_permission_separation_attack_matrix
+1 failed, 1 warning in 1.73s

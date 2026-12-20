@@ -136,3 +136,14 @@ def test_single_chunk_exact_lexical_match_is_retrievable(tmp_path):
     assert outcome["chunks"][0]["doc_id"] == "policy"
     unrelated = asyncio.run(kb.query(MERCHANT, "galaxy", mode="bm25"))
     assert unrelated["status"] == "no_evidence"
+
+
+def test_bm25_exact_phrase_with_two_visible_documents(tmp_path):
+    kb = KnowledgeBase(Storage(tmp_path / "two-documents.db"), embed_fn=fake_embed)
+    asyncio.run(kb.ingest(MERCHANT, doc_id="policy-note", content="A separate policy note on refunds."))
+    asyncio.run(kb.ingest(MERCHANT, doc_id="returns", content="Amber kettle return window is 23 days."))
+
+    result = asyncio.run(kb.query(MERCHANT, "amber kettle return window", mode="bm25"))
+    assert [chunk["doc_id"] for chunk in result["chunks"]] == ["returns"]
+    mismatched = asyncio.run(kb.query(MERCHANT, "amber blender warranty", mode="bm25"))
+    assert mismatched["status"] == "no_evidence"
