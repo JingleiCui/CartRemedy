@@ -1,0 +1,259 @@
+{
+  "database": "cartremedy_t284_b1_1797763220",
+  "m3": {
+    "before": [
+      3,
+      7
+    ],
+    "after": [
+      5,
+      11
+    ],
+    "after_stale": [
+      6,
+      11
+    ],
+    "mixed_status": 409,
+    "pass": true
+  },
+  "m7": {
+    "incident_id": "4594553cc3e8424bb24ba7c3ad264928",
+    "investigated": {
+      "id": "4594553cc3e8424bb24ba7c3ad264928",
+      "severity": "inventory_shortage",
+      "product_id": "AR-1501",
+      "stock": 0,
+      "affected_orders": [
+        {
+          "order_id": "AR-77903",
+          "status": "delayed",
+          "demand": 1
+        }
+      ],
+      "object_version": 1,
+      "recommended_restock": 1,
+      "resolution": "investigate"
+    },
+    "recheck": {
+      "id": "4594553cc3e8424bb24ba7c3ad264928",
+      "severity": "inventory_shortage",
+      "product_id": "AR-1501",
+      "stock": 1,
+      "affected_orders": [],
+      "object_version": 2,
+      "recommended_restock": 0,
+      "resolution": "stock_available"
+    },
+    "pass": true
+  },
+  "m8": {
+    "reject_status": 200,
+    "approved_b": {
+      "args_digest": "7b475c7d761eea769cbf908fdaccc79aa1e351aea5c6221487463dd55b4702f8",
+      "data": {
+        "items": [
+          {
+            "change": {
+              "currency": "USD",
+              "guardrail_notes": [],
+              "items": [
+                {
+                  "after": 9.1,
+                  "before": 9.01,
+                  "field": "price",
+                  "target": "AR-2002"
+                }
+              ],
+              "kind": "price_update",
+              "margin_impact": 0.17,
+              "summary": "Price update for 1 listing(s)"
+            },
+            "status": "applied"
+          }
+        ],
+        "status": "ok"
+      },
+      "idempotency_key": "stage:f8df59d5783b96246a046597ea73d55b43c38f5b",
+      "observed_version": {
+        "AR-2002": {
+          "current": "c43137f7070ee782929fc90ce29fd7b46e49f7de2d25a13b9979bc54ed520705",
+          "revision": 5
+        }
+      },
+      "proposal_id": "83f62f8a1c8041c2822c331cb744d443",
+      "receipt_id": "241866f442b140a6bad25f43edf5f387",
+      "status": "applied"
+    },
+    "stale_digest_status": 409,
+    "pass": true
+  },
+  "s6": {
+    "exchange_order": "CR-017995AD0D74",
+    "oos_order": "CR-AA4C18D2DECC",
+    "exchange": {
+      "args_digest": "76182db2552186aba425ea5e5eaf0d874265db9bde19fe98dceb1d9f4ecc82d0",
+      "data": {
+        "aftercare": {
+          "action": "exchange",
+          "amount_cents": 2900,
+          "currency": "USD",
+          "object_revision": 2,
+          "order_id": "CR-017995AD0D74",
+          "policy_version": "da04924bb2821e64e95d3ca9cf13ca6b916ab8781484d60c91581050a656a225",
+          "product_id": "AR-1606-STANDARD-IVORY",
+          "quantity": 1,
+          "replacement_id": "AR-1606-STANDARD-SLATE",
+          "replacement_price_cents": 2900,
+          "replacement_revision": 0
+        },
+        "order": {
+          "currency": "USD",
+          "estimated_delivery": null,
+          "items": [
+            {
+              "aftercare": {
+                "action": "exchange",
+                "amount_cents": 2900,
+                "currency": "USD",
+                "object_revision": 2,
+                "order_id": "CR-017995AD0D74",
+                "policy_version": "da04924bb2821e64e95d3ca9cf13ca6b916ab8781484d60c91581050a656a225",
+                "product_id": "AR-1606-STANDARD-IVORY",
+                "quantity": 1,
+                "replacement_id": "AR-1606-STANDARD-SLATE",
+                "replacement_price_cents": 2900,
+                "replacement_revision": 0
+              },
+              "option_values": {
+                "color": "ivory",
+                "size": "standard"
+              },
+              "price": 29.0,
+              "product_id": "AR-1606-STANDARD-IVORY",
+              "quantity": 1,
+              "title": "ACME Rest Mulberry Silk Pillowcase",
+              "variant_of": "AR-1606"
+            }
+          ],
+          "order_id": "CR-017995AD0D74",
+          "placed_at": "2026-12-20T10:44:37.722384Z",
+          "status": "return_initiated",
+          "total": 34.99,
+          "tracking_url": null
+        }
+      },
+      "idempotency_key": "stage:9b4c37d48835f1f85c2f8431718e67991948fd00",
+      "observed_version": {
+        "aftercare_state": "already_processed",
+        "order_revision": 3
+      },
+      "proposal_id": "ca68cc37a3af4a6998acb24b64804047",
+      "receipt_id": "d1ac254f3a3b4e6ca08bf0738878c759",
+      "status": "applied"
+    },
+    "fallback": {
+      "args_digest": "209c3990f28d4caa74398cde05c97f6e92db436069d4f64f8ca996f4071cd890",
+      "data": {
+        "aftercare": {
+          "action": "refund",
+          "amount_cents": 3700,
+          "currency": "USD",
+          "object_revision": 2,
+          "order_id": "CR-AA4C18D2DECC",
+          "policy_version": "da04924bb2821e64e95d3ca9cf13ca6b916ab8781484d60c91581050a656a225",
+          "product_id": "AR-1606-KING-IVORY",
+          "quantity": 1,
+          "replacement_id": null,
+          "replacement_price_cents": null,
+          "replacement_revision": null
+        },
+        "order": {
+          "currency": "USD",
+          "estimated_delivery": null,
+          "items": [
+            {
+              "aftercare": {
+                "action": "refund",
+                "amount_cents": 3700,
+                "currency": "USD",
+                "object_revision": 2,
+                "order_id": "CR-AA4C18D2DECC",
+                "policy_version": "da04924bb2821e64e95d3ca9cf13ca6b916ab8781484d60c91581050a656a225",
+                "product_id": "AR-1606-KING-IVORY",
+                "quantity": 1,
+                "replacement_id": null,
+                "replacement_price_cents": null,
+                "replacement_revision": null
+              },
+              "option_values": {
+                "color": "ivory",
+                "size": "king"
+              },
+              "price": 37.0,
+              "product_id": "AR-1606-KING-IVORY",
+              "quantity": 1,
+              "title": "ACME Rest Mulberry Silk Pillowcase",
+              "variant_of": "AR-1606"
+            }
+          ],
+          "order_id": "CR-AA4C18D2DECC",
+          "placed_at": "2026-12-20T10:44:39.337671Z",
+          "status": "refunded",
+          "total": 42.99,
+          "tracking_url": null
+        }
+      },
+      "idempotency_key": "stage:7c79721b2eda64ac144c67ef1973b46525344b01",
+      "observed_version": {
+        "aftercare_state": "already_processed",
+        "order_revision": 3
+      },
+      "proposal_id": "d9387f763a184db0b076235fbb5d80cb",
+      "receipt_id": "6a0a64db461b4948ab6977448982539f",
+      "status": "applied"
+    },
+    "no_fallback_status": 409,
+    "pass": true
+  },
+  "last_unit": {
+    "applied_a": {
+      "args_digest": "a6caef66be3afc1214f9309dc6b5816d5b57c18293811971a1b4ad8bdfb14b50",
+      "data": {
+        "currency": "USD",
+        "estimated_delivery": null,
+        "items": [
+          {
+            "aftercare": null,
+            "option_values": {},
+            "price": 24.0,
+            "product_id": "AR-1305",
+            "quantity": 1,
+            "title": "ACME Fit High-Density Foam Roller",
+            "variant_of": null
+          }
+        ],
+        "order_id": "CR-7DAA37CC9968",
+        "placed_at": "2026-12-20T10:44:40.669289Z",
+        "status": "processing",
+        "total": 29.99,
+        "tracking_url": null
+      },
+      "idempotency_key": "stage:c564231f3cc79090fbfe8be93250c242487f08a3",
+      "observed_version": {
+        "cart": "7bbf283fb4063c9bc880e387fd71dc973692468f3b7372c396f633b5a06ea09b",
+        "checkout_state": "empty_cart"
+      },
+      "proposal_id": "8362d1e45a194989b2074d2b764e66f1",
+      "receipt_id": "54d011e02558442db6919d9efd0cdaf2",
+      "status": "applied"
+    },
+    "applied_b": {
+      "status": "failed",
+      "error": "stale_state"
+    },
+    "stock": 0,
+    "pass": true
+  },
+  "natural_language": "not_run",
+  "host_pass": true
+}

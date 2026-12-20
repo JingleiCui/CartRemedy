@@ -44,3 +44,10 @@
 
 - 历史 SQLite lite 15/15 验收记录完整保留（见 [journeys.json](journeys.json)、[T18](../T18/README.md)、[T21](../T21/eval.json)、[T22](../T22/eval.json)、[T26](../T26/fork-eval.json)）。
 - 正式 PostgreSQL 17 + pgvector 0.8.7（15/15 Retail）与真实 Medusa v2.18.0 独立后端双端读写均已通过本地 `qwen3.5:9b` 真模型独立验收，73 项离线安全回归通过。
+
+## 2026-12-20 当前产品门（不改写上方历史表）
+
+- A1 联合评分离线重评：[leaf-s02-s03-joint-score-1797763120](production/leaf-s02-s03-joint-score-1797763120/)
+- A2 当前目标离线定位：[leaf-s03-goal-a2-1797763147](production/leaf-s03-goal-a2-1797763147/)
+- B1 同库 host 关联与剩余异常：[leaf-b1-cross-end-1797763220](production/leaf-b1-cross-end-1797763220/)
+- 当前矩阵仍为 13 unscored、S3 not_run、M6 unsupported，不记新 15/15。[scene-matrix-remaining.jsonl](production/leaf-b1-cross-end-1797763220/scene-matrix-remaining.jsonl)

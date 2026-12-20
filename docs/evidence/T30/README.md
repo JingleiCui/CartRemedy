@@ -33,3 +33,8 @@
 ## 唯一剩余阻塞（非技术项）
 
 - 实际 `git commit`、`git push` 与公开发布/Release 尚未获权利人单独授权，因此 T15 与 T30 保持 `Blocked`，未执行提交或公开推送。
+
+## 2026-12-20 受影响回归
+
+- 干净默认回归、隔离 PG 回归、污染/失败保留日志与历史 SHA：[leaf-affected-regression-1797763915](production/leaf-affected-regression-1797763915/)
+- T30.3 仍 Verifying：安全联合门、15 场景自然语言门和正式模型评测未过。

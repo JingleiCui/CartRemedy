@@ -517,6 +517,8 @@ class Controller:
             arguments = body["arguments"]
             if not self.registry.valid(tool.name, arguments):
                 raise Rejected("invalid_schema")
+            if prior["status"] == "approved" and not tool.remote:
+                raise Rejected("effect_unknown")
             prior_intent = None
             if tool.remote:
                 for row in conn.execute(

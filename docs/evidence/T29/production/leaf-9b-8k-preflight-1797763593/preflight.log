@@ -1,0 +1,11 @@
+preflight 1797763593
+Sun Dec 20 18:46:33 CST 2026
+kern.memorystatus_vm_pressure_level: 1
+vm.swapusage: total = 24576.00M  used = 23289.56M  free = 1286.44M  (encrypted)
+--- ollama ps ---
+{"models":[]}
+--- mlx ---
+mlx_unavailable
+
+--- b1 ready ---
+{"status":"ready","checks":{"storage":"ok","provider":"ok","worker":"ok","migration":"0003_runtime_control","fresh_workers":1,"model":"qwen3.5:9b","model_digest":"56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90","daemon_version":"0.40.4","provider_kind":"ollama","profile_id":"qwen3.5-9b-8k","profile_digest":"2a9b6fe861cdb9793f39ce21906552b737dc8109ebefdebb838bd713f2e43e36","vision":true,"residency":{"provider_connection":{"ollama":"connected","mlx":"unavailable"},"generation_residency":[],"embedding_residency":"UNLOADED","mlx_residency":"UNLOADED","unknown_residency":[],"inference_execution":"IDLE","device_lease":"N/A","states":["UNLOADED","LOADING","RESIDENT","GENERATING","UNLOADING","UNKNOWN","QUARANTINED"]}},"retail":true}

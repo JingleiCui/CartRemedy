@@ -1,0 +1,6 @@
+c_preflight_before
+Sun Dec 20 18:51:28 CST 2026
+pressure_level=1
+vm.swapusage: total = 24576.00M  used = 23225.56M  free = 1350.44M  (encrypted)
+{"models":[]}
+[('qwen3-vl:8b', '9cf69da2b16d097f'), ('qwen3.5:9b', '56671c2ab9385f9c'), ('qwen3-embedding:0.6b', 'ac6da0dfba84a81f')]

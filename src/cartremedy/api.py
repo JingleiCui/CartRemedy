@@ -1252,6 +1252,8 @@ def create_app(
                         ).fetchone()
                         if existing_job is not None:
                             return "job", existing_job["id"]
+                        if approval is not None and approval["decision"] == "approved":
+                            raise GovRejected("effect_unknown")
                         from .runtime.state import TaskState
 
                         state_obj = TaskState.model_validate_json(scoped["state"])

@@ -106,7 +106,12 @@ def parse_oracle_spec(raw: dict):
         return AftercareOracle.model_validate(raw)
     if kind == "analytics_stock":
         return AnalyticsOracle.model_validate(raw)
-    return InventoryOracle.model_validate(raw)
+    if kind == "catalog_facts":
+        from .strict_scoring import CatalogFactsOracle
+        return CatalogFactsOracle.model_validate(raw)
+    if kind in {None, "inventory", "inventory_stock"}:
+        return InventoryOracle.model_validate(raw)
+    raise ValueError(f"unregistered oracle kind: {kind}")
 
 
 class SandboxApproval(Record):

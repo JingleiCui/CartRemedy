@@ -1,0 +1,15 @@
+{"case_id": "S1", "verdict": "unscored", "natural_language": "not_run", "reason": "Host catalog prices visible; 9B exact price and budget recommendation not run."}
+{"case_id": "S2", "verdict": "unscored", "natural_language": "not_run", "reason": "Compare/preference deletion still needs same-session 9B hard-budget path."}
+{"case_id": "S3", "verdict": "not_run", "natural_language": "not_run", "reason": "vision=false real text inference not executed; 27B remains resource-blocked."}
+{"case_id": "S4", "verdict": "unscored", "natural_language": "not_run", "reason": "Same DB host chain has stale quote reject, same order $108.80, shipping 4900/4901, last-unit one winner, two-size order UI. Natural language not run, so scene stays unscored."}
+{"case_id": "S5", "verdict": "unscored", "natural_language": "not_run", "reason": "Same S4 order shows policy source/version; other owner 404; missing policy_source null; unverified delivery shown in UI. Natural language not run."}
+{"case_id": "S6", "verdict": "unscored", "natural_language": "not_run", "reason": "Same DB exchange, OOS fallback, already-processed line, other-line independence, and 31-day outside_policy recorded. Natural language not run."}
+{"case_id": "S7", "verdict": "unscored", "natural_language": "not_run", "reason": "Same DB AR-1306 cancel-then-drop stays 2 notifications. Full product-gate audit still open."}
+{"case_id": "M1", "verdict": "unscored", "natural_language": "not_run", "reason": "9B analytics and listing_id drilldown not rerun."}
+{"case_id": "M2", "verdict": "unscored", "natural_language": "not_run", "reason": "Same DB listing stale/invalid host path recorded. Natural language not run."}
+{"case_id": "M3", "verdict": "unscored", "natural_language": "not_run", "reason": "Same DB 3/7 to 5/11, mixed 409, stale batch recorded. Natural language not run."}
+{"case_id": "M4", "verdict": "unscored", "natural_language": "not_run", "reason": "Same DB promo checkout and expired-window AR-2002 stayed $9.10; reverse dates 409. Natural language not run."}
+{"case_id": "M5", "verdict": "unscored", "natural_language": "not_run", "reason": "Same DB two drafts remain draft. Natural language not run."}
+{"case_id": "M6", "verdict": "unsupported", "natural_language": "not_run", "reason": "Internal merchant/consumer order CR-8CF771845A5A matches; external fulfillment unsupported."}
+{"case_id": "M7", "verdict": "unscored", "natural_language": "not_run", "reason": "Same DB incident restock and fixture denial recorded. Natural language not run."}
+{"case_id": "M8", "verdict": "unscored", "natural_language": "not_run", "reason": "Same DB reject/approve/stale digest, history pages 30+30, partial receipt, expired 409. First unknown re-approve returned 202 and is preserved; after fix a new unknown proposal returned 409 effect_unknown with zero jobs/receipts and AR-1302 stock 40. Natural language not run."}

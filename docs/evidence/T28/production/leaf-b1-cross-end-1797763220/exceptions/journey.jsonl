@@ -1,0 +1,2 @@
+{"stage": "fixture_denied", "shopper": 403, "merchant_without_operator": 403}
+{"stage": "shortage", "sku": "AR-2102", "remaining": 3, "status": 409, "body": {"detail": "shortage_must_reduce_stock"}}

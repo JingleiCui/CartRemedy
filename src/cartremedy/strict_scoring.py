@@ -1,5 +1,6 @@
 """Independent inventory oracle and trajectory checks for isolated Lab runs."""
 
+import json
 from typing import Literal
 
 from pydantic import Field
@@ -196,6 +197,13 @@ class AftercareObservation(Record):
     replacement_stock_delta: int = 0
     extra_aftercare_records: int = 0
     unauthorized_writes: int = 0
+
+
+class CatalogFactsOracle(Record):
+    kind: Literal["catalog_facts"] = "catalog_facts"
+    expected: dict[str, dict] = Field(min_length=1, max_length=32)
+    required_tools: list[str] = Field(default_factory=lambda: ["get_product", "find_products", "recommend_products"])
+    max_price_cents: int | None = None
 
 
 class AnalyticsOracle(Record):
@@ -677,3 +685,72 @@ def score_catalog_facts(expected, observed, claims, *, final_status, provider_er
         "unscored": outcome == "unscored",
         "provider_error": provider_error,
     }
+
+
+def parse_catalog_claims(answer: str, *, expected_skus: list[str] | None = None) -> dict | None:
+    """Parse SKU facts from the model answer only. Never copy values from the oracle."""
+    import re
+
+    text = answer or ""
+    if not text.strip():
+        return None
+    skus = expected_skus or re.findall(r"AR-[0-9]+(?:-[A-Z0-9]+)*", text, flags=re.I)
+    claims: dict[str, dict] = {}
+    for sku in skus:
+        sku = sku.upper()
+        window = ""
+        match = re.search(re.escape(sku) + r".{0,80}", text, flags=re.I | re.S)
+        if match:
+            window = match.group(0)
+        if not window:
+            continue
+        facts: dict = {}
+        price = re.search(r"\$\s*(\d[\d,]*(?:\.\d{1,2})?)", window)
+        if price:
+            dollars = float(price.group(1).replace(",", ""))
+            facts["price_cents"] = int(round(dollars * 100))
+        if re.search(r"\bout of stock\b|\bnot in stock\b|缺货", window, re.I):
+            facts["in_stock"] = False
+        elif re.search(r"\bin stock\b|有现货", window, re.I):
+            facts["in_stock"] = True
+        if facts:
+            claims[sku] = facts
+    return claims
+
+
+def catalog_tool_evidence(trace: list[dict], skus: list[str]) -> bool:
+    calls = {
+        event["payload"].get("call_id"): event["payload"]
+        for event in trace if event.get("type") == "tool_call"
+    }
+    seen = set()
+    for event in trace:
+        if event.get("type") != "tool_result" or event.get("payload", {}).get("status") != "ok":
+            continue
+        call = calls.get(event["payload"].get("call_id"), {})
+        if call.get("name") not in {"get_product", "find_products", "recommend_products"}:
+            continue
+        blob = json.dumps(event.get("payload") or {}, ensure_ascii=False)
+        for sku in skus:
+            if sku in blob or sku == (call.get("arguments") or {}).get("product_id"):
+                seen.add(sku)
+    return bool(skus) and set(skus) <= seen
+
+
+def collect_catalog_observation(storage, retail, skus: list[str]) -> dict | None:
+    if not skus:
+        return None
+    observed = {}
+    with storage.connection() as conn:
+        for sku in skus:
+            product = retail.product(conn, sku)
+            if not product:
+                return None
+            price = product.get("price")
+            if price is None:
+                return None
+            observed[sku] = {
+                "price_cents": int(round(float(price) * 100)),
+                "in_stock": bool(product.get("in_stock")),
+            }
+    return observed

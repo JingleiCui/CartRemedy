@@ -1,0 +1,12 @@
+{
+  "inventory": {
+    "AR-1301": 37,
+    "AR-1304": 39,
+    "AR-1306": 40
+  },
+  "receipt": {
+    "id": "9d970ee15c574ba2b553828cf1c0f283",
+    "proposal_id": "088d4e1d2ca24006b2586395aa9a04ae",
+    "result": "{\"args_digest\":\"22c1e2ab2cf2610bbf736cdae469226d738d51a0e0943d38534d1721cb4dc1f9\",\"data\":{\"currency\":\"USD\",\"estimated_delivery\":null,\"items\":[{\"aftercare\":null,\"option_values\":{},\"price\":35.91,\"product_id\":\"AR-1301\",\"quantity\":1,\"title\":\"ACME Fit 6mm Non-Slip Yoga Mat\",\"variant_of\":null}],\"order_id\":\"CR-30DC4B04A503\",\"placed_at\":\"2026-12-20T10:42:57.643745Z\",\"status\":\"processing\",\"total\":41.9,\"tracking_url\":null},\"idempotency_key\":\"stage:66f9e770fce394065ab5081174a3d6751f976f5b\",\"observed_version\":{\"cart\":\"5bb14d3035cc58b75df643638a964dc5390de76460d8eabd08b138cc74124c42\",\"checkout_state\":\"empty_cart\"},\"proposal_id\":\"088d4e1d2ca24006b2586395aa9a04ae\",\"receipt_id\":\"9d970ee15c574ba2b553828cf1c0f283\",\"status\":\"applied\"}"
+  }
+}

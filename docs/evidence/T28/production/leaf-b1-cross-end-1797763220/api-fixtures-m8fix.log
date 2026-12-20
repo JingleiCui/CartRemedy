@@ -1,0 +1,44 @@
+INFO:     Started server process [90260]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:20830 (Press CTRL+C to quit)
+INFO:     127.0.0.1:59623 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59629 - "GET /merchant/listings?sku=AR-1302 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59631 - "GET /proposals/pending?status=attention&limit=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59633 - "POST /proposals/91b71f3d56f343d380f881d91512cec7/approve HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:59638 - "GET /merchant/listings?sku=AR-1302 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59641 - "GET /proposals/pending?status=attention&limit=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59710 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59710 - "GET /sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59710 - "OPTIONS /sessions/46351e3888354e5e89d94a5e2c369138/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59710 - "GET /sessions/46351e3888354e5e89d94a5e2c369138/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59715 - "OPTIONS /sessions/46351e3888354e5e89d94a5e2c369138/snapshot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59716 - "GET /proposals/pending?status=actionable&limit=30 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59717 - "GET /sessions/46351e3888354e5e89d94a5e2c369138/snapshot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59717 - "OPTIONS /sessions/46351e3888354e5e89d94a5e2c369138/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59717 - "GET /proposals/pending?status=actionable&limit=30 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59716 - "GET /sessions/46351e3888354e5e89d94a5e2c369138/events?follow=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59715 - "GET /sessions/46351e3888354e5e89d94a5e2c369138/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59710 - "GET /retail/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59710 - "GET /retail/orders HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59710 - "GET /retail/orders/CR-8CF771845A5A HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59710 - "GET /retail/orders/CR-8CF771845A5A/aftercare-options?product_id=AR-1301 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59751 - "OPTIONS /retail/orders/CR-0E1E1B28B803 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59751 - "GET /retail/orders/CR-0E1E1B28B803 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59751 - "OPTIONS /retail/orders/CR-0E1E1B28B803/aftercare-options?product_id=AR-1606-KING-IVORY HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59752 - "GET /retail/orders/CR-0E1E1B28B803/aftercare-options?product_id=AR-1606-KING-IVORY HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59752 - "OPTIONS /retail/orders/CR-01F570039029 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59751 - "GET /retail/orders/CR-01F570039029 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59751 - "OPTIONS /retail/orders/CR-01F570039029/aftercare-options?product_id=AR-1304 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59752 - "GET /retail/orders/CR-01F570039029/aftercare-options?product_id=AR-1304 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59839 - "OPTIONS /retail/orders/CR-01F570039029/aftercare-options?product_id=AR-2002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59839 - "GET /retail/orders/CR-01F570039029/aftercare-options?product_id=AR-2002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59840 - "GET /merchant/orders?limit=25 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59909 - "OPTIONS /proposals/pending?status=attention&limit=30 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59909 - "GET /proposals/pending?status=attention&limit=30 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59910 - "OPTIONS /proposals/pending?status=history&limit=30 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59910 - "GET /proposals/pending?status=history&limit=30 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59910 - "OPTIONS /proposals/pending?status=history&limit=30&cursor=WyI1N2IzMTk2MmM1Njk5Zjk4ZmU5YTVlYThiM2QzNmQ4ZmM3YmJiOWY4MjIzZDYxNzI4YzBjNDU0YWQ2Njg5ZjBmIiwiMjAyNi0xMi0yMFQxMDo0ODowNi4zMTg1NDErMDA6MDAiLCIzMWZkNWYyOWQwMGM0MTE3OGE1M2YxNDNhOGRhNjQ3MCJd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59934 - "GET /proposals/pending?status=history&limit=30&cursor=WyI1N2IzMTk2MmM1Njk5Zjk4ZmU5YTVlYThiM2QzNmQ4ZmM3YmJiOWY4MjIzZDYxNzI4YzBjNDU0YWQ2Njg5ZjBmIiwiMjAyNi0xMi0yMFQxMDo0ODowNi4zMTg1NDErMDA6MDAiLCIzMWZkNWYyOWQwMGM0MTE3OGE1M2YxNDNhOGRhNjQ3MCJd HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for connections to close. (CTRL+C to force quit)

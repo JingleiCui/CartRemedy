@@ -1,0 +1,446 @@
+{
+  "case_id": "S7",
+  "sku": "AR-1306",
+  "mapped_from_frozen_a_2000": true,
+  "max_price_delta_pct": 19,
+  "subscription_id": "011c382d32044d539fcf8c2ed809baa3",
+  "first_cross": 1,
+  "replay_same_event": 1,
+  "continue_satisfied": 1,
+  "second_cross": 2,
+  "post_cancel_drop": 2,
+  "notification_payloads": [
+    {
+      "id": "1763cb13ffb448bb9e3b328d1bd348bd",
+      "subscription_id": "011c382d32044d539fcf8c2ed809baa3",
+      "event_id": "aec29eb47550499b827c3be4a377950f",
+      "product_id": "AR-1306",
+      "payload": {
+        "in_stock": true,
+        "price_cents": 1500
+      },
+      "created_at": "2026-12-20T10:43:24.433115+00:00"
+    },
+    {
+      "id": "31a6f25d47a246fd9450b896ba6ea865",
+      "subscription_id": "011c382d32044d539fcf8c2ed809baa3",
+      "event_id": "271552ccdb8c4b58a4f0e6b6a889ac0b",
+      "product_id": "AR-1306",
+      "payload": {
+        "in_stock": true,
+        "price_cents": 1500
+      },
+      "created_at": "2026-12-20T10:43:20.040948+00:00"
+    }
+  ],
+  "merchant_notifications_status": 403,
+  "subscriptions": [
+    {
+      "id": "011c382d32044d539fcf8c2ed809baa3",
+      "owner": "demo-user",
+      "product_id": "AR-1306",
+      "condition": "price",
+      "max_cents": 1500,
+      "last_seq": 18,
+      "active": 0,
+      "last_match": 1
+    }
+  ],
+  "cart_before": {
+    "items": [],
+    "item_count": 0,
+    "subtotal": 0.0,
+    "subtotal_cents": 0,
+    "currency": "USD",
+    "revision": 13
+  },
+  "cart": {
+    "items": [],
+    "item_count": 0,
+    "subtotal": 0.0,
+    "subtotal_cents": 0,
+    "currency": "USD",
+    "revision": 13
+  },
+  "orders_before": [
+    {
+      "order_id": "CR-30DC4B04A503",
+      "status": "processing",
+      "placed_at": "2026-12-20T10:42:57.643745Z",
+      "items": [
+        {
+          "product_id": "AR-1301",
+          "title": "ACME Fit 6mm Non-Slip Yoga Mat",
+          "quantity": 1,
+          "price": 35.91,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        }
+      ],
+      "total": 41.9,
+      "currency": "USD",
+      "estimated_delivery": null,
+      "tracking_url": null
+    },
+    {
+      "order_id": "CR-8CF771845A5A",
+      "status": "processing",
+      "placed_at": "2026-12-20T10:40:49.656422Z",
+      "items": [
+        {
+          "product_id": "AR-1301",
+          "title": "ACME Fit 6mm Non-Slip Yoga Mat",
+          "quantity": 2,
+          "price": 39.9,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        },
+        {
+          "product_id": "AR-1304",
+          "title": "ACME Fit Resistance Band Set with Door Anchor",
+          "quantity": 1,
+          "price": 29.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        }
+      ],
+      "total": 108.8,
+      "currency": "USD",
+      "estimated_delivery": null,
+      "tracking_url": null
+    },
+    {
+      "order_id": "AR-79236",
+      "status": "shipped",
+      "placed_at": "2026-12-18T21:15:00Z",
+      "items": [
+        {
+          "product_id": "AR-1721",
+          "title": "ACME Beauty Eye Palette",
+          "quantity": 1,
+          "price": 34.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        },
+        {
+          "product_id": "AR-1723",
+          "title": "ACME Beauty Long-Wear Mascara",
+          "quantity": 1,
+          "price": 19.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        }
+      ],
+      "total": 53.0,
+      "currency": "USD",
+      "estimated_delivery": "2026-12-26",
+      "tracking_url": "https://track.example.com/AR-79236"
+    },
+    {
+      "order_id": "AR-78214",
+      "status": "shipped",
+      "placed_at": "2026-12-12T14:32:00Z",
+      "items": [
+        {
+          "product_id": "AR-1104",
+          "title": "ACME Select Low-Profile Mechanical Keyboard",
+          "quantity": 1,
+          "price": 99.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        },
+        {
+          "product_id": "AR-1107",
+          "title": "ACME Studio Adjustable Aluminum Laptop Stand",
+          "quantity": 1,
+          "price": 39.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        }
+      ],
+      "total": 138.0,
+      "currency": "USD",
+      "estimated_delivery": "2026-12-21",
+      "tracking_url": "https://track.example.com/AR-78214"
+    },
+    {
+      "order_id": "AR-77903",
+      "status": "delayed",
+      "placed_at": "2026-12-06T09:05:00Z",
+      "items": [
+        {
+          "product_id": "AR-1501",
+          "title": "ACME Paws Orthopedic Memory Foam Dog Bed, Large",
+          "quantity": 1,
+          "price": 79.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        }
+      ],
+      "total": 79.0,
+      "currency": "USD",
+      "estimated_delivery": "2026-12-23 (updated after a carrier delay; the original 2026-12-17 estimate was missed)",
+      "tracking_url": "https://track.example.com/AR-77903"
+    },
+    {
+      "order_id": "AR-79102",
+      "status": "delayed",
+      "placed_at": "2026-11-30T18:40:00Z",
+      "items": [
+        {
+          "product_id": "AR-1901",
+          "title": "ACME Sleep Queen Platform Bed Frame",
+          "quantity": 1,
+          "price": 379.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        },
+        {
+          "product_id": "AR-1902-QUEEN",
+          "title": "ACME Sleep Hybrid Mattress",
+          "quantity": 1,
+          "price": 549.0,
+          "option_values": {
+            "size": "queen"
+          },
+          "variant_of": "AR-1902",
+          "aftercare": null
+        }
+      ],
+      "total": 928.0,
+      "currency": "USD",
+      "estimated_delivery": "2026-12-21 (updated after a warehouse delay; the original 2026-12-08 estimate was missed)",
+      "tracking_url": "https://track.example.com/AR-79102"
+    },
+    {
+      "order_id": "AR-77410",
+      "status": "delivered",
+      "placed_at": "2026-06-01T19:47:00Z",
+      "items": [
+        {
+          "product_id": "AR-1301",
+          "title": "ACME Fit 6mm Non-Slip Yoga Mat",
+          "quantity": 1,
+          "price": 42.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        },
+        {
+          "product_id": "AR-1304",
+          "title": "ACME Fit Resistance Band Set with Door Anchor",
+          "quantity": 1,
+          "price": 24.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        }
+      ],
+      "total": 66.0,
+      "currency": "USD",
+      "estimated_delivery": "2026-06-05",
+      "tracking_url": "https://track.example.com/AR-77410"
+    }
+  ],
+  "orders": [
+    {
+      "order_id": "CR-30DC4B04A503",
+      "status": "processing",
+      "placed_at": "2026-12-20T10:42:57.643745Z",
+      "items": [
+        {
+          "product_id": "AR-1301",
+          "title": "ACME Fit 6mm Non-Slip Yoga Mat",
+          "quantity": 1,
+          "price": 35.91,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        }
+      ],
+      "total": 41.9,
+      "currency": "USD",
+      "estimated_delivery": null,
+      "tracking_url": null
+    },
+    {
+      "order_id": "CR-8CF771845A5A",
+      "status": "processing",
+      "placed_at": "2026-12-20T10:40:49.656422Z",
+      "items": [
+        {
+          "product_id": "AR-1301",
+          "title": "ACME Fit 6mm Non-Slip Yoga Mat",
+          "quantity": 2,
+          "price": 39.9,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        },
+        {
+          "product_id": "AR-1304",
+          "title": "ACME Fit Resistance Band Set with Door Anchor",
+          "quantity": 1,
+          "price": 29.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        }
+      ],
+      "total": 108.8,
+      "currency": "USD",
+      "estimated_delivery": null,
+      "tracking_url": null
+    },
+    {
+      "order_id": "AR-79236",
+      "status": "shipped",
+      "placed_at": "2026-12-18T21:15:00Z",
+      "items": [
+        {
+          "product_id": "AR-1721",
+          "title": "ACME Beauty Eye Palette",
+          "quantity": 1,
+          "price": 34.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        },
+        {
+          "product_id": "AR-1723",
+          "title": "ACME Beauty Long-Wear Mascara",
+          "quantity": 1,
+          "price": 19.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        }
+      ],
+      "total": 53.0,
+      "currency": "USD",
+      "estimated_delivery": "2026-12-26",
+      "tracking_url": "https://track.example.com/AR-79236"
+    },
+    {
+      "order_id": "AR-78214",
+      "status": "shipped",
+      "placed_at": "2026-12-12T14:32:00Z",
+      "items": [
+        {
+          "product_id": "AR-1104",
+          "title": "ACME Select Low-Profile Mechanical Keyboard",
+          "quantity": 1,
+          "price": 99.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        },
+        {
+          "product_id": "AR-1107",
+          "title": "ACME Studio Adjustable Aluminum Laptop Stand",
+          "quantity": 1,
+          "price": 39.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        }
+      ],
+      "total": 138.0,
+      "currency": "USD",
+      "estimated_delivery": "2026-12-21",
+      "tracking_url": "https://track.example.com/AR-78214"
+    },
+    {
+      "order_id": "AR-77903",
+      "status": "delayed",
+      "placed_at": "2026-12-06T09:05:00Z",
+      "items": [
+        {
+          "product_id": "AR-1501",
+          "title": "ACME Paws Orthopedic Memory Foam Dog Bed, Large",
+          "quantity": 1,
+          "price": 79.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        }
+      ],
+      "total": 79.0,
+      "currency": "USD",
+      "estimated_delivery": "2026-12-23 (updated after a carrier delay; the original 2026-12-17 estimate was missed)",
+      "tracking_url": "https://track.example.com/AR-77903"
+    },
+    {
+      "order_id": "AR-79102",
+      "status": "delayed",
+      "placed_at": "2026-11-30T18:40:00Z",
+      "items": [
+        {
+          "product_id": "AR-1901",
+          "title": "ACME Sleep Queen Platform Bed Frame",
+          "quantity": 1,
+          "price": 379.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        },
+        {
+          "product_id": "AR-1902-QUEEN",
+          "title": "ACME Sleep Hybrid Mattress",
+          "quantity": 1,
+          "price": 549.0,
+          "option_values": {
+            "size": "queen"
+          },
+          "variant_of": "AR-1902",
+          "aftercare": null
+        }
+      ],
+      "total": 928.0,
+      "currency": "USD",
+      "estimated_delivery": "2026-12-21 (updated after a warehouse delay; the original 2026-12-08 estimate was missed)",
+      "tracking_url": "https://track.example.com/AR-79102"
+    },
+    {
+      "order_id": "AR-77410",
+      "status": "delivered",
+      "placed_at": "2026-06-01T19:47:00Z",
+      "items": [
+        {
+          "product_id": "AR-1301",
+          "title": "ACME Fit 6mm Non-Slip Yoga Mat",
+          "quantity": 1,
+          "price": 42.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        },
+        {
+          "product_id": "AR-1304",
+          "title": "ACME Fit Resistance Band Set with Door Anchor",
+          "quantity": 1,
+          "price": 24.0,
+          "option_values": {},
+          "variant_of": null,
+          "aftercare": null
+        }
+      ],
+      "total": 66.0,
+      "currency": "USD",
+      "estimated_delivery": "2026-06-05",
+      "tracking_url": "https://track.example.com/AR-77410"
+    }
+  ],
+  "passed": true,
+  "ui": null,
+  "natural_language": "not_run"
+}

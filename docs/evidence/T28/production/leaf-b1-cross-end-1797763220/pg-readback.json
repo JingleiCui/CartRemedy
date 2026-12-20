@@ -1,0 +1,123 @@
+{
+  "order": {
+    "id": "CR-8CF771845A5A",
+    "owner": "demo-user",
+    "body": {
+      "currency": "USD",
+      "estimated_delivery": null,
+      "items": [
+        {
+          "option_values": {},
+          "price": 39.9,
+          "product_id": "AR-1301",
+          "quantity": 2,
+          "title": "ACME Fit 6mm Non-Slip Yoga Mat",
+          "variant_of": null
+        },
+        {
+          "option_values": {},
+          "price": 29.0,
+          "product_id": "AR-1304",
+          "quantity": 1,
+          "title": "ACME Fit Resistance Band Set with Door Anchor",
+          "variant_of": null
+        }
+      ],
+      "order_id": "CR-8CF771845A5A",
+      "placed_at": "2026-12-20T10:40:49.656422Z",
+      "status": "processing",
+      "total": 108.8,
+      "tracking_url": null
+    }
+  },
+  "listings": [],
+  "receipts": [
+    {
+      "id": "1514811add0441f095ea2aba1539465f",
+      "proposal_id": "736f6ed34076442f88930454494e3135",
+      "result_status": "applied",
+      "order_id": null
+    },
+    {
+      "id": "e4662fb16cf84d79bf0945edf794cc60",
+      "proposal_id": "0d7df6916dac4199938f7aa618e83e52",
+      "result_status": "applied",
+      "order_id": "CR-8CF771845A5A"
+    },
+    {
+      "id": "c45b1410bff5489588a925d33c6090f5",
+      "proposal_id": "90440d44e9f547adbcd1d65846c36321",
+      "result_status": "applied",
+      "order_id": null
+    }
+  ],
+  "proposals": [
+    {
+      "id": "35f233f3cd984f9ba5a8f90e685f453a",
+      "tool": "checkout",
+      "status": null
+    },
+    {
+      "id": "736f6ed34076442f88930454494e3135",
+      "tool": "manage_pricing",
+      "status": null
+    },
+    {
+      "id": "0d7df6916dac4199938f7aa618e83e52",
+      "tool": "checkout",
+      "status": null
+    },
+    {
+      "id": "90440d44e9f547adbcd1d65846c36321",
+      "tool": "manage_promotion",
+      "status": null
+    }
+  ],
+  "cart_lines": [],
+  "approvals": [
+    {
+      "proposal_id": "736f6ed34076442f88930454494e3135",
+      "decision": "approved"
+    },
+    {
+      "proposal_id": "0d7df6916dac4199938f7aa618e83e52",
+      "decision": "approved"
+    },
+    {
+      "proposal_id": "90440d44e9f547adbcd1d65846c36321",
+      "decision": "approved"
+    }
+  ],
+  "inventory": [
+    {
+      "id": "AR-1301",
+      "stock": 38,
+      "revision": 3
+    },
+    {
+      "id": "AR-1304",
+      "stock": 39,
+      "revision": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "AR-1301",
+      "price": 39.9,
+      "base_price": null,
+      "revision": 3
+    },
+    {
+      "id": "AR-1304",
+      "price": 29.0,
+      "base_price": null,
+      "revision": 1
+    }
+  ],
+  "promotions": [
+    {
+      "id": "AR-1301:2026-12-01:2026-12-31",
+      "body": "{\"ends\":\"2026-12-31\",\"name\":\"B1 sandbox 10pct\",\"price_cents\":3591,\"starts\":\"2026-12-01\"}"
+    }
+  ]
+}

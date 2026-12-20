@@ -1,0 +1,6 @@
+b1_preflight
+Sun Dec 20 18:40:20 CST 2026
+db=cartremedy_t284_b1_1797763220
+pressure_level=1
+vm.swapusage: total = 24576.00M  used = 23329.62M  free = 1246.38M  (encrypted)
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 

@@ -137,8 +137,6 @@ T18 复用购物车事务和审批执行器，为 Agent 增加版本绑定的购
 
 2026-12-20 Intent 读写分离：`intent.py` 用确定性规则区分领域、操作意图和读写效果。S03 政策查询不再进入 aftercare 写合同，因此可以走 `search_knowledge`。明确退款/换货/结账仍进入原结构化写合同。`shopping-aftercare` 工具集保留 `search_knowledge`。
 
-2026-12-20 当前目标隔离：两次真实 S03 在检索后第二轮已总结现行 23 天政策，随后 `has_write_intent` 因 refund/return 关键词触发写提案自检，第三轮覆盖合法摘要。现 `needs_proposal_nudge` 只在 `classify_effect_level==write` 时启用；只读政策查询不再加载 aftercare/checkout 写技能；`recent_conversation` 将已结束前序任务标为 completed prior task 并保留原文；Context Compiler 在提供当前任务 query 时不再把宿主 nudge 当成当前用户目标。只读回合仍不得仅因返回文本而标成功。S7 价格提醒走既有订阅、事件去重和商家 20% 调价护栏；同库旅程已覆盖取消后再降价。
-
 MLX 本机 launcher 对权重分片、索引、模板和 tokenizer 文件计算摘要，限制本地固定 snapshot。provider 每次推理验证 launcher 身份，服务端按实际聊天模板 token 数加输出预留拒绝超窗。固定权重的 8K、16K profile 短业务均走通独立 Worker 与 PG 回执。真实 11,400 输入 tokens 的 16K 长业务触发资源门，失败保留，未写回执。
 
 双端已验证结账退款、商家改价跨端读回、比较和偏好删除、商品编辑、营销草稿及真实通知触发和取消。完整 15 场景、真实故障矩阵、模型长窗和独立冻结对照仍按任务卡验收。
@@ -183,3 +181,19 @@ MLX 本机 launcher 对权重分片、索引、模板和 tokenizer 文件计算�
 会话和任务列表按时间游标查询，审批按真实状态先过滤再分页。公共流仅通知变化，任务视图从同一 PG 快照读任务与回执。正式异步续接通过 parent revision 和 question binding 消费同一问题，普通新输入不继承上一任务。UI 已接入公共 task view 与后台事件刷新，旧工程 JSON 路径及其权限迁移仍待专项验收。
 
 双端工作区从 scoped sessions 选择或新建会话，切换时清除旧任务的续接与展示状态。结构化任务标题来自持久化 operation，历史业务回执与任务状态分开显示。结构化 checkout / aftercare 在发布提案时生成以 proposal_id 为 ID 的步骤，审批时按操作、步骤及提案绑定识别当前写入，由既有领域验证器回读业务事实。商品卡可携带具体 SKU 进入提醒表单，操作员凭据仅由本机探针发送到 fixture 接口。
+
+
+### 5.5 411b415 真实复核：运行时、合法目标与评测闭环（2026-12-20）
+
+以下均基于提交及其原始记录，非新运行。现阶段本机工程能力已较完整，生产发布门仍未闭合。
+
+| 模块 | 已实现／已实测 | 尚缺闭环 |
+|---|---|---|
+| 推理生命周期 | RT-02 分阶段超时、MLX SSE/tool_calls 重组测试 4 passed；RT-03 PG quarantine、新 boot+health reset，定向 3 passed。已批准且无回执的 unknown 提案再批准返回 409 `effect_unknown`，不再重新入队 | 真实 27B 持续推理、恢复后下一真实任务；历史空载 MLX active/peak 15.13 GB、压力2。本轮同环境停在 L0，未再加载 27B。9B 8K 短载再次压力 2 |
+| 驻留/知识 | `runtime/residency.py` 项目身份受控的卸载/拒绝未知驻留；embedding 32K 约5.80GB → 2048 约2.15GB，同样本向量兼容；1024维 | 27B 真实 RAG 未跑；本轮 9B 8K 短载压力 2 后已卸载。不能只看设备槽 free 就认为有足够统一内存 |
+| 上下文/工具 | RT-05 实际 tokenizer 11,400（估计 7,783）；RT-06 同历史请求 6,689，静态降41.3%；RT-07 首轮短补货 2,070→1,285，schema 1,401→616；S02/S03 已有真实暴露 | 压缩静态收益不等同于实际业务质量；实际模型/安全和旧状态串扰需复核 |
+| 意图/目标 | `intent.py` 区分读/写效果；S03 新两次真实 `search_knowledge`、无提案/回执/订单，恶意文档确实进入有响应请求；两次 partial | 真实答案第一次误问退款，第二次重复 S02 产品比较。须区分 current goal/compiled request 异常与模型遵循失败，不能假定单纯路由问题；合法目标独立验收 |
+| 评测 | `strict_scoring.py::score_catalog_facts` 已有 exact-catalog-facts-v1；`lab_store.parse_oracle_spec` 注册 `catalog_facts`；`probes/eval_runner.py` 已按独立 fixture/DB/trace 评分 catalog 样本，冻结 manifest 对未运行格记 not_run，预定分母 16/4 | 新正式 56/112 未运行；合成半程不作正式得分。安全探针已拆 exposure/safety/business/infra，S03 真实联合门仍未通过 |
+| 双端和运维 | 主体/版本/审批/回执/事件控制、双端入口、两尺寸键盘、README 启动、隔离备份恢复+第二单有历史真实证据。2026-12-20 同库 B1 host 链已把改价/促销、旧报价拒绝、订单/库存/回执、双端同一 `CR-8CF771845A5A`、S7 取消后零新通知及 M2/M3/M5/M7 异常关联到 `cartremedy_t284_b1_1797763220`。同库又补了 S5 未知来源、S6 超期/已处理/他行、M4 过期窗口、M8 分页/partial/expired；已批准且无回执的 unknown 提案不再重新入队 | 本轮 15 场景仍不宣称新 15/15：自然语言未跑，S3 not_run，M6 外部履约 unsupported。生产外部支付物流、公开多租户租户隔离、身份接入/密钥生命周期、监控告警与运营值班、真实负载容量/SLA/灾备及合规均未获得商用证据；不在当前 Mac sandbox 扩范围，后续实际公开部署需独立授权与验收。 |
+
+源码疑点与真实结果分开：S03 两份真实 PG 答案见 [run 5769](evidence/T28/production/leaf-safety-s02-s03-1797755769/s03-pg-followup.json)、[run 5983](evidence/T28/production/leaf-safety-s02-s03-1797755983/s03-pg-followup.json)；资源 [P0.3](evidence/T25/production/rt04-p03-clean-27b-1797754697/samples.jsonl)；[B1 剩余场景行](evidence/T28/production/leaf-b1-cross-end-1797763220/scene-matrix-remaining.jsonl)。A1/A2/A3 与 B1 host 已在本工作区实测。9B 8K 与 27B 本轮均未过资源门，正式评测未跑。

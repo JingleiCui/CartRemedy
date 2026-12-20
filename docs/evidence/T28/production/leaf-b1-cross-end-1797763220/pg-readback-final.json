@@ -1,0 +1,140 @@
+{
+  "database": "cartremedy_t284_b1_1797763220",
+  "orders": [
+    {
+      "id": "CR-017995AD0D74",
+      "owner": "demo-user",
+      "status": "return_initiated",
+      "total": 34.99,
+      "items": [
+        {
+          "option_values": {
+            "color": "ivory",
+            "size": "standard"
+          },
+          "price": 29.0,
+          "product_id": "AR-1606-STANDARD-IVORY",
+          "quantity": 1,
+          "title": "ACME Rest Mulberry Silk Pillowcase",
+          "variant_of": "AR-1606"
+        }
+      ]
+    },
+    {
+      "id": "CR-30DC4B04A503",
+      "owner": "demo-user",
+      "status": "processing",
+      "total": 41.9,
+      "items": [
+        {
+          "option_values": {},
+          "price": 35.91,
+          "product_id": "AR-1301",
+          "quantity": 1,
+          "title": "ACME Fit 6mm Non-Slip Yoga Mat",
+          "variant_of": null
+        }
+      ]
+    },
+    {
+      "id": "CR-7DAA37CC9968",
+      "owner": "demo-user",
+      "status": "processing",
+      "total": 29.99,
+      "items": [
+        {
+          "option_values": {},
+          "price": 24.0,
+          "product_id": "AR-1305",
+          "quantity": 1,
+          "title": "ACME Fit High-Density Foam Roller",
+          "variant_of": null
+        }
+      ]
+    },
+    {
+      "id": "CR-8CF771845A5A",
+      "owner": "demo-user",
+      "status": "processing",
+      "total": 108.8,
+      "items": [
+        {
+          "option_values": {},
+          "price": 39.9,
+          "product_id": "AR-1301",
+          "quantity": 2,
+          "title": "ACME Fit 6mm Non-Slip Yoga Mat",
+          "variant_of": null
+        },
+        {
+          "option_values": {},
+          "price": 29.0,
+          "product_id": "AR-1304",
+          "quantity": 1,
+          "title": "ACME Fit Resistance Band Set with Door Anchor",
+          "variant_of": null
+        }
+      ]
+    },
+    {
+      "id": "CR-AA4C18D2DECC",
+      "owner": "demo-user",
+      "status": "refunded",
+      "total": 42.99,
+      "items": [
+        {
+          "option_values": {
+            "color": "ivory",
+            "size": "king"
+          },
+          "price": 37.0,
+          "product_id": "AR-1606-KING-IVORY",
+          "quantity": 1,
+          "title": "ACME Rest Mulberry Silk Pillowcase",
+          "variant_of": "AR-1606"
+        }
+      ]
+    }
+  ],
+  "inventory": {
+    "AR-1301": 37,
+    "AR-2102": 6,
+    "AR-1306": 40,
+    "AR-1304": 11,
+    "AR-1501": 1,
+    "AR-1305": 0,
+    "AR-1606-STANDARD-SLATE": 39
+  },
+  "notifications": [
+    {
+      "id": "31a6f25d47a246fd9450b896ba6ea865",
+      "subscription_id": "011c382d32044d539fcf8c2ed809baa3",
+      "product_id": "AR-1306",
+      "payload": "{\"in_stock\":true,\"price_cents\":1500}"
+    },
+    {
+      "id": "1763cb13ffb448bb9e3b328d1bd348bd",
+      "subscription_id": "011c382d32044d539fcf8c2ed809baa3",
+      "product_id": "AR-1306",
+      "payload": "{\"in_stock\":true,\"price_cents\":1500}"
+    }
+  ],
+  "drafts": [
+    {
+      "id": "draft-5b16825a20ab",
+      "status": "draft"
+    },
+    {
+      "id": "draft-2b167f0e5ec6",
+      "status": "draft"
+    }
+  ],
+  "subscriptions": [
+    {
+      "id": "011c382d32044d539fcf8c2ed809baa3",
+      "product_id": "AR-1306",
+      "active": 0
+    }
+  ],
+  "receipt_count": 34
+}

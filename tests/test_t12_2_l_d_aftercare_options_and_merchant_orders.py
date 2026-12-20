@@ -243,16 +243,35 @@ def test_checkout_quote_shipping_boundary_and_stale_review():
     ("AR-1306", 1800, 10, 1620),
 ])
 def test_promotion_endpoints_and_expired_checkout(monkeypatch, sku, base, discount, effective):
-    from datetime import date
-
-    from cartremedy.adapters import commerce
-    from cartremedy.governance import Rejected
     from test_t23_5_l_f_retail_write_lock import _stage
 
     storage = PostgresStorage(PG_TEST_URL)
     retail = Retail(ROOT)
     merchant = Principal(actor_id=uuid4().hex, role="merchant", tenant_id=TENANT)
     buyer = Principal(actor_id=uuid4().hex, role="shopping", tenant_id=TENANT)
+    catalog_cents = {"AR-1301": 4200, "AR-1306": 1900}[sku]
+    try:
+        _run_promotion_endpoints_and_expired_checkout(
+            monkeypatch, storage, retail, merchant, buyer, sku, base, discount, effective,
+        )
+    finally:
+        with storage.connection(write=True) as conn:
+            conn.execute("DELETE FROM retail_state WHERE kind='promotion' AND owner=?", (sku,))
+        restore, proposal = _stage(storage, retail, merchant, "manage_pricing", {
+            "items": [{"listing_id": sku, "new_price_cents": catalog_cents}],
+        })
+        restore.decide(proposal["proposal_id"], proposal["digest"], True)
+
+
+def _run_promotion_endpoints_and_expired_checkout(
+    monkeypatch, storage, retail, merchant, buyer, sku, base, discount, effective,
+):
+    from datetime import date
+
+    from cartremedy.adapters import commerce
+    from cartremedy.governance import Rejected
+    from test_t23_5_l_f_retail_write_lock import _stage
+
     if sku == "AR-1306":
         for new_price in (2000, base):
             pricing, proposal = _stage(storage, retail, merchant, "manage_pricing", {"items": [

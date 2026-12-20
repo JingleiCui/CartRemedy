@@ -1,0 +1,15 @@
+{
+  "database": "cartremedy_t284_b1_1797763220",
+  "proposal_id": "91b71f3d56f343d380f881d91512cec7",
+  "attention_before": "effect_unknown",
+  "approve_status": 409,
+  "approve_body": {
+    "detail": "effect_unknown"
+  },
+  "attention_after": "effect_unknown",
+  "jobs": [],
+  "receipts": [],
+  "stock_before": 40,
+  "stock_after": 40,
+  "pass": true
+}

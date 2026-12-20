@@ -1,0 +1,30 @@
+{
+  "consumer_1440": {
+    "overflow": false,
+    "order": "CR-8CF771845A5A",
+    "total": "$108.80",
+    "policy_source": "retail:policy:returns"
+  },
+  "consumer_1280": {
+    "overflow": false,
+    "other_line": "AR-2002 return/refund available"
+  },
+  "s5_unverified": "The delivery date is unverified. After-sales eligibility could not be confirmed.",
+  "s6_processed_line": "Already processed · refund",
+  "merchant_1440": {
+    "overflow": false,
+    "order": "CR-8CF771845A5A",
+    "total": "$108.80",
+    "status": "processing"
+  },
+  "merchant_1280": {
+    "overflow": false,
+    "order": "CR-8CF771845A5A"
+  },
+  "m8_attention": "effect unknown requires reconciliation; partial shows receipt",
+  "m8_history_pages": [
+    30,
+    30
+  ],
+  "natural_language": "not_run"
+}

@@ -1,0 +1,22 @@
+{
+  "head": "04e3bf3d6de8a4c7037c3e35b08b44f0c910d722",
+  "default_regression_clean": "211 passed, 40 skipped, 1 deselected, 1 warning",
+  "default_regression_contaminated_preserved": "4 failed, 246 passed, 1 skipped, 1 deselected, 1 warning",
+  "full_pg_first_shared_db": "2 failed, 247 passed, 1 skipped, 2 deselected, 1 warning",
+  "full_pg_after_isolation": "249 passed, 1 skipped, 2 deselected, 1 warning",
+  "full_pg_reuse_same_db_preserved": "2 failed, 247 passed, 1 skipped, 2 deselected, 1 warning; reused DB already mutated by the previous full suite; not the official result",
+  "skipped": "tests/test_t26_strict_scoring.py requires CARTREMEDY_R4_TEST_DATABASE_URL",
+  "deselected": [
+    "local_model default marker",
+    "tests/test_t28_2_security_matrix.py::test_t28_2_e9_05_security_matrix_s01_to_s08 because it loads real 9B 16K and the 9B resource gate failed"
+  ],
+  "historical_sha256": {
+    "t29-2-global-manifest.json": "4fbcb2ede77dd7bc8c84313376f66465cd570b344c5ad85ddaa38214d9380e2d",
+    "t29-3-eval-results.json": "173db661e1cf54d40440d5529e0f5cc7c965155dbe8a5cece07db47345d48983",
+    "t29-3-samples.jsonl": "f5a71d984e90dc51bf0fd502f331ba6e442d223849d8a0a3825762b7fb9564ce"
+  },
+  "c_9b_8k": "resource_gate_pass false; pressure 2 during short load; not retried",
+  "d_27b": "stopped at L0; same Mac uptime, swap about 23.2 GiB, no new environment",
+  "e_formal_eval": "not_run",
+  "claim_15_of_15": false
+}

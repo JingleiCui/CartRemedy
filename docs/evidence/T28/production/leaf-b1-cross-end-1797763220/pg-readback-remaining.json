@@ -1,0 +1,62 @@
+{
+  "database": "cartremedy_t284_b1_1797763220",
+  "orders": [
+    {
+      "id": "CR-017995AD0D74",
+      "owner": "demo-user",
+      "status": "return_initiated",
+      "total": 34.99
+    },
+    {
+      "id": "CR-01F570039029",
+      "owner": "demo-user",
+      "status": "delivered",
+      "total": 44.09
+    },
+    {
+      "id": "CR-0E1E1B28B803",
+      "owner": "demo-user",
+      "status": "delivered",
+      "total": 42.99
+    },
+    {
+      "id": "CR-30DC4B04A503",
+      "owner": "demo-user",
+      "status": "processing",
+      "total": 41.9
+    },
+    {
+      "id": "CR-7DAA37CC9968",
+      "owner": "demo-user",
+      "status": "processing",
+      "total": 29.99
+    },
+    {
+      "id": "CR-8CF771845A5A",
+      "owner": "demo-user",
+      "status": "processing",
+      "total": 108.8
+    },
+    {
+      "id": "CR-AA4C18D2DECC",
+      "owner": "demo-user",
+      "status": "refunded",
+      "total": 42.99
+    }
+  ],
+  "inventory": {
+    "AR-1301": 37,
+    "AR-1304": 10,
+    "AR-1306": 40,
+    "AR-2002": 39,
+    "AR-2102": 6,
+    "AR-1501": 1,
+    "AR-1305": 0,
+    "AR-1302": null,
+    "AR-1606-STANDARD-SLATE": 39,
+    "AR-1606-KING-IVORY": 38
+  },
+  "notifications": 2,
+  "drafts": 2,
+  "receipts": 39
+}

@@ -38,19 +38,23 @@ def test_idle_timeout_quarantines_and_blocks_late_release(monkeypatch):
     async def boom():
         raise ProviderError("generation_idle_timeout")
 
-    with pytest.raises(ProviderError, match="generation_idle_timeout"):
-        asyncio.run(_execute_with_device_gate(
-            storage=storage, server_url="http://127.0.0.1:9", worker_id="rt03-worker",
-            boot_id="boot-rt03", request_id="req-idle", timeout=2.0, max_retries=0, call_fn=boom,
-        ))
-    with storage.connection() as conn:
-        row = conn.execute(
-            "SELECT state, last_reason FROM model_runtime_slots WHERE server_key=?", (device,),
-        ).fetchone()
-    assert row["state"] == "quarantined"
-    assert "generation_idle_timeout" in row["last_reason"]
-    with pytest.raises(SlotQuarantinedError):
-        gate.try_acquire("req-next")
+    try:
+        with pytest.raises(ProviderError, match="generation_idle_timeout"):
+            asyncio.run(_execute_with_device_gate(
+                storage=storage, server_url="http://127.0.0.1:9", worker_id="rt03-worker",
+                boot_id="boot-rt03", request_id="req-idle", timeout=2.0, max_retries=0, call_fn=boom,
+            ))
+        with storage.connection() as conn:
+            row = conn.execute(
+                "SELECT state, last_reason FROM model_runtime_slots WHERE server_key=?", (device,),
+            ).fetchone()
+        assert row["state"] == "quarantined"
+        assert "generation_idle_timeout" in row["last_reason"]
+        with pytest.raises(SlotQuarantinedError):
+            gate.try_acquire("req-next")
+    finally:
+        with storage.connection(write=True) as conn:
+            conn.execute("DELETE FROM model_runtime_slots WHERE server_key=?", (device,))
 
 
 @pytest.mark.skipif(not PG_TEST_URL, reason="Set CARTREMEDY_R1_TEST_DATABASE_URL for real PG RT-03 tests")
@@ -63,11 +67,15 @@ def test_incomplete_tool_call_releases_slot_for_next_request(monkeypatch):
     async def boom():
         raise ProviderError("incomplete_tool_call")
 
-    with pytest.raises(ProviderError, match="incomplete_tool_call"):
-        asyncio.run(_execute_with_device_gate(
-            storage=storage, server_url="http://127.0.0.1:9", worker_id="rt03-worker",
-            boot_id="boot-rt03", request_id="req-incomplete", timeout=2.0, max_retries=0, call_fn=boom,
-        ))
-    lease = gate.try_acquire("req-next")
-    assert lease is not None
-    assert gate.release(lease)
+    try:
+        with pytest.raises(ProviderError, match="incomplete_tool_call"):
+            asyncio.run(_execute_with_device_gate(
+                storage=storage, server_url="http://127.0.0.1:9", worker_id="rt03-worker",
+                boot_id="boot-rt03", request_id="req-incomplete", timeout=2.0, max_retries=0, call_fn=boom,
+            ))
+        lease = gate.try_acquire("req-next")
+        assert lease is not None
+        assert gate.release(lease)
+    finally:
+        with storage.connection(write=True) as conn:
+            conn.execute("DELETE FROM model_runtime_slots WHERE server_key=?", (device,))

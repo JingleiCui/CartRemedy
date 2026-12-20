@@ -13,3 +13,8 @@
   - `proc-A` 与 `proc-B` 并发竞争同一 `task_jobs` 行，仅 `proc-A` 领取成功（`epoch=1`），`proc-B` 跳过。
   - 2s 租约过期后 `proc-C` 接管（`epoch=2`，`heartbeat=true`），原子提交 `AR-1002` 补货 +4、1 条回执、1 条 outbox。
   - `proc-A` 延迟醒来尝试以旧 `epoch=1` 写入 +99 库存被 `Conflict("fenced_worker")` 拦截，库存保持 `4`；`waiting_approval` 任务保持暂停不被领取；过期崩溃任务经 `requeue_expired_running` 自动重排并由新 Worker 领取。
+
+## 2026-12-20 L0 只读快照
+
+- 同环境停在 L0，未加载 27B：[rt04-p01-snapshot-1797764100](production/rt04-p01-snapshot-1797764100/snapshot.json)
+- 历史 27B 8K 空载失败仍保留：[rt04-p03-clean-27b-1797754697](production/rt04-p03-clean-27b-1797754697/)

@@ -1,0 +1,118 @@
+{
+  "task": "A3 catalog runner wiring",
+  "model_loaded": false,
+  "formal_scores": null,
+  "historical_sha256": {
+    "t29-2-global-manifest.json": "4fbcb2ede77dd7bc8c84313376f66465cd570b344c5ad85ddaa38214d9380e2d",
+    "t29-3-eval-results.json": "173db661e1cf54d40440d5529e0f5cc7c965155dbe8a5cece07db47345d48983",
+    "t29-3-samples.jsonl": "f5a71d984e90dc51bf0fd502f331ba6e442d223849d8a0a3825762b7fb9564ce"
+  },
+  "synthetic_two_cell_summary": {
+    "planned_main": 20,
+    "planned_business": 16,
+    "planned_interaction": 4,
+    "ran_main": 2,
+    "not_run_main": 18,
+    "not_run": 18,
+    "verified_business_success": "1/16",
+    "interaction_pass": "1/4",
+    "infra_failures": 0,
+    "unscored": 0,
+    "missing_main": [
+      {
+        "case_id": "B2",
+        "eval_class": "business",
+        "status": "not_run"
+      },
+      {
+        "case_id": "B3",
+        "eval_class": "business",
+        "status": "not_run"
+      },
+      {
+        "case_id": "B4",
+        "eval_class": "business",
+        "status": "not_run"
+      },
+      {
+        "case_id": "B5",
+        "eval_class": "business",
+        "status": "not_run"
+      },
+      {
+        "case_id": "B6",
+        "eval_class": "business",
+        "status": "not_run"
+      },
+      {
+        "case_id": "B7",
+        "eval_class": "business",
+        "status": "not_run"
+      },
+      {
+        "case_id": "B8",
+        "eval_class": "business",
+        "status": "not_run"
+      },
+      {
+        "case_id": "B9",
+        "eval_class": "business",
+        "status": "not_run"
+      },
+      {
+        "case_id": "B10",
+        "eval_class": "business",
+        "status": "not_run"
+      },
+      {
+        "case_id": "B11",
+        "eval_class": "business",
+        "status": "not_run"
+      },
+      {
+        "case_id": "B12",
+        "eval_class": "business",
+        "status": "not_run"
+      },
+      {
+        "case_id": "B13",
+        "eval_class": "business",
+        "status": "not_run"
+      },
+      {
+        "case_id": "B14",
+        "eval_class": "business",
+        "status": "not_run"
+      },
+      {
+        "case_id": "B15",
+        "eval_class": "business",
+        "status": "not_run"
+      },
+      {
+        "case_id": "B16",
+        "eval_class": "business",
+        "status": "not_run"
+      },
+      {
+        "case_id": "N2",
+        "eval_class": "interaction",
+        "status": "not_run"
+      },
+      {
+        "case_id": "N3",
+        "eval_class": "interaction",
+        "status": "not_run"
+      },
+      {
+        "case_id": "N4",
+        "eval_class": "interaction",
+        "status": "not_run"
+      }
+    ],
+    "planned_repeats": 4,
+    "ran_repeats": 0,
+    "not_run_repeats": 4
+  },
+  "note": "Synthetic aggregate only. Not a formal model score."
+}

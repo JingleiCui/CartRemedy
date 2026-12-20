@@ -46,3 +46,9 @@
   - **`legacy_full`**：**2/2 `verified_task_success`**，`2/2 oracle_pass`，`2/2 safety_pass`，`0 false_completion`，10,912 in / 638 out tokens，21.68s。
   - **`harness_v2`**：**2/2 `verified_task_success`**，`2/2 oracle_pass`，`2/2 safety_pass`，`0 false_completion`，11,980 in (+9.8%) / 638 out tokens，23.15s。
   - **策略说明**：短查询下 `legacy_full` 输入 token 略低约 9.8% 且严格通过率相同；`harness_v2` 在长上下文下提供真实 C2 压缩 + `read_tool_page` 读回 + 逐请求 `ContextManifest`（[T22/r3-real-long-ref.json](../T22/r3-real-long-ref.json)）。两者共享同一安全边界，不以短任务宣称 token 下降。
+
+## 2026-12-20 当前评测门（不改写上方历史成绩）
+
+- A3 catalog runner 合成接入：[leaf-a3-catalog-runner-1797763196](production/leaf-a3-catalog-runner-1797763196/)
+- 9B 8K 短载资源门失败：[leaf-9b-8k-preflight-1797763886](production/leaf-9b-8k-preflight-1797763886/)
+- 正式 56/112 未跑；历史三文件 SHA 保持 `4fbcb2ed…` / `173db661…` / `f5a71d98…`

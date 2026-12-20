@@ -1,0 +1,13 @@
+{
+  "case_id": "M2",
+  "sku": "AR-1301",
+  "before_summary": "Cork surface that grips better as you sweat, over cushioned natural rubber.",
+  "legal_summary": "Smooth non-slip surface for daily floor work. Sandbox summary v1.",
+  "observed_summary": "Smooth non-slip surface for daily floor work. Sandbox summary v1.",
+  "blank_status": 409,
+  "extra_field_status": 409,
+  "stale_status": 202,
+  "passed": true,
+  "ui": null,
+  "natural_language": "not_run"
+}

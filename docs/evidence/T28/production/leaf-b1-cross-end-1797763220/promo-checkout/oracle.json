@@ -1,0 +1,77 @@
+{
+  "phase": "promo-shipping",
+  "database": "cartremedy_t284_b1_1797763220",
+  "promo_catalog_cents": 3591,
+  "promo_base_price": 39.9,
+  "promo_order_id": "CR-30DC4B04A503",
+  "promo_order": {
+    "order_id": "CR-30DC4B04A503",
+    "status": "processing",
+    "placed_at": "2026-12-20T10:42:57.643745Z",
+    "items": [
+      {
+        "product_id": "AR-1301",
+        "title": "ACME Fit 6mm Non-Slip Yoga Mat",
+        "quantity": 1,
+        "price": 35.91,
+        "option_values": {},
+        "variant_of": null,
+        "aftercare": null
+      }
+    ],
+    "total": 41.9,
+    "currency": "USD",
+    "estimated_delivery": null,
+    "tracking_url": null
+  },
+  "promo_merchant_order": {
+    "order_id": "CR-30DC4B04A503",
+    "status": "processing",
+    "placed_at": "2026-12-20T10:42:57.643745+00:00",
+    "currency": "USD",
+    "total": 41.9,
+    "items": [
+      {
+        "product_id": "AR-1301",
+        "title": "ACME Fit 6mm Non-Slip Yoga Mat",
+        "quantity": 1,
+        "price": 35.91
+      }
+    ],
+    "fulfillment": null,
+    "aftercare": [],
+    "capabilities": {
+      "real_external_fulfillment": false,
+      "sandbox_read_only_view": true
+    }
+  },
+  "other_owner_status": 403,
+  "promo_receipt_id": "9d970ee15c574ba2b553828cf1c0f283",
+  "shipping_4900": {
+    "subtotal_cents": 4900,
+    "shipping_cents": 599,
+    "total_cents": 5499
+  },
+  "shipping_4901": {
+    "subtotal_cents": 4901,
+    "shipping_cents": 0,
+    "total_cents": 4901
+  },
+  "inventory": {
+    "AR-1301": 37,
+    "AR-1304": 39,
+    "AR-1306": 40
+  },
+  "cart_after_clear": {
+    "items": [],
+    "item_count": 0,
+    "subtotal": 0.0,
+    "subtotal_cents": 0,
+    "currency": "USD",
+    "revision": 13
+  },
+  "receipt_present": true,
+  "natural_language": "not_run",
+  "host_pass": true,
+  "source": "independent API/PG readback after follow-up journey; original probe oracle KeyError preserved by absence of first oracle.json"
+}
