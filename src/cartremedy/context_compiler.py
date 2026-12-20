@@ -85,7 +85,7 @@ def compile_request_context(
     query: str = "",
 ) -> tuple[list[dict], ContextManifest]:
     """Rebuild model request view from authoritative TaskState and apply C1-C3 progressive compaction if needed."""
-    current_user = _latest_user_text(history) or query
+    current_user = query or _latest_user_text(history)
     protected_block = _build_protected_state_block(task, current_user)
     system_content = "\n".join(part for part in (base_system_prompt, protected_block, capabilities) if part)
     system_msg = {"role": "system", "content": system_content}

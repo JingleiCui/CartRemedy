@@ -1,0 +1,25 @@
+{
+  "case_id": "M5",
+  "database": "cartremedy_t284_m5_1797758351",
+  "drafts": [
+    {
+      "id": "draft-3b89e927b269",
+      "copy": "Two in-stock fitness items. Draft only, never sent.",
+      "skus": [
+        "AR-1301",
+        "AR-1304"
+      ]
+    },
+    {
+      "id": "draft-560bb2f2d279",
+      "copy": "Two in-stock fitness items. Revised draft only, never sent.",
+      "skus": [
+        "AR-1301",
+        "AR-1304"
+      ]
+    }
+  ],
+  "never_auto_sent": true,
+  "natural_language": "not_run",
+  "verdict": "pass"
+}

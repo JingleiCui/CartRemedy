@@ -1,0 +1,41 @@
+s7_pg_readback
+Sun Dec 20 17:12:46 CST 2026
+db=cartremedy_t284_s7_1797757878
+                id                | product_id | condition | max_cents | active | last_match 
+----------------------------------+------------+-----------+-----------+--------+------------
+ 728157f7e1204f2db020ca42e33b329e | AR-1306    | price     |      1500 |      0 |          1
+(1 row)
+
+                id                |         subscription_id          | product_id |               payload                
+----------------------------------+----------------------------------+------------+--------------------------------------
+ 0720535bbdf14a2ca83037ee4518143c | 728157f7e1204f2db020ca42e33b329e | AR-1306    | {"in_stock":true,"price_cents":1500}
+ 64935a769b4648eface211414a0e9b90 | 728157f7e1204f2db020ca42e33b329e | AR-1306    | {"in_stock":true,"price_cents":1500}
+(2 rows)
+
+ seq |                id                |      kind       | product_id |               payload                
+-----+----------------------------------+-----------------+------------+--------------------------------------
+   1 | 8348a4a29cb143f5b851f8938da5152b | product_changed | AR-1306    | {"in_stock":true,"price_cents":2000}
+   2 | 0ae03222a50f4dcd985557b0da8c4823 | product_changed | AR-1306    | {"in_stock":true,"price_cents":1600}
+   3 | a63fecaea4354bd4bcfeb0a31c581b36 | product_changed | AR-1306    | {"in_stock":true,"price_cents":1500}
+   4 | 288aa27b7c9f4d0c940859b966fad97e | product_changed | AR-1306    | {"in_stock":true,"price_cents":1400}
+   5 | 632466d968254631afdb83a775bc5595 | product_changed | AR-1306    | {"in_stock":true,"price_cents":1666}
+   6 | 16694fdcfe5146a89e326fd8b2d3431c | product_changed | AR-1306    | {"in_stock":true,"price_cents":1982}
+   7 | d1d34a24cd0148c6a1cd1007e82adfc5 | product_changed | AR-1306    | {"in_stock":true,"price_cents":2000}
+   8 | ff9ae2fdc08141beb9ad2e1bfcaf4f48 | product_changed | AR-1306    | {"in_stock":true,"price_cents":1620}
+   9 | 17e47a45253940c3a61d1603afdf0264 | product_changed | AR-1306    | {"in_stock":true,"price_cents":1500}
+  10 | d02fcb3d4ce94143bafc89569a999c2e | product_changed | AR-1306    | {"in_stock":true,"price_cents":1785}
+  11 | ef3ca832f4154381a443bb319df0a80c | product_changed | AR-1306    | {"in_stock":true,"price_cents":2000}
+  12 | 7e77b4d9178542feaf5b6ceb934ab169 | product_changed | AR-1306    | {"in_stock":true,"price_cents":1620}
+  13 | 08a4213f3aa34265982296ae0d46e8cb | product_changed | AR-1306    | {"in_stock":true,"price_cents":1500}
+(13 rows)
+
+ proposals 
+-----------
+        13
+(1 row)
+
+ receipts 
+----------
+       13
+(1 row)
+

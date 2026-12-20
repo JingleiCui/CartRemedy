@@ -1,0 +1,66 @@
+INFO:     Started server process [22661]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:20941 (Press CTRL+C to quit)
+INFO:     127.0.0.1:65121 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65155 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65161 - "POST /kb/documents HTTP/1.1" 201 Created
+INFO:     127.0.0.1:65220 - "POST /kb/documents HTTP/1.1" 201 Created
+INFO:     127.0.0.1:65262 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:65265 - "POST /sessions/e9639d0de9574c01bc66645d5e026174/turns HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:65268 - "GET /tasks/1aa81c72a80f461b9e3b731865f4eb40 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65271 - "GET /tasks/1aa81c72a80f461b9e3b731865f4eb40 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65300 - "GET /tasks/1aa81c72a80f461b9e3b731865f4eb40 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65314 - "GET /tasks/1aa81c72a80f461b9e3b731865f4eb40 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65338 - "GET /tasks/1aa81c72a80f461b9e3b731865f4eb40 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65343 - "GET /tasks/1aa81c72a80f461b9e3b731865f4eb40 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65375 - "GET /tasks/1aa81c72a80f461b9e3b731865f4eb40 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65417 - "GET /tasks/1aa81c72a80f461b9e3b731865f4eb40 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65426 - "GET /tasks/1aa81c72a80f461b9e3b731865f4eb40 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65429 - "GET /tasks/1aa81c72a80f461b9e3b731865f4eb40 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65433 - "POST /kb/documents HTTP/1.1" 201 Created
+INFO:     127.0.0.1:65514 - "GET /tasks/1aa81c72a80f461b9e3b731865f4eb40 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49162 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49168 - "GET /kb/documents HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49178 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:49181 - "POST /sessions/4116743b5d74479185d49f766e7258f0/turns HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:49183 - "GET /tasks/88a1bedf7c1c435187d6e7675f56917e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49214 - "GET /tasks/88a1bedf7c1c435187d6e7675f56917e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49232 - "GET /tasks/88a1bedf7c1c435187d6e7675f56917e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49239 - "GET /tasks/88a1bedf7c1c435187d6e7675f56917e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49243 - "GET /tasks/88a1bedf7c1c435187d6e7675f56917e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49249 - "GET /tasks/88a1bedf7c1c435187d6e7675f56917e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49251 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:49253 - "POST /sessions/ca95684aad0e4208aa4817864f10f9a2/turns HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:49255 - "GET /tasks/17d5255dd77343abac257c8b558d86a2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49277 - "GET /tasks/17d5255dd77343abac257c8b558d86a2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49284 - "GET /tasks/17d5255dd77343abac257c8b558d86a2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49303 - "GET /tasks/17d5255dd77343abac257c8b558d86a2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49310 - "GET /tasks/17d5255dd77343abac257c8b558d86a2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49317 - "GET /tasks/17d5255dd77343abac257c8b558d86a2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49319 - "POST /sessions/ca95684aad0e4208aa4817864f10f9a2/turns HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:49321 - "GET /tasks/ed21fcca3a724ff095ad61ca9cdc1d3d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49343 - "GET /tasks/ed21fcca3a724ff095ad61ca9cdc1d3d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49362 - "GET /tasks/ed21fcca3a724ff095ad61ca9cdc1d3d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49381 - "GET /tasks/ed21fcca3a724ff095ad61ca9cdc1d3d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49391 - "GET /tasks/ed21fcca3a724ff095ad61ca9cdc1d3d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49398 - "GET /tasks/ed21fcca3a724ff095ad61ca9cdc1d3d HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49400 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:49402 - "POST /sessions/26c78303f79c470e97412379135af942/turns HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:49404 - "GET /tasks/6f166deca9a741bfa4b3b65304215e96 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49424 - "GET /tasks/6f166deca9a741bfa4b3b65304215e96 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49428 - "GET /tasks/6f166deca9a741bfa4b3b65304215e96 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49449 - "GET /tasks/6f166deca9a741bfa4b3b65304215e96 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49455 - "GET /tasks/6f166deca9a741bfa4b3b65304215e96 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49461 - "GET /tasks/6f166deca9a741bfa4b3b65304215e96 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49466 - "GET /tasks/6f166deca9a741bfa4b3b65304215e96 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49468 - "POST /sessions/26c78303f79c470e97412379135af942/turns HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:49470 - "GET /tasks/81d804b437244a138ed9cdc4c0656f79 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49489 - "GET /tasks/81d804b437244a138ed9cdc4c0656f79 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49508 - "GET /tasks/81d804b437244a138ed9cdc4c0656f79 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49530 - "GET /tasks/81d804b437244a138ed9cdc4c0656f79 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49551 - "GET /tasks/81d804b437244a138ed9cdc4c0656f79 HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [22661]

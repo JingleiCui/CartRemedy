@@ -1,0 +1,9 @@
+preflight
+Sun Dec 20 17:07:08 CST 2026
+db=cartremedy_t284_s02s03_1797757628
+hypothesis=goal isolation fix: no write nudge on read-only S03; original S03 contract
+pressure_level=1
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 65%
+vm.swapusage: total = 25600.00M  used = 25243.44M  free = 356.56M  (encrypted)
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 

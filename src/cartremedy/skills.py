@@ -53,8 +53,14 @@ class SkillRegistry:
                 }
 
         allowed = self.allowed_for(role)
+        from .intent import classify_effect_level
+
+        effect = classify_effect_level(query)
+        write_skills = {"shopping-aftercare", "shopping-checkout"}
         for spec in self.specs:
             if spec.role != role:
+                continue
+            if spec.name in write_skills and effect != "write":
                 continue
             hits = sum(1 for kw in spec.triggers if kw in lowered)
             if hits > best_score and (self.root / f"{spec.name}.md").is_file():

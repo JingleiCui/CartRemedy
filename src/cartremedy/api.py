@@ -2005,8 +2005,14 @@ def _recent_conversation(events, current):
             user_msg = starts.pop(event.task_id)
             if event.payload.get("status") == "waiting_approval":
                 continue
-            pairs.append([{"role": "user", "content": user_msg},
-                          {"role": "assistant", "content": event.payload["answer"]}])
+            pairs.append([
+                {"role": "user", "content": (
+                    "Completed prior task in this session. Use this only if the current user "
+                    "message continues or refers to it; do not resume it as the current goal.\n"
+                    + user_msg
+                )},
+                {"role": "assistant", "content": event.payload["answer"]},
+            ])
     recent = []
     for pair in reversed(pairs[-6:]):
         size += len(json.dumps(pair, ensure_ascii=False).encode())

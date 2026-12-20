@@ -1,0 +1,9 @@
+preflight
+Sun Dec 20 17:04:20 CST 2026
+db=cartremedy_t284_s03diag_1797757460
+hypothesis=goal isolation after offline S03 cause: write nudge, aftercare skill, unlabeled prior turns
+pressure_level=1
+The system has 38654705664 (2359296 pages with a page size of 16384).
+System-wide memory free percentage: 72%
+vm.swapusage: total = 25600.00M  used = 24655.38M  free = 944.62M  (encrypted)
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 

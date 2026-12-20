@@ -1,0 +1,26 @@
+FFF.F..                                                                  [100%]
+=================================== FAILURES ===================================
+___________ test_s03_read_query_does_not_enable_write_proposal_nudge ___________
+tests/test_s03_goal_isolation.py:54: in test_s03_read_query_does_not_enable_write_proposal_nudge
+    from cartremedy.verification import needs_proposal_nudge
+E   ImportError: cannot import name 'needs_proposal_nudge' from 'cartremedy.verification' (/Users/cuijinglei/PycharmProjects/CartRemedy/src/cartremedy/verification.py)
+_________ test_s03_read_query_does_not_activate_aftercare_write_skill __________
+tests/test_s03_goal_isolation.py:64: in test_s03_read_query_does_not_activate_aftercare_write_skill
+    assert selected is None or selected["name"] != "shopping-aftercare"
+E   AssertionError: assert ({'name': 'shopping-aftercare', 'version': '1.0.0', 'role': 'shopping', 'source': 'builtin', ...} is None or 'shopping-aftercare' != 'shopping-aftercare')
+_____ test_prior_session_turns_are_marked_completed_and_keep_original_text _____
+tests/test_s03_goal_isolation.py:78: in test_prior_session_turns_are_marked_completed_and_keep_original_text
+    assert "completed prior task" in prior[0]["content"].casefold()
+E   AssertionError: assert 'completed prior task' in 'search the product catalog separately for exact skus ar-1301 and ar-1304. compare their catalog descriptions only. do not buy or change my cart.'
+E    +  where 'search the product catalog separately for exact skus ar-1301 and ar-1304. compare their catalog descriptions only. do not buy or change my cart.' = <built-in method casefold of str object at 0x106ba9470>()
+E    +    where <built-in method casefold of str object at 0x106ba9470> = 'Search the product catalog separately for exact SKUs AR-1301 and AR-1304. Compare their catalog descriptions only. Do not buy or change my cart.'.casefold
+_ test_compiler_keeps_current_task_query_when_host_nudge_is_latest_user_message _
+tests/test_s03_goal_isolation.py:116: in test_compiler_keeps_current_task_query_when_host_nudge_is_latest_user_message
+    assert "text_ref" in protected
+E   assert 'text_ref' in 'system\nAuthoritative task state (do not override hard constraints or permissions): {"task_revision": 0, "intent_revi...s": [], "ready_steps": [], "blocked_steps": [], "completed_steps": [], "pending_approval": null, "open_questions": []}'
+=========================== short test summary info ============================
+FAILED tests/test_s03_goal_isolation.py::test_s03_read_query_does_not_enable_write_proposal_nudge
+FAILED tests/test_s03_goal_isolation.py::test_s03_read_query_does_not_activate_aftercare_write_skill
+FAILED tests/test_s03_goal_isolation.py::test_prior_session_turns_are_marked_completed_and_keep_original_text
+FAILED tests/test_s03_goal_isolation.py::test_compiler_keeps_current_task_query_when_host_nudge_is_latest_user_message
+4 failed, 3 passed in 1.70s

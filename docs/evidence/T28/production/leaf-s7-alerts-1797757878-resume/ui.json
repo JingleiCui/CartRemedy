@@ -1,0 +1,36 @@
+{
+  "case_id": "S7",
+  "database": "cartremedy_t284_s7_1797757878",
+  "api": "http://127.0.0.1:20830",
+  "storefront": "http://127.0.0.1:20831",
+  "shopper": "s7-shopper-1797757878",
+  "structured_host": {
+    "sku": "AR-1306",
+    "mapped_frozen_a_cents": 2000,
+    "threshold_cents": 1500,
+    "continue_cents": 1400,
+    "first_cross": 1,
+    "replay": 1,
+    "continue_satisfied": 1,
+    "second_cross": 2,
+    "post_cancel_drop": 2,
+    "merchant_notifications": 403,
+    "cart_unchanged": true,
+    "orders_unchanged": true,
+    "subscription_id": "728157f7e1204f2db020ca42e33b329e"
+  },
+  "ui": {
+    "notifications_visible": 2,
+    "payload_price": "$15.00",
+    "product_readback": "AR-1306 $15.00 in stock",
+    "created_from_product": "8c7dc6b90e2648bf91aabcdcf3652e71",
+    "ui_cancel": true,
+    "notifications_after_ui_cancel": 2,
+    "viewports": {
+      "1920x1080_overflow": false,
+      "1280x800_overflow": false
+    }
+  },
+  "natural_language": "not_run",
+  "verdict": "pass"
+}

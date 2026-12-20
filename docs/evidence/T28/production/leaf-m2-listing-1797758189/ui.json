@@ -1,0 +1,20 @@
+{
+  "case_id": "M2",
+  "database": "cartremedy_t284_m2_1797758189",
+  "merchant_ui": "http://127.0.0.1:20832",
+  "listing_row": {
+    "sku": "AR-1301",
+    "price": "$41.00",
+    "stock": 40,
+    "status": "active"
+  },
+  "history": {
+    "applied_summary": "Cork surface ... -> Sandbox summary v1",
+    "receipt": "e505a8cf9ae540a9bc47213f64a1be4b",
+    "stale_update": "failed v1 -> v2",
+    "price_bump": "$42.00 -> $41.00"
+  },
+  "catalog_readback": "AR-1301 41.0 Sandbox summary v1",
+  "natural_language": "not_run",
+  "verdict": "pass"
+}

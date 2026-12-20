@@ -1,0 +1,35 @@
+INFO:     Started server process [25721]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:20941 (Press CTRL+C to quit)
+INFO:     127.0.0.1:49754 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49762 - "GET /health/ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49769 - "GET /retail/catalog/AR-1301 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49771 - "GET /kb/documents HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49773 - "POST /kb/documents HTTP/1.1" 201 Created
+INFO:     127.0.0.1:49810 - "POST /kb/documents HTTP/1.1" 201 Created
+INFO:     127.0.0.1:49842 - "POST /kb/documents HTTP/1.1" 201 Created
+INFO:     127.0.0.1:49879 - "GET /kb/documents HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49881 - "POST /kb/query HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49883 - "POST /kb/query HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49894 - "POST /sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:49896 - "POST /sessions/2bcd544fb7b14eecb710bfcbee1a6bc1/turns HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:49898 - "GET /tasks/8e969066ad7042d489f8bd412c167569 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49904 - "GET /tasks/8e969066ad7042d489f8bd412c167569 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49933 - "GET /tasks/8e969066ad7042d489f8bd412c167569 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49946 - "GET /tasks/8e969066ad7042d489f8bd412c167569 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49952 - "GET /tasks/8e969066ad7042d489f8bd412c167569 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49958 - "GET /tasks/8e969066ad7042d489f8bd412c167569 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49976 - "GET /tasks/8e969066ad7042d489f8bd412c167569 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49988 - "GET /tasks/8e969066ad7042d489f8bd412c167569 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49994 - "GET /tasks/8e969066ad7042d489f8bd412c167569 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49996 - "POST /sessions/2bcd544fb7b14eecb710bfcbee1a6bc1/turns HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:49998 - "GET /tasks/6ceb3635506d4b7b88fb609d363665ea HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50019 - "GET /tasks/6ceb3635506d4b7b88fb609d363665ea HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50025 - "GET /tasks/6ceb3635506d4b7b88fb609d363665ea HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50049 - "GET /tasks/6ceb3635506d4b7b88fb609d363665ea HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50092 - "GET /tasks/6ceb3635506d4b7b88fb609d363665ea HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [25721]

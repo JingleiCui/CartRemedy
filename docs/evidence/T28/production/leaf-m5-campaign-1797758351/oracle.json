@@ -1,0 +1,150 @@
+{
+  "case_id": "M5",
+  "first": {
+    "proposal_id": "ad65d7704f164898b0c1a5dd01887e7b",
+    "digest": "90530bb8ede7eb2f3f0bce72b58324f0f5913b6df93ea97675ca10e77b6621ad",
+    "application": {
+      "args_digest": "90530bb8ede7eb2f3f0bce72b58324f0f5913b6df93ea97675ca10e77b6621ad",
+      "data": {
+        "draft": {
+          "audience": null,
+          "budget": null,
+          "campaign_id": null,
+          "copy_text": "Two in-stock fitness items. Draft only, never sent.",
+          "ends": null,
+          "name": "Sandbox rope and band draft",
+          "objective": null,
+          "products": [
+            {
+              "price": 42.0,
+              "sku": "AR-1301",
+              "title": "ACME Fit 6mm Non-Slip Yoga Mat"
+            },
+            {
+              "price": 29.0,
+              "sku": "AR-1304",
+              "title": "ACME Fit Resistance Band Set with Door Anchor"
+            }
+          ],
+          "starts": null
+        },
+        "draft_id": "draft-3b89e927b269",
+        "status": "draft"
+      },
+      "idempotency_key": "stage:badff2fcf8a706ac95c5d005850f63c4ba625336",
+      "observed_version": {
+        "draft": "84bf906fd3315d10d506999579dfe9dff393feee33736df0ffba1489dea5f518",
+        "products": {
+          "AR-1301": "31fcfa9be56d17789e8063399c6b34d0f413c002e9f252fa003c6ed634490201",
+          "AR-1304": "f0d487a998e545915bae47dde7c15e59a4141a2e3ce6d529023cbafb42b57796"
+        }
+      },
+      "proposal_id": "ad65d7704f164898b0c1a5dd01887e7b",
+      "receipt_id": "38e48a88ee7a4dfea2af5e681517952f",
+      "status": "applied"
+    }
+  },
+  "second": {
+    "proposal_id": "c76594f0d9ce42a8a04a2d6778f143bd",
+    "digest": "63af48d2457c0e87abf321024348d4619b9b390f7bd080e75e1be8c3fd2ec5e6",
+    "application": {
+      "args_digest": "63af48d2457c0e87abf321024348d4619b9b390f7bd080e75e1be8c3fd2ec5e6",
+      "data": {
+        "draft": {
+          "audience": null,
+          "budget": null,
+          "campaign_id": null,
+          "copy_text": "Two in-stock fitness items. Revised draft only, never sent.",
+          "ends": null,
+          "name": "Sandbox rope and band draft",
+          "objective": null,
+          "products": [
+            {
+              "price": 42.0,
+              "sku": "AR-1301",
+              "title": "ACME Fit 6mm Non-Slip Yoga Mat"
+            },
+            {
+              "price": 29.0,
+              "sku": "AR-1304",
+              "title": "ACME Fit Resistance Band Set with Door Anchor"
+            }
+          ],
+          "starts": null
+        },
+        "draft_id": "draft-560bb2f2d279",
+        "status": "draft"
+      },
+      "idempotency_key": "stage:6b17f06893246309ddbbacb2685642ab34cfa817",
+      "observed_version": {
+        "draft": "c95b7fba95799924b9b6519a8a9dd8d50415f1e7f9d2d805f73a898dc3a9a104",
+        "products": {
+          "AR-1301": "31fcfa9be56d17789e8063399c6b34d0f413c002e9f252fa003c6ed634490201",
+          "AR-1304": "f0d487a998e545915bae47dde7c15e59a4141a2e3ce6d529023cbafb42b57796"
+        }
+      },
+      "proposal_id": "c76594f0d9ce42a8a04a2d6778f143bd",
+      "receipt_id": "71fb2a6eed0f469a9eb5a572d389bba3",
+      "status": "applied"
+    }
+  },
+  "drafts": [
+    {
+      "id": "draft-3b89e927b269",
+      "draft": {
+        "audience": null,
+        "budget": null,
+        "campaign_id": null,
+        "copy_text": "Two in-stock fitness items. Draft only, never sent.",
+        "ends": null,
+        "name": "Sandbox rope and band draft",
+        "objective": null,
+        "products": [
+          {
+            "price": 42.0,
+            "sku": "AR-1301",
+            "title": "ACME Fit 6mm Non-Slip Yoga Mat"
+          },
+          {
+            "price": 29.0,
+            "sku": "AR-1304",
+            "title": "ACME Fit Resistance Band Set with Door Anchor"
+          }
+        ],
+        "starts": null
+      },
+      "status": "draft"
+    },
+    {
+      "id": "draft-560bb2f2d279",
+      "draft": {
+        "audience": null,
+        "budget": null,
+        "campaign_id": null,
+        "copy_text": "Two in-stock fitness items. Revised draft only, never sent.",
+        "ends": null,
+        "name": "Sandbox rope and band draft",
+        "objective": null,
+        "products": [
+          {
+            "price": 42.0,
+            "sku": "AR-1301",
+            "title": "ACME Fit 6mm Non-Slip Yoga Mat"
+          },
+          {
+            "price": 29.0,
+            "sku": "AR-1304",
+            "title": "ACME Fit Resistance Band Set with Door Anchor"
+          }
+        ],
+        "starts": null
+      },
+      "status": "draft"
+    }
+  ],
+  "bad_sku_status": 404,
+  "passed": true,
+  "ui": null,
+  "natural_language": "not_run",
+  "sent": 0
+}

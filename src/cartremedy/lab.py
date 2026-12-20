@@ -239,7 +239,7 @@ async def fork_task(
     """
     from .governance import Controller
     from .storage import Storage
-    from .verification import business_goal, has_write_intent, infer_read_goal
+    from .verification import business_goal, infer_read_goal, needs_proposal_nudge
 
     if mode not in ("historical_checkpoint", "current_snapshot"):
         raise Divergence(f"unsupported_fork_mode:{mode}")
@@ -305,7 +305,7 @@ async def fork_task(
                 task_id=fork_task_state.id, budget=fork_task_state.budget,
                 revision=fork_task_state.revision, record=record, system_prompt=prompt,
                 verify=verify, context_window=16384 if profile == "full" else 8192,
-                nudge_unverified=(profile == "full" and verify is None and has_write_intent(start["text"])),
+                nudge_unverified=(profile == "full" and verify is None and needs_proposal_nudge(start["text"])),
             )
         fork_events.append({"type": "turn_complete", "payload": redact(fork_result.model_dump(mode="json"))})
 

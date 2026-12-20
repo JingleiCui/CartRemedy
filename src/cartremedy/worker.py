@@ -16,7 +16,7 @@ from .runtime.loop import TurnResult, run_turn
 from .runtime.provider import ModelRequest
 from .runtime.state import Principal, TaskState
 from .storage import Conflict
-from .verification import ReadGoal, business_goal, has_write_intent
+from .verification import ReadGoal, business_goal, has_write_intent, needs_proposal_nudge
 
 
 class _NoTools:
@@ -39,8 +39,14 @@ def recent_conversation(events, current):
             user_msg = starts.pop(event.task_id)
             if event.payload.get("status") == "waiting_approval":
                 continue
-            pairs.append([{"role": "user", "content": user_msg},
-                          {"role": "assistant", "content": event.payload["answer"]}])
+            pairs.append([
+                {"role": "user", "content": (
+                    "Completed prior task in this session. Use this only if the current user "
+                    "message continues or refers to it; do not resume it as the current goal.\n"
+                    + user_msg
+                )},
+                {"role": "assistant", "content": event.payload["answer"]},
+            ])
     recent = []
     for pair in reversed(pairs[-6:]):
         size += len(json.dumps(pair, ensure_ascii=False).encode())
@@ -538,7 +544,7 @@ async def execute_turn_runtime(
         budget=task.budget.model_copy(update={"max_seconds": max(0.001, task.budget.max_seconds - (time.monotonic() - started))}),
         revision=task.revision, record=record_with_budget, system_prompt=prompt, image=image, prior_messages=prior,
         verify=verify, context_window=ctx_window,
-        nudge_unverified=(session.profile == "full" and verify is None and has_write_intent(text)),
+        nudge_unverified=(session.profile == "full" and verify is None and needs_proposal_nudge(text)),
         compile_context=compile_hook, after_results=progress_hook, request_max_output=output_cap,
     ))
     if active_registry is not None:

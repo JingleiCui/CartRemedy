@@ -54,6 +54,13 @@ def has_write_intent(text: str) -> bool:
     return bool(_WRITE_INTENT.search(text))
 
 
+def needs_proposal_nudge(text: str) -> bool:
+    """Write-proposal self-check is only for actual write effects, not domain keywords."""
+    from .intent import classify_effect_level
+
+    return classify_effect_level(text) == "write"
+
+
 def infer_read_goal(text: str, principal, constraints) -> ReadGoal | None:
     if has_write_intent(text):
         return None

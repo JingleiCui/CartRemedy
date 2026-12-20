@@ -137,6 +137,8 @@ T18 复用购物车事务和审批执行器，为 Agent 增加版本绑定的购
 
 2026-12-20 Intent 读写分离：`intent.py` 用确定性规则区分领域、操作意图和读写效果。S03 政策查询不再进入 aftercare 写合同，因此可以走 `search_knowledge`。明确退款/换货/结账仍进入原结构化写合同。`shopping-aftercare` 工具集保留 `search_knowledge`。
 
+2026-12-20 当前目标隔离：两次真实 S03 在检索后第二轮已总结现行 23 天政策，随后 `has_write_intent` 因 refund/return 关键词触发写提案自检，第三轮覆盖合法摘要。现 `needs_proposal_nudge` 只在 `classify_effect_level==write` 时启用；只读政策查询不再加载 aftercare/checkout 写技能；`recent_conversation` 将已结束前序任务标为 completed prior task 并保留原文；Context Compiler 在提供当前任务 query 时不再把宿主 nudge 当成当前用户目标。只读回合仍不得仅因返回文本而标成功。S7 价格提醒走既有订阅、事件去重和商家 20% 调价护栏；同库旅程已覆盖取消后再降价。
+
 MLX 本机 launcher 对权重分片、索引、模板和 tokenizer 文件计算摘要，限制本地固定 snapshot。provider 每次推理验证 launcher 身份，服务端按实际聊天模板 token 数加输出预留拒绝超窗。固定权重的 8K、16K profile 短业务均走通独立 Worker 与 PG 回执。真实 11,400 输入 tokens 的 16K 长业务触发资源门，失败保留，未写回执。
 
 双端已验证结账退款、商家改价跨端读回、比较和偏好删除、商品编辑、营销草稿及真实通知触发和取消。完整 15 场景、真实故障矩阵、模型长窗和独立冻结对照仍按任务卡验收。
