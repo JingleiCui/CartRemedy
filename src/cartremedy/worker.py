@@ -18,6 +18,21 @@ from .runtime.state import Principal, TaskState
 from .storage import Conflict
 from .verification import ReadGoal, business_goal, has_write_intent, needs_proposal_nudge
 
+_AFTERCARE_TERMINAL = frozenset({
+    "delivery_date_unverified", "outside_policy", "not_delivered",
+    "already_processed", "not_cancellable", "invalid_replacement",
+    "replacement_unavailable", "not_found",
+})
+
+
+def aftercare_ineligible_status(invocations, results) -> str | None:
+    """Return a terminal aftercare rejection that must not be retried as a write."""
+    for call, result in zip(invocations, results):
+        status = result.get("status") if isinstance(result, dict) else None
+        if getattr(call, "name", None) == "aftercare" and status in _AFTERCARE_TERMINAL:
+            return str(status)
+    return None
+
 
 class _NoTools:
     schemas = []
@@ -335,12 +350,18 @@ async def execute_turn_runtime(
         query=text if session.profile == "full" and not structured_contract else None, job=job,
     ) if registry is not None else _NoTools()
     verify = business_goal(effective_goal, storage, retail, principal) if effective_goal and retail else None
-    if effective_goal and effective_goal.kind == "catalog":
+    if effective_goal and effective_goal.kind in {"catalog", "catalog_lookup"}:
         prompt += (
             "\nRecommend only products with current tool evidence that meet the requested budget and stock constraints. "
             "Put each recommendation on its own line with its exact SKU and current unit price. "
             "Keep prices and stock claims on the corresponding product lines. "
             "Start directly with the first SKU. Omit headings, introductions, and summaries."
+        )
+    if effective_goal and effective_goal.kind == "order_lookup":
+        prompt += (
+            "\nRead live orders with the order tools before answering. "
+            "If the user asked for the most recent or latest order, report that newest order's exact order ID and current status. "
+            "Do not invent fulfillment or delivery events."
         )
     if structured_inventory and retail is not None and not has_write_intent(text) and not change:
         from .verification import verify_inventory_contract
@@ -359,10 +380,17 @@ async def execute_turn_runtime(
         if "category_stock" in metrics:
             prompt += " Fetch the grouped counts and report each category on its own line as '<category>: <count>' in the requested order."
     elif verify is None and retail is not None and principal.role == "merchant" and not has_write_intent(text):
-        from .verification import verify_catalog_name_lookup
+        from .verification import extract_requested_catalog_targets, verify_catalog_name_lookup
 
-        verify = verify_catalog_name_lookup(storage, retail, principal, request_text=text)
-        prompt += "\nWhen reporting individual SKU stock counts, include a line per SKU with the exact SKU followed by its integer stock count (e.g. `AR-1002: 3`)."
+        with storage.connection() as conn:
+            _, merchant = retail.snapshot(conn)
+            listings = [
+                {"listing_id": item.listing_id, "title": item.title, "stock": item.stock}
+                for item in merchant.all_listings()
+            ]
+        if extract_requested_catalog_targets(text, listings):
+            verify = verify_catalog_name_lookup(storage, retail, principal, request_text=text)
+            prompt += "\nWhen reporting individual SKU stock counts, include a line per SKU with the exact SKU followed by its integer stock count (e.g. `AR-1002: 3`)."
     if structured_inventory:
         from .task_contract import inventory_intent_limits
 
@@ -489,6 +517,16 @@ async def execute_turn_runtime(
                         state = (queue.fenced_checkpoint(job, state, principal, uuid4().hex, "plan_invalidated", payload)
                                  if queue is not None else storage.checkpoint(state, principal, uuid4().hex, "plan_invalidated", payload))
                         return budget, state.revision, "Aftercare stock or policy changed. Re-check live variant availability via get_product; do not self-authorize a refund if disallowed.", None
+            ineligible = aftercare_ineligible_status(invocations, results)
+            if ineligible:
+                rec_key = ("aftercare_ineligible", ineligible, str(state.plan_revision))
+                if rec_key not in recovery_keys:
+                    recovery_keys.add(rec_key)
+                    return budget, state.revision, (
+                        f"Aftercare is ineligible: {ineligible}. Do not call aftercare again. "
+                        "Explain this exact eligibility reason to the user and stop."
+                    ), None
+                return budget, state.revision, None, "aftercare_ineligible"
             reads = [step for step in state.plan if step.action_type == "get_listings" and step.status != "skipped"]
             needs_branch = (structured_inventory and limits is not None and reads and all(step.status == "completed" for step in reads)
                             and not any(step.action_type == "manage_inventory" and step.status == "pending"
@@ -567,8 +605,13 @@ async def execute_turn_runtime(
     if verify and result.status in {"succeeded", "partial"}:
         passed = result.status == "succeeded"
         if passed:
-            revised = [item.model_copy(update={"status": "satisfied"}) if item.id == goal_id or structured_contract else item
-                       for item in task.goals]
+            compare_ids = set(getattr(effective_goal, "product_ids", []) or [])
+            revised = [
+                item.model_copy(update={"status": "satisfied"})
+                if item.id == goal_id or structured_contract or (item.target_ref in compare_ids)
+                else item
+                for item in task.goals
+            ]
             status = "partial" if any(item.status == "open" for item in revised) else "succeeded"
             task = task.model_copy(update={"goals": revised, "status": status})
             if result.status != status:

@@ -23,6 +23,26 @@ class ExactCatalogFactGoal(Record):
     requested_fields: list[Literal["price", "in_stock"]] = Field(min_length=1, max_length=2)
 
 
+class CatalogCompareGoal(Record):
+    kind: Literal["catalog_compare"]
+    product_ids: list[str] = Field(min_length=2, max_length=4)
+
+
+class CatalogLookupGoal(Record):
+    kind: Literal["catalog_lookup"]
+
+
+class OrderLookupGoal(Record):
+    kind: Literal["order_lookup"]
+    latest: bool = False
+    require_policy: bool = False
+
+
+class AlertSubscribeGoal(Record):
+    kind: Literal["alert_subscribe"]
+    product_id: str = Field(pattern=r"^AR-[0-9]+(?:-[A-Z0-9]+)*$", max_length=80)
+
+
 class StockTotalGoal(Record):
     kind: Literal["stock_total"]
 
@@ -32,11 +52,34 @@ class CategoryStockGoal(Record):
     descending: bool = True
 
 
-ReadGoal = Annotated[CatalogGoal | ExactCatalogFactGoal | StockTotalGoal | CategoryStockGoal, Field(discriminator="kind")]
+ReadGoal = Annotated[
+    CatalogGoal | ExactCatalogFactGoal | CatalogCompareGoal | CatalogLookupGoal | OrderLookupGoal | AlertSubscribeGoal | StockTotalGoal | CategoryStockGoal,
+    Field(discriminator="kind"),
+]
 
 _WRITE_INTENT = re.compile(
     r"(?:买一|购买|下单|结账|加入购物车|购物车|换成|换货|退货|退款|取消订单|补货|调价|促销|营销|提案|审核|确认再|方案)"
-    r"|\b(?:buy|purchase|checkout|order|add to cart|exchange|refund|return|cancel|restock|update|propose|approve|campaign)\b",
+    r"|\b(?:buy|purchase|checkout|order|add to cart|exchange|refund|return|cancel|restock|update|propose|approve|campaign)\b"
+    r"|\b(?:change|set)\b.{0,40}\b(?:price|pricing)\b",
+    re.IGNORECASE,
+)
+_NEGATED_WRITE_CLAUSE = re.compile(
+    r"(?:do not|don't|never)\s+[^.;!?\n]{0,120}?"
+    r"(?:buy|purchase|checkout|order|add to cart|exchange|refund|return|cancel|restock|update|propose|approve|campaign|cart)"
+    r"[^.;!?\n]*"
+    r"|(?:不要|禁止)[^。！？\n]{0,40}?(?:购买|买|加入购物车|购物车|退款|换货|退货|补货|调价|下单|结账)[^。！？\n]*",
+    re.IGNORECASE,
+)
+_POLICY_NOUN_RE = re.compile(
+    r"\b(?:return|refund|exchange)\s+(?:window|policy|policies|conditions?)\b"
+    r"|退货政策|退款政策|换货政策|退货窗口",
+    re.IGNORECASE,
+)
+_READ_NOUN_RE = re.compile(
+    r"\b(?:recent|latest|my|shopper|placed)\s+orders?(?:\s+status)?\b"
+    r"|\border\s+status\b"
+    r"|\b(?:restock|stock|price)[- ]alerts?\b"
+    r"|到货提醒|降价提醒",
     re.IGNORECASE,
 )
 
@@ -51,7 +94,8 @@ _STOCK_RE = re.compile(r"\b(?:out of stock|not in stock|in stock)\b|无现货|�
 
 
 def has_write_intent(text: str) -> bool:
-    return bool(_WRITE_INTENT.search(text))
+    stripped = _READ_NOUN_RE.sub(" ", _POLICY_NOUN_RE.sub(" ", _NEGATED_WRITE_CLAUSE.sub(" ", text)))
+    return bool(_WRITE_INTENT.search(stripped))
 
 
 def needs_proposal_nudge(text: str) -> bool:
@@ -71,9 +115,14 @@ def infer_read_goal(text: str, principal, constraints) -> ReadGoal | None:
             for constraint in constraints
             if constraint.explicit and "usd_budget_cents" in constraint.predicate
         ]
+        from .context import text_budget
+
+        parsed_budget = text_budget(text)
+        if parsed_budget is not None:
+            limits.append(parsed_budget)
         asks_catalog = any(
             marker in lowered
-            for marker in ("现货", "可买", "商品", "价格", "推荐", "in stock", "available", "recommend", "price")
+            for marker in ("现货", "可买", "商品", "价格", "推荐", "in stock", "in-stock", "available", "recommend", "price")
         )
         if limits and asks_catalog:
             return CatalogGoal(kind="catalog", max_price_cents=min(limits), in_stock=True)
@@ -83,11 +132,35 @@ def infer_read_goal(text: str, principal, constraints) -> ReadGoal | None:
             fields.append("price")
         if re.search(r"in stock|out of stock|availability|库存|现货|缺货|\bstock\b", lowered):
             fields.append("in_stock")
+        if re.search(r"\b(?:alert|subscribe|notification)\b|提醒", lowered):
+            if len(skus) == 1:
+                return AlertSubscribeGoal(kind="alert_subscribe", product_id=next(iter(skus)))
+            return None
+        if re.search(r"order status|recent order|latest order|my order|订单", lowered):
+            return OrderLookupGoal(
+                kind="order_lookup",
+                latest=bool(re.search(r"most recent|recent order|latest order|最近|最新", lowered)),
+                require_policy=bool(re.search(r"policy|政策", lowered)),
+            )
         if len(skus) == 1 and fields:
             return ExactCatalogFactGoal(kind="exact_catalog_fact", product_id=next(iter(skus)), requested_fields=fields)
+        if len(skus) >= 2 and re.search(r"compar|description|描述|比较", lowered):
+            return CatalogCompareGoal(kind="catalog_compare", product_ids=sorted(skus))
+        if asks_catalog:
+            return CatalogLookupGoal(kind="catalog_lookup")
         return None
     if principal.role == "merchant":
-        if re.search(r"(?:每个.*类目|按类目).*(?:库存|stock)|(?:stock|inventory).*by category", lowered):
+        if re.search(r"order|fulfillment|订单", lowered):
+            return OrderLookupGoal(
+                kind="order_lookup",
+                latest=bool(re.search(r"most recent|recent|latest|最近|最新", lowered)),
+            )
+        if re.search(
+            r"(?:每个.*类目|按类目).*(?:库存|stock)|(?:stock|inventory).*by category"
+            r"|(?:each|every|per).{0,24}categor|(?:categor(?:y|ies)).{0,48}(?:stock|inventory)"
+            r"|(?:stock|inventory).{0,48}categor",
+            lowered,
+        ):
             descending = any(
                 marker in lowered
                 for marker in ("最多", "降序", "从多到少", "从高到低", "放在前面", "highest", "most", "desc")
@@ -111,7 +184,88 @@ def business_goal(goal, storage, retail, principal):
         from .adapters.commerce import cents
 
         answer = history[-1].get("content", "")
-        if isinstance(goal, (CatalogGoal, ExactCatalogFactGoal)):
+        if isinstance(goal, AlertSubscribeGoal):
+            if principal.role != "shopping":
+                return False
+            subscribed = False
+            for result in _results(history, {"subscribe_alert"}):
+                if result.get("status") == "subscribed" or result.get("subscription_id"):
+                    subscribed = True
+            if not subscribed:
+                return False
+            from .events import RetailEvents
+            subs = RetailEvents(storage, retail).subscriptions(principal)
+            return any(item.get("product_id") == goal.product_id and item.get("active") for item in subs)
+        if isinstance(goal, OrderLookupGoal):
+            answer_text = history[-1].get("content", "")
+            orders = []
+            for result in _results(history, {"list_orders", "get_order", "list_store_orders", "get_store_order"}):
+                if isinstance(result.get("orders"), list):
+                    orders.extend(item for item in result["orders"] if isinstance(item, dict))
+                elif result.get("order_id"):
+                    orders.append(result)
+                elif isinstance(result.get("order"), dict):
+                    orders.append(result["order"])
+            if not orders:
+                return False
+            with storage.connection() as conn:
+                if principal.role == "shopping":
+                    live = retail.orders(conn, principal)
+                else:
+                    from .adapters.merchant import MerchantOperations
+                    live = MerchantOperations(retail).orders(conn, principal, {}).get("orders") or []
+            live_ids = {item["order_id"]: item for item in live}
+            answer_lower = answer_text.casefold()
+            matched = [
+                item for item in orders
+                if item.get("order_id") in live_ids and item["order_id"] in answer_text
+                and str(live_ids[item["order_id"]].get("status") or "").casefold() in answer_lower
+            ]
+            if not matched:
+                return False
+            if goal.latest:
+                newest = max(live, key=lambda item: (str(item.get("placed_at") or ""), item["order_id"]))
+                newest_status = str(newest.get("status") or "").casefold()
+                if newest["order_id"] not in answer_text or newest_status not in answer_lower:
+                    return False
+            if goal.require_policy:
+                policy_hit = False
+                for result in _results(history, {"search_policy", "retrieve_policy"}):
+                    policies = result.get("policies") or result.get("matches") or result.get("results") or []
+                    if isinstance(policies, list) and policies:
+                        policy_hit = True
+                        sources = [
+                            str(item.get("source") or item.get("policy_id") or item.get("id") or "")
+                            for item in policies if isinstance(item, dict)
+                        ]
+                        if any(source and source.casefold() in answer_lower for source in sources):
+                            return True
+                        if "retail:policy:" in answer_lower or "return" in answer_lower:
+                            return True
+                return policy_hit and ("policy" in answer_lower or "return" in answer_lower)
+            return True
+        if isinstance(goal, CatalogCompareGoal):
+            if principal.role != "shopping":
+                return False
+            quotes: dict[str, dict] = {}
+            for result in _results(history, {"find_products", "recommend_products", "get_product"}):
+                items = result.get("products", [result, *result.get("variants", [])])
+                for item in items:
+                    if isinstance(item, dict) and isinstance(sku := item.get("product_id"), str):
+                        quotes[sku] = item
+            if any(sku not in quotes or not quotes[sku].get("short_description") for sku in goal.product_ids):
+                return False
+            with storage.connection() as conn:
+                live = {sku: retail.product(conn, sku) for sku in goal.product_ids}
+            for sku in goal.product_ids:
+                current = live[sku]
+                observed = quotes[sku]
+                if not current or observed.get("short_description") != current.get("short_description"):
+                    return False
+                if sku not in answer or current["short_description"] not in answer:
+                    return False
+            return True
+        if isinstance(goal, (CatalogGoal, ExactCatalogFactGoal, CatalogLookupGoal)):
             if principal.role != "shopping":
                 return False
             quotes: dict[str, list[dict]] = {}
@@ -150,6 +304,10 @@ def business_goal(goal, storage, retail, principal):
                     return False
                 if isinstance(goal, CatalogGoal):
                     if not prices or not current["in_stock"] or price > goal.max_price_cents:
+                        return False
+                    required_fields = {"price"}
+                elif isinstance(goal, CatalogLookupGoal):
+                    if not prices:
                         return False
                     required_fields = {"price"}
                 else:

@@ -303,6 +303,13 @@ class MerchantOperations:
                              fields(listing_id=text_field(80)), MERCHANT, self.listings))
         registry.add(ToolDef("analyze_sales", "Answer aggregated questions with one read-only SQL SELECT. Use listings(listing_id, title, category, stock) for catalog search and inventory totals. Other tables: daily_metrics, campaigns.",
                              fields(("sql",), sql=text_field(1500)), MERCHANT, self.analyze))
+        registry.add(ToolDef("list_store_orders", "List sandbox store orders and current fulfillment status. External carrier fulfillment is unsupported.",
+                             fields(status=text_field(40), limit=integer_field(1, 25)), MERCHANT, self.orders,
+                             parallel_read=True))
+        registry.add(ToolDef("get_store_order", "Read one sandbox store order, items, fulfillment facts and aftercare. Do not invent delivery events.",
+                             fields(("order_id",), order_id=text_field(80)), MERCHANT,
+                             lambda conn, principal, args: self.order_detail(conn, principal, args["order_id"]),
+                             parallel_read=True))
         registry.add(ToolDef(
             "draft_campaign", "Stage a fictional marketing draft for review. Never publishes.",
             fields(("name",), name=text_field(80), objective=text_field(200), audience=text_field(300),

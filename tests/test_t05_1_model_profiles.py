@@ -116,6 +116,24 @@ def test_ac_05_1b_drift_unknown_profile_non_loopback_and_tampered_digest_rejecte
         asyncio.run(prov.complete(bad_req))
 
 
+def test_isolated_5852_profile_does_not_overwrite_historical_9b_locks():
+    """Historical 9B locks stay pinned; the 5852 digest is an isolated non-default candidate."""
+    hist_8k = DEFAULT_MODEL_PROFILES.resolve("qwen3.5-9b-8k")
+    hist_16k = DEFAULT_MODEL_PROFILES.resolve("qwen3.5-9b-16k")
+    isolated = DEFAULT_MODEL_PROFILES.resolve("qwen3.5-9b-8k-5852")
+    assert hist_8k.expected_digest == "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90"
+    assert hist_16k.expected_digest == "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90"
+    assert isolated.expected_digest == "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048"
+    assert isolated.context_window == 8192
+    assert isolated.model_tag == "qwen3.5:9b"
+    assert isolated.profile_digest != hist_8k.profile_digest
+    with pytest.raises(ProviderError, match="model_version_mismatch"):
+        verify_live_profile_digest(hist_8k, {"model": "qwen3.5:9b", "digest": isolated.expected_digest})
+    with pytest.raises(ProviderError, match="model_version_mismatch"):
+        verify_live_profile_digest(isolated, {"model": "qwen3.5:9b", "digest": hist_8k.expected_digest})
+    verify_live_profile_digest(isolated, {"model": "qwen3.5:9b", "digest": isolated.expected_digest, "version": "0.40.4", "details": {"quantization_level": "Q4_K_M"}})
+
+
 def test_ac_05_1c_legacy_task_state_without_profile_snapshot_stays_unknown():
     """AC-05.1c: Legacy TaskState JSON without model_profile_snapshot loads cleanly as None (unknown, never backfilled)."""
     legacy = TaskState.model_validate({"id": "t-old", "session_id": "s-old", "status": "succeeded"})

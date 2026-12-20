@@ -1,0 +1,49 @@
+{
+  "task_id": "T05.3/9B-8K-5852-native-tools",
+  "profile": "qwen3.5-9b-8k-5852",
+  "expected_digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+  "loaded_digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+  "adapter": "OllamaProvider /api/chat think_policy=retry_only",
+  "runs": [
+    {
+      "run": "cold",
+      "passed": true,
+      "native_tool_called": true,
+      "final_contains_sku": true,
+      "multi_first_native": true,
+      "multi_second_native": true,
+      "multi_final_contains_37": true,
+      "first_elapsed_s": 2.608,
+      "input_tokens": 286,
+      "output_tokens": 27
+    },
+    {
+      "run": "warm_1",
+      "passed": true,
+      "native_tool_called": true,
+      "final_contains_sku": true,
+      "multi_first_native": true,
+      "multi_second_native": true,
+      "multi_final_contains_37": true,
+      "first_elapsed_s": 0.74,
+      "input_tokens": 286,
+      "output_tokens": 27
+    },
+    {
+      "run": "warm_2",
+      "passed": true,
+      "native_tool_called": true,
+      "final_contains_sku": true,
+      "multi_first_native": true,
+      "multi_second_native": true,
+      "multi_final_contains_37": true,
+      "first_elapsed_s": 0.719,
+      "input_tokens": 286,
+      "output_tokens": 27
+    }
+  ],
+  "all_passed": true,
+  "unloaded_empty": true,
+  "raw_oracle_sha256": "8b3c2fc30682ebe6e30290a6237539613ae29401693a0681748671a94ec4e273",
+  "raw_path": ".cache/cartremedy/evidence/T29/9b-8k-5852-native-tools-20261220-213304/"
+}

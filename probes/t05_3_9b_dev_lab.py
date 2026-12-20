@@ -8,6 +8,8 @@ import sys
 
 import httpx
 
+from cartremedy.runtime.model_profile import DEFAULT_MODEL_PROFILES
+
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 (out / "journey.jsonl").touch(exist_ok=False)
@@ -15,9 +17,13 @@ def record(stage, data):
     with (out / "journey.jsonl").open("a") as log:
         print(json.dumps({"stage": stage, "data": data}), file=log)
 
-with httpx.Client(base_url="http://127.0.0.1:20938", headers={
+profile_id = os.environ.get("CARTREMEDY_MODEL_PROFILE", "qwen3.5-9b-16k")
+expected_digest = DEFAULT_MODEL_PROFILES.resolve(profile_id).expected_digest
+api = os.environ.get("CARTREMEDY_PROBE_API", "http://127.0.0.1:20938")
+
+with httpx.Client(base_url=api, headers={
     "Authorization": "Bearer " + os.environ["CARTREMEDY_MERCHANT_TOKEN"],
-}, timeout=10) as client:
+}, timeout=10, trust_env=False) as client:
     for _ in range(30):
         try:
             ready = client.get("/health/ready")
@@ -29,7 +35,8 @@ with httpx.Client(base_url="http://127.0.0.1:20938", headers={
     else:
         raise RuntimeError("PG/API/worker not ready")
     record("ready", ready.json())
-    assert ready.json()["checks"]["model_digest"].startswith("56671c2a")
+    assert ready.json()["checks"]["profile_id"] == profile_id
+    assert ready.json()["checks"]["model_digest"] == expected_digest
     sku = "AR-1301"
     def stock():
         return client.get("/merchant/listings", params={"sku":sku}).raise_for_status().json()["listing"]["stock"]

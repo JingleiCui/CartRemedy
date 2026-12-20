@@ -77,3 +77,4 @@ def test_text_budget_keeps_strict_bound_and_ignores_non_usd_currency():
     assert text_budget("Budget is USD 249.90.") == 24990
     assert text_budget("My budget is €100.") is None
     assert text_budget("Not under $10 and at most $120.") == 12000
+    assert text_budget("Recommend in-stock products under 15 dollars.") == 1499

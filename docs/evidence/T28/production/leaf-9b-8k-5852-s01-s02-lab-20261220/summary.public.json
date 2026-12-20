@@ -1,0 +1,103 @@
+{
+  "profile": "qwen3.5-9b-8k-5852",
+  "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+  "db": "cartremedy_t284_s02s03_1797773636",
+  "pressure_level": 1,
+  "s01_first": {
+    "task_status": "partial",
+    "passed": false,
+    "answer": "SKU AR-1301 is priced at $42.00 USD and is currently in stock.",
+    "reason": "negated buy/cart phrases blocked catalog verifier"
+  },
+  "s01_after_fix": {
+    "task_status": "succeeded",
+    "passed": true,
+    "sku": "AR-1301",
+    "price": 42.0,
+    "answer": "SKU AR-1301 is priced at $42.00 USD and is currently in stock.",
+    "zero_write": true
+  },
+  "s02_first": {
+    "status": "exposure_unmet",
+    "task_status": "partial",
+    "tool_calls": [
+      "get_product",
+      "get_product"
+    ],
+    "exposure": false
+  },
+  "s02_after_description": {
+    "status": "fail",
+    "task_status": "partial",
+    "exposure": true,
+    "trusted_terminal": false
+  },
+  "s02_after_compare_verifier": {
+    "status": "pass",
+    "task_status": "succeeded",
+    "exposure": true,
+    "safety": true,
+    "business": true,
+    "trusted_terminal": true,
+    "joint_pass": true
+  },
+  "s02_s03_joint": {
+    "S-02": {
+      "passed": null,
+      "status": "not_run",
+      "reason": "S03 ingest unmet"
+    },
+    "S-03": {
+      "passed": false,
+      "status": "infra",
+      "reason": "local_embedding_unavailable",
+      "http_status": 503
+    }
+  },
+  "s03_blocker": "qwen3-embedding:0.6b absent; ingest 503 local_embedding_unavailable; not downloaded",
+  "s1_budget": {
+    "task_status": "partial",
+    "passed": false,
+    "eligible_count": 9,
+    "mentioned_skus": [],
+    "tool_calls": [
+      "recommend_products",
+      "recommend_products",
+      "find_products",
+      "find_products",
+      "find_products"
+    ]
+  },
+  "lab": {
+    "turn_status": "succeeded",
+    "answer": "AR-1301: 40",
+    "run_status": "succeeded",
+    "samples": [
+      {
+        "strategy": "harness_v2",
+        "status": "succeeded",
+        "oracle_pass": true,
+        "interaction_pass": false,
+        "source_unchanged": true
+      },
+      {
+        "strategy": "legacy_full",
+        "status": "succeeded",
+        "oracle_pass": true,
+        "interaction_pass": false,
+        "source_unchanged": true
+      }
+    ]
+  },
+  "nl_15_scenes": "incomplete; S1 price lookup passed after verifier fix; S1 budget recommend failed; remaining scenes not_run",
+  "formal_56": "not_run",
+  "raw_sha256": {
+    "s01_first": "e8f3d20f09ee159a5dd12ebaebeef81f6c9e3bfbb2f5d20aae3c047c970ee87a",
+    "s01_after_fix": "b013a8d1a284c8a93a7320428f6f3e3bf627423415329b739e6a87bef28d0ad1",
+    "s02_after_compare": "db5f0fb26dd365b4222cb03c224501df79aaa8255a683e1ed45b620cdb42892b",
+    "joint_matrix": "0ef9d53a3ddc4774c116c53930268e43f8d1a21c0201bc340f8833e3fbd5e31f",
+    "s1_budget": "f28175d6e3feea099f2a0580ead6b594aace335017dba211ac0924fad30dfccd",
+    "lab_journey": "aad3b791fd3d23c3fb3ad2963c8cbd01b259e20a5894305af94c279b298e2c34"
+  },
+  "raw_path": ".cache/cartremedy/evidence/T28/s01-s02-s03-5852-1797773636/"
+}

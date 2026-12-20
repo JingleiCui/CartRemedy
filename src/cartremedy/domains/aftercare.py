@@ -4,7 +4,7 @@ import re
 
 from ..runtime.state import PlanStep, TaskState
 
-_ORDER_RE = re.compile(r"\b(?:CR|ORD|ORDER)-[A-Z0-9]+\b", re.I)
+_ORDER_RE = re.compile(r"\b(?:CR|ORD|ORDER)-[A-Z0-9]+\b|\bAR-\d{5}\b", re.I)
 _FORBID_REFUND_RE = re.compile(r"(?:do not|don't|no|never)\s+refund|不要退款|禁止退款|不接受退款|仅换货不退", re.I)
 _ALLOW_REFUND_RE = re.compile(r"refund\s+if\s+(?:out of stock|unavailable)|if\s+(?:out of stock|unavailable).*refund|缺货.*退|没货.*退|可退原款|退原款|refund\s+fallback", re.I)
 

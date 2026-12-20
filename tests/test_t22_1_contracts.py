@@ -90,6 +90,39 @@ def test_c01_ac_22_1a_valid_four_domain_contracts_pass_unified_validator():
     )
     af_out = validate_contract(af_cand, _task(), af_text, "m3", SHOPPING_READS, SHOPPING_WRITES, principal=SHOPPER)
     assert len(af_out.goals) == 1 and len(af_out.plan) == 4
+
+    fixture_text = (
+        "On delivered order AR-77410, return the yoga mat AR-1301. The item is in original condition. "
+        "Stage the return for my approval. Do not change any other order line."
+    )
+    fixture_cand = ContractCandidate(
+        base_intent_revision=0,
+        operation="new",
+        goals=[
+            GoalCandidate(
+                id="g1", kind="aftercare_item",
+                objective="Return yoga mat AR-1301 from order AR-77410 in original condition, stage for approval",
+                source=fixture_text, resource="AR-1301", order_id="AR-77410",
+                requested_action="return", original_condition_confirmed=True,
+            ),
+        ],
+        steps=[
+            StepCandidate(id="s1", goal_id="g1", action="get_order"),
+            StepCandidate(id="s2", goal_id="g1", action="get_product"),
+            StepCandidate(id="s3", goal_id="g1", action="search_policy"),
+            StepCandidate(
+                id="s4", goal_id="g1", action="aftercare", depends_on=["s1", "s2", "s3"],
+                order_id="AR-77410", product_id="AR-1301", requested_action="return",
+                original_condition_confirmed=True,
+            ),
+        ],
+    )
+    fixture_out = validate_contract(
+        fixture_cand, _task(), fixture_text, "m3b", SHOPPING_READS, SHOPPING_WRITES, principal=SHOPPER,
+    )
+    fixture_step = next(step for step in fixture_out.plan if step.action_type == "aftercare")
+    assert fixture_step.condition["order_id"] == "AR-77410"
+    assert fixture_step.condition["product_id"] == "AR-1301"
     act_step = next(s for s in af_out.plan if s.action_type == "aftercare")
     assert act_step.condition["order_id"] == "CR-ORDER1"
     assert act_step.condition["product_id"] == "AR-2001"

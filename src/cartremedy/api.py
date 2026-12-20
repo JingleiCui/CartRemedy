@@ -1810,6 +1810,11 @@ def create_app(
             )
         except Rejected as exc:
             raise HTTPException(status_code=403 if str(exc) == "denied" else 422, detail=str(exc)) from exc
+        except Exception as exc:
+            from .ollama import ProviderError
+            if isinstance(exc, ProviderError):
+                raise HTTPException(status_code=503, detail=exc.code) from exc
+            raise
 
     @app.get("/kb/documents")
     def kb_list(principal: Actor):
@@ -1831,6 +1836,11 @@ def create_app(
             return await kb.query(principal, payload.query, limit=payload.limit, mode=payload.mode)
         except Rejected as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except Exception as exc:
+            from .ollama import ProviderError
+            if isinstance(exc, ProviderError):
+                raise HTTPException(status_code=503, detail=exc.code) from exc
+            raise
 
     # --- T26.9 & T27.1-T27.4: Governed Diagnostics & Skill Candidate Endpoints ---
     class DiagnoseRequest(BaseModel):

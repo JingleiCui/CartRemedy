@@ -1,1 +1,0 @@
-{"event": "worker_started", "worker_id": "s03joint-worker", "pid": 25766, "backend": "retail", "model_profile": "qwen3.5-9b-8k", "dsn": "postgresql+psycopg://cartremedy:***@127.0.0.1:55432/cartremedy_t284_s02s03_1797757628"}

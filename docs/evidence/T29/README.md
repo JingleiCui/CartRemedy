@@ -52,4 +52,9 @@
 - A3 catalog runner 合成接入：[leaf-a3-catalog-runner-1797763196](production/leaf-a3-catalog-runner-1797763196/)
 - 9B 8K 短载资源门失败：[leaf-9b-8k-preflight-1797763886](production/leaf-9b-8k-preflight-1797763886/)
 - 重启后 9B 8K 短载压力保持 1，但空响应且 digest 与锁定值不符：[leaf-9b-8k-preflight-20261220-195720](production/leaf-9b-8k-preflight-20261220-195720/oracle.public.json)
+- 只读身份审计：历史锁本地不可恢复；当前 `5852b528…` 完整身份可核实：[leaf-9b-identity-audit-20261220](production/leaf-9b-identity-audit-20261220/audit.public.json)
+- 隔离候选 128-token 短文本诊断：最终文本 `OK`，但 `done_reason=length` 且 thinking 存在，文本门失败：[leaf-9b-8k-5852-text-diag-20261220-205959](production/leaf-9b-8k-5852-text-diag-20261220-205959/oracle.public.json)
+- 同候选 `think=false`、原 8-token 预算：`OK` / `stop`，文本门通过：[leaf-9b-8k-5852-thinkfalse-diag-20261220-213240](production/leaf-9b-8k-5852-thinkfalse-diag-20261220-213240/oracle.public.json)
+- native 工具 1 冷+2 热及多轮回传通过：[leaf-9b-8k-5852-native-tools-20261220-213304](production/leaf-9b-8k-5852-native-tools-20261220-213304/oracle.public.json)
 - 正式 56/112 未跑；历史三文件 SHA 保持 `4fbcb2ed…` / `173db661…` / `f5a71d98…`
+- 隔离 5852 开发自然语言主路径见 [T28 摘要](../T28/production/leaf-9b-8k-5852-nl-scenes-20261220/summary.public.json)；S03 联合门与 56/112 仍未跑

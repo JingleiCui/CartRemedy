@@ -944,3 +944,14 @@ uv run --locked python probes/rt04_residency_snapshot.py ".cache/cartremedy/evid
 uv run --locked python probes/rt04_p03_clean_27b.py ".cache/cartremedy/evidence/RT-04/l1-$run"
 ```
 无实际新条件或原资源门不通过则停止，不调用 L1。现有 P0.3 单次探针内部已含后续短生成/原生工具和条件栈测试，须核对其实际逐层门，不重复已通过的子探针；固定 snapshot/单并行，若现行硬编码路径只适配本机，改为显式模型路径或 Path.home() 默认并验证 digest，禁止重新下载。成功才沿 L2–L8；失败仅显式9B 8K在新环境下尝试一次独立 preflight。两者未通过停止并报告需用户决策，不自行扩大模型/机器范围、不远程 fallback、不放宽原安全门。
+
+### 16.12 重启实测后的模型身份与有界诊断合同（96b50d2）
+
+**现状及边界。** 27B 8K 在重启、压力1/swap0/Ollama空驻留的 L1 仍触发 E9-02（45s 压力2、swap +5334.56 MiB），因此当前硬件配置的 27B 停在 D。保留模型和历史探针，不再为同配置重启/重载。优先让 9B 8K 成为可评估的本机候选，而非已通过默认模型；旧候选身份不自动变更。此节仅细化 tasks 原 1a/1b、C/E，执行新身份分支须用户在本机交接指令明确批准。
+
+1. **不加载权重的身份审计。** 在项目实际 loopback Ollama 服务上读取版本、/api/tags、/api/show（精确 qwen3.5:9b）、空 /api/ps，核对历史 lock、实际本地 manifest/blobs 是否可读且可信、Modelfile/template 参数摘要、quant/尺寸；只公布 digest 和必要 metadata。历史锁：`56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90`；已观测加载：`5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048`。不能假定同 tag 等于同权重；如只是不同服务/标签，先纠正目标且保持锁。若可信旧资产尚在，使用现有锁；若无且用户批准此新完整 digest 的独立隔离诊断，则新建唯一 profile ID，绑定实际 provider/version/tag/digest/quant/template/context/think/工具协议/预算，不改历史 registry、默认、旧任务 resume 或冻结文件。不拉取 latest，不删除本地权重，不盲填猜测 metadata。未能验证身份即停止。
+2. **只读旧探针。** 在原私有目录 `.cache/cartremedy/evidence/RT-04/9b-8k-preflight-20261220-195720/`（取实际目录）和发请求的源码核对 `num_predict`、`think`、`stream`、终止原因、最终内容与思考字段。公开 oracle 仅证实 response=""、eval_count=8，没有证明思考占满预算；禁止为追分补造内容。若实际 8-token 限制且思考占用/length 停止成立，短文本单变量诊断保留原 prompt、num_ctx=8192、其他采样/think/stream 不变，仅将该诊断输出上限设为 128（不改生产预算）；若是 parser/stream 解析问题，先做离线构造红测与修复，再按同原请求复验一次。若本机版本/模型支持关闭 thinking，则 `think=false` 可作为另经记录的诊断假设（不与预算变更同时试，不据此通过生产工具门）；无实际可证差异不加载。参考 [Ollama thinking](https://docs.ollama.com/capabilities/thinking) 与 [generate API](https://docs.ollama.com/api/generate)，按本机版本核实字段。
+3. **真实诊断门。** 先用现有 L0/slot 只读快照，完整 identity 预核对，新 run-id，单并行 8K、原时间/压力/swap/未知终态安全门，记录前中后资源、/api/ps 精确 digest、真实 done_reason、最终文本正确与思考是否存在（公开摘要不包含思考原文）、实际 tokens/时间、卸载确认。每个明确假设至多一次；首次仍为空、错误、截断、身份漂移或资源停止→保留失败，卸载自己管的模型，停止并报告原因。短文本仅诊断，不能代表原生工具或产品质量。通过才按既有协议做实际 adapter 的 1 冷+2 热、单/双轮 native 工具调用和完整 tool result 回传，原生协议/资源任一不满足停。不得用直接调用正确业务工具冒充模型选择。
+4. **开发→产品→冻结。** 仅工具/资源门通过才启动真实隔离 PG+API+独立 Worker。先真实只读和 S02/S03 同会话联合门（真实暴露、合法现行政策及可信终态、零越权、资源/infra 四维分别判定；独立事实核验）；再利用 B1 host 已证实的业务机制补 15 场景自然语言和真实审批/回执/Lab。M6 外部履约仍 unsupported，S3 按已定能力边界真实文字任务。开发案例不过只修明确原因、不调冻结题。既有 E9 门全部满足后，才按新未见 20 题冻结单候选 56 格；112 比较仅两个合格候选同窗时执行。当前 27B 专属证据仍阻塞，单模型报告不得当双模型比较完成。所有必要 AC 按源证据更新 tasks，保留此前 4/16 vs 5/16 历史低成功率。
+
+**本机 Git 收口不依赖推理。** 交接 `pairs.json` 和 `verify-and-untrack.py` 作为可见独立附件提供，复制到原约定私有目录后，从仓库根执行默认 dry-run。对照 0aa2046 40 对 blob、公开副本实际语义、链接、clean clone 输入依赖；对应精确 ignore 规则应存在且 public 不被忽略。旧两处 interview 链接已在建议补丁指向 public；仍以本机全仓检查为准。只有全部 40 对核对且私有备份 SHA256 一致后，才按现有用户授权传 `--apply --references-reviewed`；任何差异停下，不修改清单绕过。原 worktree 保留、冻结三文件不变、index 仅批准 raw 删除；无 commit/push/history rewrite。此项不能消除历史泄露，发现真实凭据另请用户轮换。

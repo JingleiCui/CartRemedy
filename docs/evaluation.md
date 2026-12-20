@@ -641,3 +641,18 @@ T23.1–4、T25-B.1–2 与 T28.3 可复用同一真实实验 evidence，避免�
 **2026-12-20 实测（HEAD `385eb6d` 工作区，未提交）：** 停机修复前未复现挂起，修复后无 SSE/单 SSE/双 SSE/排队任务四分支均在 10s 内以 143 退出、端口释放、无 SIGKILL；排队任务/job 不丢不重复，回执保持 0。隔离 runner 连续两次新 R1/R4 库均为 `265 passed, 2 deselected`；第一次实现曾因测试进程弹出 R1 URL 而 skip 1 项，失败保留。产物卫生测试通过；已跟踪 raw 仍待用户确认后解除跟踪。资源无新环境，L1 与 C/E 未跑。T30.3 仍不得因这三项单独标 Completed。[摘要](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/summary.public.json)
 
 **2026-12-20 重启后 L0/L1：** 用户自行重启后 L0 压力 1、swap 0、Ollama 空。27B 8K L1 在 45s 空载后压力 2、active/peak 15.13 GB、swap +5334.56 MiB，停止；后续层 not_run。[L0](evidence/T25/production/rt04-l0-20261220-195545/snapshot.public.json) · [L1](evidence/T25/production/rt04-l1-20261220-195553/summary.public.json)。卸载后 9B 8K 短载压力保持 1，但空响应且 digest 与锁定值不符，不记通过。[9B](evidence/T29/production/leaf-9b-8k-preflight-20261220-195720/oracle.public.json)。C/E 未跑。
+
+### 10.11 96b50d2 实测以后：模型候选独立验收
+
+| 门 | 方法 | 通过/停止 |
+|---|---|---|
+| D / 27B | 以本次重启后的 L0/L1 为当前实测；按 E9-02 | 压力2且 swap +5334.56 MiB，L1 已失败；同配置不再重试；27B L2–L8、双模型112 not_run。 |
+| C / 9B 身份 | 只读 tag/version/show/manifest 与已锁完整 digest 核对；若旧不可恢复且用户明确批准隔离新身份，另立 profile | 不允许 tag 相同替代 digest；同一请求实际驻留 digest、task/worker/Lab profile 全一致；不同则 fail-closed 且零 tool effect，不篡改历史。 |
+| C / 9B 输出 | 旧短探针 raw/source 证实新假设后，按 plan §16.12 单变量、有界诊断；真实采样 done_reason、最终 content/response、think 是否存在及前中后资源 | 只有最终正确非空文本且 E9-02 及身份门通过才进入真实 native tool 1冷2热和多轮结果回传。thinking、空响应、仅 eval_count>0 或资源中断不是通过。诊断不变更正式预算或评分。 |
+| C/E/F | 真实开发安全产品门→冻结 20 题→两策略同候选56格；其余按原 §10.7–10.10 | 业务≥13/16、交互4/4、关键安全0失败、错误完成0 保持；缺格 not_run。13 unscored/S3 not_run/M6 unsupported 保持直至真实对应证据更新。历史 56 次运行与本轮 56/112 未运行分开；不能把 host 或短探针当正式成绩。 |
+
+T28.4/T29.5/T30.3 当前 Verifying；步骤 36/37 的执行阻塞不视为已通过。只有真实本机证据可改变 verdict；不重新跑已过的 A/B/F。公开证据仅必要摘要；原 frozen 三文件 SHA 不变。
+
+2026-12-20 实测：历史锁 `56671c2a…` 本地不可恢复。隔离候选 `qwen3.5-9b-8k-5852` 身份与资源门通过，但 128-token 短文本诊断 `done_reason=length`、thinking 存在，文本门失败。不得把最终可见 `OK` 或 `eval_count>0` 记为通过。随后一次 `think=false`、原 `num_predict=8` 诊断得到 `OK` / `stop`，文本门通过；native 工具 1 冷+2 热通过。S01 查价与 S02 单场景在修复否定写意图、`get_product` 描述和比较核验后通过。S03 入库因 embedding 缺失失败，联合门未过。S1 预算推荐失败。Lab 只读与两策略样本业务核验通过。15 场景自然语言未闭合，56/112 仍 not_run。[think=false](evidence/T29/production/leaf-9b-8k-5852-thinkfalse-diag-20261220-213240/oracle.public.json) · [产品摘要](evidence/T28/production/leaf-9b-8k-5852-s01-s02-lab-20261220/summary.public.json)
+
+2026-12-20 稍后：embedding 缺失时推荐与政策检索改走 lexical fallback。隔离 5852 上 S1–S5、S7、M1–M6 自然语言主路径复测通过；S6 对无核验送达日的 `AR-77410` 失败保留，合法已送达 `CR-1E170D91B9A4` 换货成功。M7/M8、S3 图片和浏览器自然语言在压力 2 后未跑。S03 联合门仍 infra。不记新 15/15，56/112 仍 not_run。默认回归 235 passed；两次隔离 PG 274 passed。[自然语言摘要](evidence/T28/production/leaf-9b-8k-5852-nl-scenes-20261220/summary.public.json)

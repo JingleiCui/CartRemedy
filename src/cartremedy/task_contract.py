@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from pydantic import Field, StringConstraints
 
-from .intent import extract_target_refs
+from .intent import extract_order_refs, extract_target_refs
 from .ollama import ProviderError
 from .planner import derive_progress, validate_plan_candidate
 from .runtime.provider import ModelRequest
@@ -138,6 +138,7 @@ def validate_contract(candidate, task, text, source_id, allowed_reads, allowed_w
     goals = {}
     goal_adapters = {}
     refs = set(extract_target_refs(text))
+    order_refs = set(extract_order_refs(text))
     for proposed in candidate.goals:
         if proposed.id in goals or proposed.source.casefold() not in text.casefold():
             raise ValueError("goal_source")
@@ -183,13 +184,14 @@ def validate_contract(candidate, task, text, source_id, allowed_reads, allowed_w
                 if sref not in refs:
                     raise ValueError("step_resource")
                 covered_refs.add(sref)
-        elif goal is not None and goal.predicate.get("kind") == "aftercare_item":
-            for raw_ref in (step.resource, step.product_id, step.replacement_id, step.order_id):
-                sref = (raw_ref or "").upper()
-                if sref:
-                    if sref not in refs:
-                        raise ValueError("step_resource")
-                    covered_refs.add(sref)
+            elif goal is not None and goal.predicate.get("kind") == "aftercare_item":
+                allowed_refs = refs | order_refs
+                for raw_ref in (step.resource, step.product_id, step.replacement_id, step.order_id):
+                    sref = (raw_ref or "").upper()
+                    if sref:
+                        if sref not in allowed_refs:
+                            raise ValueError("step_resource")
+                        covered_refs.add(sref)
     missing_refs = sorted(refs - covered_refs)
     if missing_refs:
         raise ValueError(

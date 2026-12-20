@@ -10,7 +10,7 @@ LISTING_KEEP = (
 )
 PRODUCT_KEEP = (
     "product_id", "title", "price", "currency", "in_stock", "stock", "category",
-    "variant_of", "options", "option_values",
+    "variant_of", "options", "option_values", "short_description",
 )
 UNTRUSTED_KEYS = ("untrusted_data", "chunks", "citations", "sources", "policy", "policies")
 
@@ -126,6 +126,13 @@ CROSS_DOMAIN_HINTS = {
     "cart": {"get_cart", "set_cart_quantity"},
     "checkout": {"checkout", "get_cart"},
     "refund": {"aftercare", "list_orders"},
+    "alert": {"subscribe_alert", "list_notifications", "cancel_subscription"},
+    "subscribe": {"subscribe_alert", "list_notifications"},
+    "notification": {"list_notifications", "subscribe_alert"},
+    "campaign": {"draft_campaign", "get_listings"},
+    "draft": {"draft_campaign"},
+    "fulfillment": {"list_orders", "get_order", "list_store_orders", "get_store_order"},
+    "order": {"list_orders", "get_order", "list_store_orders", "get_store_order"},
     "定价": {"manage_pricing"},
     "促销": {"manage_promotion"},
     "政策": {"search_knowledge", "search_policy", "retrieve_policy"},

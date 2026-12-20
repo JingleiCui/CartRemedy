@@ -1,1 +1,0 @@
-{"event": "worker_started", "worker_id": "leaf-lab-worker", "pid": 13582, "backend": "retail", "model_profile": "qwen3.5-9b-16k", "dsn": "postgresql+psycopg://postgres:***@127.0.0.1:55889/leaf_live_lab"}

@@ -36,7 +36,7 @@ CartRemedy 是一个面向电商业务的本地 Agent 工程平台。它不是�
 
 **R：** 历史 X2 4轮、3工具、8668 input、3次C2、严格成功、零写、Replay HTTP200；与历史50176的82.7%差异是开发观察，不是同条件消融。后续完整目标验证 v2 18s、10971 input、4次C2、3次lookup、严格完成及 Replay200。R5 同窗 2/2 vs2/2，harness输入更多，说明不应对所有任务强制新策略。
 
-**源码/证据：** `context_compiler.py:compile_request_context`、`governance.py:_read_page`、`verification.py:verify_catalog_name_lookup`、`runtime/state.py:ContextManifest`；[X2](evidence/T22/x2-long-name.json)、[v2](evidence/T22/refined/t22-8-xdev-long-name-v2.json)、[R5](evidence/T29/r5-strict-compiler-eval.json)。
+**源码/证据：** `context_compiler.py:compile_request_context`、`governance.py:_read_page`、`verification.py:verify_catalog_name_lookup`、`runtime/state.py:ContextManifest`；[X2](evidence/T22/x2-long-name.public.json)、[v2](evidence/T22/refined/t22-8-xdev-long-name-v2.json)、[R5](evidence/T29/r5-strict-compiler-eval.public.json)。
 
 **追问：** KV Cache 与 Context 是什么关系？前者是模型推理缓存，后者是业务编译的可见信息；压缩/改消息会改变缓存，但不能用缓存替代真实状态。为何不用 vector DB 查实时库存？库存变化应查业务 API，语义检索只发现候选。Replay 为什么不证明新模型行为？固定原 response/tool outcome 只能复现同协议路径，换模型需真实重新运行。
 

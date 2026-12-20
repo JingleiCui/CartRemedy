@@ -7,6 +7,7 @@ from .context import merge_constraints, text_budget
 from .runtime.state import ClarificationQuestion, Constraint, Goal, IntentDelta, PlanStep
 
 _SKU_RE = re.compile(r"\b(AR-\d{4}(?:-[A-Z0-9]+)*|CR-[A-Z0-9]{6,}|ORD-[A-Z0-9-]+|INC-[A-Z0-9-]+)\b", re.IGNORECASE)
+_FIXTURE_ORDER_REF_RE = re.compile(r"\b(AR-\d{5}|CR-[A-Z0-9]{6,}|ORD-[A-Z0-9-]+)\b", re.IGNORECASE)
 _DROP_RE = re.compile(r"(?:drop|remove|cancel|skip|去掉|取消|不要|删掉)\s+(?:goal\s+|item\s+|sku\s+)?(AR-\d{4}(?:-[A-Z0-9]+)*|CR-[A-Z0-9]{6,})", re.IGNORECASE)
 _AMBIGUOUS_REF_RE = re.compile(
     r"(?:\b(?:restock|update|exchange|refund|buy|change)\s+(?:that|this)\s+(?:one|item|product|order)\b)"
@@ -18,6 +19,11 @@ _AMBIGUOUS_REF_RE = re.compile(
 
 def extract_target_refs(text: str) -> list[str]:
     found = [m.group(1).upper() for m in _SKU_RE.finditer(text)]
+    return list(dict.fromkeys(found))
+
+
+def extract_order_refs(text: str) -> list[str]:
+    found = [m.group(1).upper() for m in _FIXTURE_ORDER_REF_RE.finditer(text or "")]
     return list(dict.fromkeys(found))
 
 
@@ -45,7 +51,7 @@ _CHECKOUT_INTENT_RE = re.compile(r"\b(?:buy|purchase|checkout|place(?: an)? orde
 _CHECKOUT_COMPLEX_RE = re.compile(r"\$|budget|cap|max|under|shipping|approval|confirm|预算|运费|上限|不超过|确认|审批", re.I)
 _CHECKOUT_CHANGE_RE = re.compile(r"\$|budget|cap|max|under|drop|remove|cancel|change|lower|raise|改为|改预算|降低|提高|上限|取消|不要", re.I)
 _AFTERCARE_INTENT_RE = re.compile(r"\b(?:exchange|return|refund|aftercare|cancel(?: order)?)\b|换货|退货|退款|售后|取消订单", re.I)
-_AFTERCARE_COMPLEX_RE = re.compile(r"\b(?:CR|ORD|ORDER)-[A-Z0-9]+\b|AR-\d{4}|out of stock|unavailable|original condition|fallback|policy|缺货|原状|退原款|政策|无货", re.I)
+_AFTERCARE_COMPLEX_RE = re.compile(r"\b(?:CR|ORD|ORDER)-[A-Z0-9]+\b|AR-\d{4,5}|out of stock|unavailable|original condition|fallback|policy|缺货|原状|退原款|政策|无货", re.I)
 _ORDER_REF_RE = re.compile(r"\b(?:CR|ORD|ORDER)-[A-Z0-9]+\b", re.I)
 _ANALYTICS_CATEGORY_RE = re.compile(r"\b(?:category|categories|by category)\b|类目|分类|按类别|各类", re.I)
 _ANALYTICS_TOTAL_RE = re.compile(r"\b(?:total\s+stock|overall\s+stock|total\s+inventory)\b|总库存|库存总数|总计库存", re.I)

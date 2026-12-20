@@ -595,7 +595,7 @@ class Retail:
             for product in store.products.values()
         }
         version = digest(profiles)
-        query = re.sub(r"\bweb[ -]+camera\b", "webcam", args["query"], flags=re.IGNORECASE)
+        query = re.sub(r"\bweb[ -]+camera\b", "webcam", str(args.get("query") or "products"), flags=re.IGNORECASE)
         query_input = "Instruct: Retrieve retail products matching the shopper's need.\nQuery: " + query
         old = self.catalog_embeddings
         try:
@@ -608,8 +608,8 @@ class Retail:
                 old = (version, model, dict(zip(profiles, vectors[:-1])))
                 self.catalog_embeddings = old
                 vector = vectors[-1]
-        except ProviderError as exc:
-            raise Rejected("embedding_unavailable") from exc
+        except ProviderError:
+            return await self._recommend_lexical(conn, principal, store, query, args.get("max_price_cents"))
         budget = args.get("max_price_cents")
         allowed = [product for product in store.products.values() if product.in_stock and
                    (budget is None or self.price_cents(conn, product) <= budget)]
@@ -620,6 +620,23 @@ class Retail:
         products = [self._product_view(conn, store.product(sku)) for sku in ranked["hybrid"]]
         return {"products": products, "source": "retail:catalog", "index_version": version,
                 "ui": {"component": "products", "payload": {"items": products}}}
+
+    async def _recommend_lexical(self, conn, principal, store, query, budget):
+        context = self._customer(principal)
+        ranked = await store.search_products(
+            context, query, self.search_filters(), limit=25,
+        )
+        items = [self._product_view(conn, store.product(item.product_id)) for item in ranked
+                 if item.in_stock and (budget is None or self.price_cents(conn, item) <= budget)][:8]
+        fallback = "lexical"
+        if not items and budget is not None:
+            allowed = [product for product in store.products.values() if product.in_stock and
+                       self.price_cents(conn, product) <= budget]
+            allowed.sort(key=lambda product: (self.price_cents(conn, product), -(product.rating or 0), product.product_id))
+            items = [self._product_view(conn, product) for product in allowed[:8]]
+            fallback = "lexical_budget"
+        return {"products": items, "source": "retail:catalog", "fallback": fallback,
+                "ui": {"component": "products", "payload": {"items": items}}}
 
     async def _policies(self, conn, principal, args):
         context = self._customer(principal)
@@ -645,8 +662,12 @@ class Retail:
                 if model != self.embedding_digest:
                     self.policy_index = None
                     return await self._hybrid_policy(conn, principal, args, storage=storage)
-        except (ProviderError, TimeoutError) as error:
-            raise Rejected("embedding_unavailable") from error
+        except (ProviderError, TimeoutError):
+            lexical = await self._policies(conn, principal, args)
+            return {
+                "policies": lexical["policies"],
+                "fallback": "lexical",
+            }
         ranked = self.policy_index.rank(query, vector, principal.role)
         ordered = {policy.id: policy for policy in self.policies}
         return {"policies": [{"id": key, "version": ordered[key].version, "source": f"retail:policy:{key}",
@@ -671,6 +692,7 @@ class Retail:
         return {
             "product_id": product["product_id"], "title": product["title"], "price": product["price"],
             "in_stock": product["in_stock"], "currency": product["currency"],
+            "short_description": product.get("short_description"),
             "variants": [{key: variant[key] for key in ("product_id", "option_values", "price", "in_stock")}
                          for variant in product["variants"]],
         }
@@ -694,7 +716,7 @@ class Retail:
                 in_stock_only={"type": "boolean"}, attributes={"type": "object", "additionalProperties": text_field(80), "maxProperties": 8},
             ), SHOPPING, self._search, parallel_read=True),
             ToolDef("recommend_products", "Find in-stock recommendations using semantic and keyword catalog search.",
-                    fields(("query",), query=text_field(), max_price_cents=integer_field()), SHOPPING, partial(self._recommend, storage=storage)),
+                    fields(query={"type": "string", "maxLength": 256}, max_price_cents=integer_field()), SHOPPING, partial(self._recommend, storage=storage)),
             ToolDef("get_product", "Read a product by SKU, including variant SKUs, options, prices and stock.",
                     fields(("product_id",), product_id=text_field(80)), SHOPPING, self._product_tool,
                     parallel_read=True),

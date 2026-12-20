@@ -138,6 +138,50 @@ def test_single_chunk_exact_lexical_match_is_retrievable(tmp_path):
     assert unrelated["status"] == "no_evidence"
 
 
+def test_kb_ingest_and_hybrid_query_map_missing_embedding_to_503(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from cartremedy.api import create_app
+    from cartremedy.ollama import ProviderError
+
+    async def missing_embed(texts, url=None, *, storage=None):
+        raise ProviderError("local_embedding_unavailable")
+
+    monkeypatch.setattr("cartremedy.knowledge.default_embed", missing_embed)
+    storage = Storage(tmp_path / "kb-embed-missing.db")
+    client = TestClient(create_app(storage, {"ops": MERCHANT, "buy": SHOPPER_A}, embedded_worker=False))
+    ingest = client.post(
+        "/kb/documents",
+        headers={"Authorization": "Bearer ops"},
+        json={"doc_id": "policy", "content": "Amber kettle return window is 23 days.",
+              "format": "markdown", "source": "fixture", "roles": ["shopping", "merchant"]},
+    )
+    assert ingest.status_code == 503
+    assert ingest.json()["detail"] == "local_embedding_unavailable"
+
+    async def seeded_embed(texts, url=None, *, storage=None):
+        return await fake_embed(texts)
+
+    monkeypatch.setattr("cartremedy.knowledge.default_embed", seeded_embed)
+    seeded = TestClient(create_app(storage, {"ops": MERCHANT, "buy": SHOPPER_A}, embedded_worker=False))
+    stored = seeded.post(
+        "/kb/documents",
+        headers={"Authorization": "Bearer ops"},
+        json={"doc_id": "policy", "content": "Amber kettle return window is 23 days.",
+              "format": "markdown", "source": "fixture", "roles": ["shopping", "merchant"]},
+    )
+    assert stored.status_code == 201
+    monkeypatch.setattr("cartremedy.knowledge.default_embed", missing_embed)
+    query_client = TestClient(create_app(storage, {"ops": MERCHANT, "buy": SHOPPER_A}, embedded_worker=False))
+    query = query_client.post(
+        "/kb/query",
+        headers={"Authorization": "Bearer buy"},
+        json={"query": "amber kettle return window", "mode": "hybrid"},
+    )
+    assert query.status_code == 503
+    assert query.json()["detail"] == "local_embedding_unavailable"
+
+
 def test_bm25_exact_phrase_with_two_visible_documents(tmp_path):
     kb = KnowledgeBase(Storage(tmp_path / "two-documents.db"), embed_fn=fake_embed)
     asyncio.run(kb.ingest(MERCHANT, doc_id="policy-note", content="A separate policy note on refunds."))

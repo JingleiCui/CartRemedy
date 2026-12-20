@@ -108,6 +108,19 @@ DEFAULT_MODEL_PROFILES = ModelProfileRegistry([
         context_window=16384,
         capabilities=ModelCapabilities(native_tool_calls=True, vision=True),
     ),
+    # Isolated 8K test candidate for the currently installed local digest.
+    # Historical 56671c2a locks stay on qwen3.5-9b-8k/16k; this ID is not the default.
+    ModelProfile(
+        profile_id="qwen3.5-9b-8k-5852",
+        model_tag="qwen3.5:9b",
+        expected_digest="5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+        ollama_version="0.40.4",
+        quantization="Q4_K_M",
+        context_window=8192,
+        think_policy="retry_only",
+        tool_protocol_revision="ollama-native-v1",
+        capabilities=ModelCapabilities(native_tool_calls=True, vision=True),
+    ),
     ModelProfile(
         profile_id="qwen3.8-27b-8k",
         model_tag="qwen3.8:27b",

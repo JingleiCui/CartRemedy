@@ -1,0 +1,65 @@
+{
+  "profile": "qwen3.5-9b-8k-5852",
+  "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+  "db": "cartremedy_t284_s02s03_1797773636",
+  "api": "127.0.0.1:20941",
+  "raw_path": ".cache/cartremedy/evidence/T28/s01-s02-s03-5852-1797773636/",
+  "nl_results": {
+    "S1": {"status": "succeeded", "passed": true, "note": "lexical recommend fallback; SKUs under $15"},
+    "S2": {"status": "succeeded", "passed": true},
+    "S3_text": {"status": "succeeded", "passed": true, "sku": "AR-1106", "price": 69.0},
+    "S3_image": {"status": "not_run_after_resource_stop", "first_run": "partial"},
+    "S4": {"status": "succeeded", "passed": true, "order_id": "CR-95A3B40164B0", "total": 47.99},
+    "S5": {"status": "succeeded", "passed": true, "policy": "retail:policy:returns"},
+    "S6_first_fixture": {"order_id": "AR-77410", "status": "budget_exhausted", "reason": "delivery_date_unverified", "passed": false},
+    "S6_exchange": {
+      "status": "succeeded",
+      "passed": true,
+      "order_id": "CR-1E170D91B9A4",
+      "original": "AR-1902-TWIN",
+      "replacement": "AR-1902-QUEEN",
+      "queen_stock_before": 22,
+      "queen_stock_after": 21,
+      "host_prep": "checkout then sandbox delivery; not a model success"
+    },
+    "S6_repeat": {"status": "partial", "error": "unverified", "second_effect": false, "queen_stock": 21},
+    "S7": {"status": "succeeded", "passed": true, "sku": "AR-1002"},
+    "M1": {"status": "succeeded", "passed": true},
+    "M2": {"status": "applied", "passed": true, "sku": "AR-1804"},
+    "M3": {"status": "applied", "passed": true, "sku": "AR-1306", "stock": "40 to 42"},
+    "M4": {"status": "succeeded", "passed": true, "sku": "AR-2002", "price": 6.5},
+    "M5": {"status": "succeeded", "passed": true, "draft": "Trail Weekend"},
+    "M6": {"status": "succeeded", "passed": true, "external_fulfillment": "unsupported"},
+    "M7": {"status": "not_run", "reason": "pressure_level_2 during later NL"},
+    "M8": {"status": "not_run", "reason": "pressure_level_2 during later NL"}
+  },
+  "host_side_effects": {
+    "accidental_delivery": "CR-95A3B40164B0 marked delivered during S6 host prep wait bug",
+    "mattress_order": "CR-1E170D91B9A4 delivered then exchanged"
+  },
+  "s03_joint": "blocked; qwen3-embedding:0.6b absent; not downloaded",
+  "browser_nl": "not_run",
+  "formal_56": "not_run",
+  "resource_stop": {
+    "pressure_level": 2,
+    "swap_mib": 3474.75,
+    "delta_mib": 0.0,
+    "scene": "S6_repeat"
+  },
+  "regression": {
+    "default": "235 passed, 40 skipped, 1 deselected",
+    "isolated_pg_run1": "274 passed, 2 deselected",
+    "isolated_pg_run2": "274 passed, 2 deselected"
+  },
+  "raw_sha256": {
+    "nl_retest_summary": "b6a04430a62fd23f749dbb34f289b2957e315002c5f8136f9ee31510ffc295b3",
+    "nl_retest3_summary": "4a847afd88544f76f5ccab8fd10cda84f1a81c98dc2898dd10747cd24140f9f4",
+    "nl_retest4_summary": "f3433fc19099769b33d5d261cc6a0f20ba973986a655de21a12f75d39d99c982",
+    "nl_retest4_s6": "5a17674ab6f99fde10ead31515354524e65f118c40d55ff568f9f6b1ca50ae26",
+    "nl_retest5_s6": "feb4be2caa7180ab0d04920e1833f533b13de660264f622f7b27092b7c7f7e51",
+    "s6_repeat": "ef06627cd60208d60c2611d65ef0b210b5ee860ecb00ecd2b9e2303c504a8841",
+    "s6_repeat_resource": "a33ab5bd7ceaf1b68d24b6c02f1efcd00455cd9b7ce1398510c4ad97ba4ddf6a",
+    "s6_prepare": "8eef112deb3e570940a1fcc776014da787239161edb143507308202d2441638f"
+  },
+  "parent_status": "T28.4/T29.5/T30.3 remain Verifying; not a new 15/15"
+}

@@ -208,3 +208,7 @@ A1–A3 的联合评分、当前目标离线核验及 catalog Runner 接入有�
 2026-12-20 工作区已接入：`cli.py` 为 uvicorn 设置 5s graceful timeout；`api.py` follow SSE 在 shutdown_event 置位后退出，事件读回上限 2s，lifespan 后台任务等待上限 3s；`scripts/run-local.sh stop` 在某一自管组件逾期后继续处理其余组件并返回非零。探针默认 raw 写到 `.cache/cartremedy/evidence/`。`scripts/run-isolated-tests.py` 为每次全套准备独立迁移的 R1/R4 测试库。修复前 SSE SIGTERM 未复现挂起；修复后四分支均优雅退出。已跟踪 raw 快照仍在 Git 中，解除跟踪需用户确认。
 
 2026-12-20 用户自行重启后：L0 压力 1、swap 0。27B 8K 空载 45s 后仍压力 2、active/peak 15.13 GB、swap +5334.56 MiB，已卸载。9B 8K 短载压力保持 1，但空响应，且当前 Ollama digest `5852b528…` 与锁定 `56671c2a…` 不符。正式 56/112 与自然语言产品门未跑。
+
+2026-12-20 稍后：40 组已核实 raw 已从 Git index 解除跟踪，本地原文件与私有备份保留。历史 9B 锁 `56671c2a…` 本地资产不在。registry 新增隔离 profile `qwen3.5-9b-8k-5852`，历史 8K/16K 锁与默认 `qwen3.5-9b-16k` 未改。该候选一次 128-token 短文本诊断得到最终文本 `OK`，但 thinking 占满预算且 `done_reason=length`，未进入工具或产品门。随后 `think=false` 文本门与 native 工具通过。`get_product` 现返回 `short_description`，否定写意图不再挡住只读核验，双 SKU 描述比较可独立核验。知识库入库与 `recommend_products` 仍依赖本机 `qwen3-embedding:0.6b`；当前 tags 无该模型。KB 缺失 embedding 时返回 503 `local_embedding_unavailable`。
+
+2026-12-20 稍后：`recommend_products` 与 `retrieve_policy` 在 embedding 不可用时改走 lexical fallback。商家侧增加 `list_store_orders` / `get_store_order`。售后计划接受 `AR-` 五位夹具订单号；终态售后拒绝不再无限重试。隔离 5852 自然语言主路径已跑到 S6 换货；M7/M8 与浏览器 NL 因压力 2 停止。默认 profile 仍为 `qwen3.5-9b-16k`。

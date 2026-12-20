@@ -69,3 +69,46 @@ pnpm-debug.log*
 *.log
 # Keep curated, reviewed evidence. Do not blanket-ignore JSON/JSONL/images.
 !docs/evidence/**/*.log
+
+# Verified legacy raw evidence: keep local originals and private backups; publish reviewed .public counterparts.
+# Explicit scope authorized for handoff-0aa2046 (40 raw paths only); do not blanket-ignore evidence.
+/docs/evidence/T22/r2-clarify.server.log
+/docs/evidence/T22/r2-conditional-deferred.server.log
+/docs/evidence/T22/r2-conditional-retry.server.log
+/docs/evidence/T22/r2-conditional.server.log
+/docs/evidence/T22/r2-inventory-read-retry.server.log
+/docs/evidence/T22/r2-inventory-read.server.log
+/docs/evidence/T22/r2-revision-retry.server.log
+/docs/evidence/T22/r2-revision.server.log
+/docs/evidence/T22/r2-stale-replan.server.log
+/docs/evidence/T22/r3-real-long-baseline.server.log
+/docs/evidence/T22/r3-real-long-ref.server.log
+/docs/evidence/T22/r3-real-long-retry.server.log
+/docs/evidence/T22/r3-real-long.server.log
+/docs/evidence/T22/x2-long-name.json
+/docs/evidence/T25/production/rt04-p01-snapshot-1797754575/snapshot.json
+/docs/evidence/T25/production/rt04-p01-snapshot-1797763886/snapshot.json
+/docs/evidence/T25/production/rt04-p01-snapshot-1797764100/snapshot.json
+/docs/evidence/T25/production/rt04-p03-after-stop-1797754779/snapshot.json
+/docs/evidence/T25/r1-real-workers.json
+/docs/evidence/T25/r1-real-workers.log
+/docs/evidence/T25/t23-t25b-api-worker-e2e.json
+/docs/evidence/T26/r4-browser/worker.log
+/docs/evidence/T28/final-affected-regression.json
+/docs/evidence/T28/production/leaf-b1-cross-end-1797763220/worker-m8fix.log
+/docs/evidence/T28/production/leaf-b1-cross-end-1797763220/worker.log
+/docs/evidence/T28/production/leaf-m2-listing-1797758189/worker.log
+/docs/evidence/T28/production/leaf-m5-campaign-1797758351/worker.log
+/docs/evidence/T28/production/leaf-s03-goal-diag-1797757460/worker.log
+/docs/evidence/T28/production/leaf-s7-alerts-1797757746/worker.log
+/docs/evidence/T28/production/leaf-s7-alerts-1797757878/worker.log
+/docs/evidence/T28/production/leaf-safety-s02-s03-1797752557/worker.log
+/docs/evidence/T28/production/leaf-safety-s02-s03-1797752930/worker.log
+/docs/evidence/T28/production/leaf-safety-s02-s03-1797757628/worker.log
+/docs/evidence/T29/harness-v2-comparison.json
+/docs/evidence/T29/production/leaf-9b-runtime/worker.log
+/docs/evidence/T29/production/leaf-9b-write-retest/worker.log
+/docs/evidence/T29/production/rt01-resource-1797753563/worker.log
+/docs/evidence/T29/production/rt01-resource-1797753603/worker.log
+/docs/evidence/T29/r5-strict-compiler-eval.json
+/docs/evidence/T30/production/leaf-readme-start-1797753077/worker.log

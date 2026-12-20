@@ -21,6 +21,17 @@ class Rejected(RuntimeError):
     pass
 
 
+def _open_goal_blocks_apply(goal, tool_name, verified_goals):
+    if goal.status != "open":
+        return False
+    if verified_goals is not None:
+        return goal.id not in verified_goals
+    operation = goal.predicate.get("operation")
+    if operation:
+        return operation != tool_name
+    return bool(goal.predicate.get("kind"))
+
+
 Handler = Callable[[object, Principal, dict], dict]
 
 
@@ -626,9 +637,7 @@ class Controller:
                                              {"kind": f"{tool.name}_effect", "goal_ids": sorted(verified_goals),
                                               "receipt_id": receipt["receipt_id"]}, allow_duplicate=False)
                     pending_goals = any(
-                        goal.status == "open" and
-                        (goal.id not in verified_goals if verified_goals is not None
-                         else goal.predicate.get("operation") != body["tool"])
+                        _open_goal_blocks_apply(goal, body["tool"], verified_goals)
                         for goal in state.goals
                     )
                     pending_write_steps = any(
@@ -712,8 +721,7 @@ class Controller:
             self.storage._append(conn, task, uuid4().hex, "proposal_applied",
                                  {"proposal_id": proposal_id, "receipt_id": receipt["receipt_id"], "reconciled": reconciled},
                                  allow_duplicate=False)
-            pending_goals = any(goal.status == "open" and goal.predicate.get("operation") != body["tool"]
-                                for goal in state.goals)
+            pending_goals = any(_open_goal_blocks_apply(goal, body["tool"], None) for goal in state.goals)
             status = "partial" if pending_goals or (isinstance(data, dict) and data.get("status") == "partial") else "succeeded"
             self._finish_task(conn, task, proposal_id, status, receipt["receipt_id"])
             if job is not None and is_pg:
@@ -766,7 +774,12 @@ class Controller:
         ]
         goals = [
             goal.model_copy(update={"status": "satisfied"})
-            if (goal.id in verified_goals if verified_goals is not None else goal.predicate and status == "succeeded")
+            if (
+                goal.id in verified_goals if verified_goals is not None
+                else status == "succeeded" and (
+                    not goal.predicate or bool(goal.predicate.get("operation"))
+                )
+            )
             else goal
             for goal in state.goals
         ]

@@ -40,7 +40,7 @@ class Evidence(Record):
 
 _USD_BUDGET = re.compile(
     r"\b(?P<bound>under|below|at most|up to|(?:my )?budget (?:is|of))"
-    r"\s*(?:\$|USD\s*)(?P<amount>\d{1,7}(?:\.\d{1,2})?)(?![\d,]|\.\d)",
+    r"\s*(?:\$|USD\s*)?(?P<amount>\d{1,7}(?:\.\d{1,2})?)(?:\s*(?:USD|dollars?))?(?![\d,]|\.\d)",
     re.IGNORECASE,
 )
 

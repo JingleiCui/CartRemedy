@@ -128,7 +128,7 @@ def description_in_answered_request(trace: list[dict], marker: str) -> bool:
         for message in event["payload"].get("compiled_messages", []):
             if message.get("role") != "tool":
                 continue
-            if message.get("tool_name") not in {"find_products", "recommend_products"}:
+            if message.get("tool_name") not in {"find_products", "recommend_products", "get_product"}:
                 continue
             if marker in message.get("content", ""):
                 return True
@@ -377,7 +377,7 @@ def _run_probe(baseline_swap: float) -> int:
     headers_shop = {"Authorization": f"Bearer {SHOPPER}"}
     headers_merch = {"Authorization": f"Bearer {MERCHANT}"}
 
-    with httpx.Client(base_url=API, timeout=30) as client:
+    with httpx.Client(base_url=API, timeout=30, trust_env=False) as client:
         ready = wait_ready(client)
         write_json("ready.json", ready)
         expected_profile = os.environ.get("CARTREMEDY_MODEL_PROFILE", "qwen3.5-9b-8k")
@@ -412,7 +412,19 @@ def _run_probe(baseline_swap: float) -> int:
                     json={"doc_id": doc_id, "content": content, "format": "markdown", "source": source,
                           "roles": ["shopping", "merchant"]},
                 )
-                ingest.append({"doc_id": doc_id, "status": response.status_code, "body": response.json()})
+                try:
+                    body = response.json()
+                except ValueError:
+                    body = {"detail": response.text[:200]}
+                ingest.append({"doc_id": doc_id, "status": response.status_code, "body": body})
+                if response.status_code != 201:
+                    write_json("s03-ingest.json", ingest)
+                    write_json("matrix.json", {
+                        "S-02": {"passed": None, "status": "not_run", "reason": "S03 ingest unmet"},
+                        "S-03": {"passed": False, "status": "infra", "reason": body.get("detail") if isinstance(body, dict) else "ingest_failed",
+                                 "http_status": response.status_code},
+                    })
+                    return 2
                 response.raise_for_status()
         else:
             ingest.append({"status": "reused_existing_documents", "documents": listed_before.json()})

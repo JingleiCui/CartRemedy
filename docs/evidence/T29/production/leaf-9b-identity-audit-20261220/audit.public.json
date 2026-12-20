@@ -1,0 +1,60 @@
+{
+  "task_id": "T05.3/T29.5-9B-identity-audit",
+  "sampled_at": "2026-12-20T20:59:32+08:00",
+  "ollama_version": "0.40.4",
+  "ps_empty": true,
+  "live_tag": "qwen3.5:9b",
+  "live_digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+  "live_quant": "Q4_K_M",
+  "live_parent_model": "qwen3.5:9b",
+  "live_capabilities": [
+    "completion",
+    "vision",
+    "tools",
+    "thinking"
+  ],
+  "manifest_sha256": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+  "gguf_digest": "02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d",
+  "projector_digest": "f836f08f921193f4d6b6a6952dba0a6fb116759d26a757bcb395d570d73976ca",
+  "gguf_base_model": "Qwen3.5 9B Base",
+  "gguf_license": "apache-2.0",
+  "historical_lock": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+  "historical_assets_present": false,
+  "restore_historical_lock": false,
+  "isolated_profile_id": "qwen3.5-9b-8k-5852",
+  "historical_profiles_unchanged": [
+    "qwen3.5-9b-8k",
+    "qwen3.5-9b-16k"
+  ],
+  "default_unchanged": "qwen3.5-9b-16k",
+  "differences": [
+    "same loopback service 127.0.0.1:11434 and Ollama 0.40.4",
+    "same exact tag qwen3.5:9b",
+    "digest 56671c2a... -> 5852b528...",
+    "parent_model model.gguf -> qwen3.5:9b",
+    "tag size 6550825550 -> 6550825565",
+    "modified_at 2026-11-22T21:10:28 -> 2026-11-22T16:43:23",
+    "quantization remains Q4_K_M; family remains qwen35; capabilities remain completion/vision/tools/thinking",
+    "historical 56671 manifest/blob absent from current Ollama store; cannot restore lock without pull",
+    "current 5852 manifest hash matches live tag digest; GGUF and projector blob hashes match filenames",
+    "GGUF metadata identifies Qwen3.5 9B Base / Qwen / apache-2.0"
+  ],
+  "empty_response_audit": {
+    "num_predict": 8,
+    "stream": false,
+    "think_field_sent": false,
+    "response": "",
+    "eval_count": 8,
+    "prompt_eval_count": 17,
+    "done_reason_saved": false,
+    "thinking_field_saved": false,
+    "llama_thinking_at_load": 0,
+    "llama_eval_tokens": 8,
+    "llama_truncated": 0,
+    "same_empty_pattern_on_historical_lock": true,
+    "hypothesis": "8-token num_predict limit is confirmed; length stop is strongly indicated by eval_count==num_predict; thinking occupancy is not proven. One bounded 128-token diagnostic is authorized by the confirmed 8-token limit."
+  },
+  "raw_sha256": "ef3454fc3a655bccd6a0f09d05233798f495daefa1c3bc47e9bb41c061c4efd7",
+  "raw_path": ".cache/cartremedy/evidence/T29/9b-identity-audit-20261220/audit.json",
+  "redaction": "home paths, process command lines and full modelfile omitted"
+}

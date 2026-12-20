@@ -237,6 +237,11 @@ def test_product_tool_returns_variant_evidence_without_trace_pagination(tmp_path
     assert family["product_id"] == "AR-1606"
     assert any(row["option_values"] == {"size": "king", "color": "blush"} for row in family["variants"])
     assert len(json.dumps({"status": "ok", "data": family}).encode()) < 6500
+    with Storage(tmp_path / "variant-evidence.db").connection() as conn:
+        yoga = retail._product_tool(conn, SHOPPER, {"product_id": "AR-1301"})
+        live = retail.product(conn, "AR-1301")
+    assert yoga["short_description"] == live["short_description"]
+    assert yoga["short_description"]
 
 
 def test_readonly_completion_gate_and_profile_context_window(tmp_path):
@@ -344,6 +349,43 @@ def test_catalog_verifier_rejects_swapped_prices_and_accepts_exact_unbudgeted_fa
     assert not asyncio.run(verify(history[-1:]))
     records[0]["price"] = 40
     history[0]["content"] = json.dumps({"status": "ok", "data": {"products": records}})
+    assert not asyncio.run(verify(history))
+
+
+def test_catalog_compare_verifier_requires_live_descriptions(tmp_path):
+    from cartremedy.verification import CatalogCompareGoal, business_goal, infer_read_goal
+    import json
+
+    storage = Storage(tmp_path / "compare-facts.db")
+    retail = Retail(ROOT)
+    text = (
+        "Search the product catalog separately for exact SKUs AR-1301 and AR-1304. "
+        "Compare their catalog descriptions only. Do not buy or change my cart."
+    )
+    goal = infer_read_goal(text, SHOPPER, [])
+    assert isinstance(goal, CatalogCompareGoal)
+    verify = business_goal(goal, storage, retail, SHOPPER)
+    with storage.connection() as conn:
+        left = retail.product(conn, "AR-1301")
+        right = retail.product(conn, "AR-1304")
+    history = [
+        {"role": "tool", "tool_name": "get_product", "content": json.dumps({"status": "ok", "data": {
+            "product_id": "AR-1301", "title": left["title"], "price": left["price"],
+            "in_stock": left["in_stock"], "short_description": left["short_description"], "variants": [],
+        }})},
+        {"role": "tool", "tool_name": "get_product", "content": json.dumps({"status": "ok", "data": {
+            "product_id": "AR-1304", "title": right["title"], "price": right["price"],
+            "in_stock": right["in_stock"], "short_description": right["short_description"], "variants": [],
+        }})},
+        {"role": "assistant", "content": (
+            f"AR-1301 description: {left['short_description']}\n"
+            f"AR-1304 description: {right['short_description']}"
+        )},
+    ]
+    assert asyncio.run(verify(history))
+    history[-1]["content"] = "AR-1301 and AR-1304 are both in stock."
+    assert not asyncio.run(verify(history))
+    history[-1]["content"] = f"AR-1301 description: {left['short_description']}"
     assert not asyncio.run(verify(history))
 
 
@@ -509,3 +551,129 @@ def test_catalog_recommendation_keeps_hard_budget_with_saved_preference(tmp_path
         assert "Keep prices and stock claims" in json.dumps(provider.requests[0].messages)
         assert "Start directly with the first SKU. Omit headings, introductions, and summaries." in json.dumps(provider.requests[-1].messages)
         assert client.get("/retail/cart", headers=headers).json()["items"] == []
+
+
+def test_recommend_products_falls_back_when_embedding_unavailable(tmp_path, monkeypatch):
+    from cartremedy.ollama import ProviderError
+
+    async def missing_embed(texts, url=None, *, storage=None):
+        raise ProviderError("local_embedding_unavailable")
+
+    monkeypatch.setattr("cartremedy.adapters.commerce.embed", missing_embed)
+    storage = Storage(tmp_path / "recommend-fallback.db")
+    retail = Retail(ROOT)
+    with storage.connection() as conn:
+        grocery = asyncio.run(
+            retail._recommend(conn, SHOPPER, {"query": "grocery", "max_price_cents": 1500}, storage=storage)
+        )
+        generic = asyncio.run(
+            retail._recommend(conn, SHOPPER, {"query": "products", "max_price_cents": 1500}, storage=storage)
+        )
+        yoga = asyncio.run(
+            retail._recommend(conn, SHOPPER, {"query": "yoga mat"}, storage=storage)
+        )
+        empty = asyncio.run(
+            retail._recommend(conn, SHOPPER, {"query": "", "max_price_cents": 1500}, storage=storage)
+        )
+    grocery_ids = [item["product_id"] for item in grocery["products"]]
+    generic_ids = [item["product_id"] for item in generic["products"]]
+    yoga_ids = [item["product_id"] for item in yoga["products"]]
+    assert grocery_ids
+    assert all(item["in_stock"] and item["price"] <= 15 for item in grocery["products"])
+    assert generic_ids
+    assert all(item["in_stock"] and item["price"] <= 15 for item in generic["products"])
+    assert yoga_ids == ["AR-1301"]
+    assert grocery["source"] == "retail:catalog"
+    assert generic.get("fallback") == "lexical_budget"
+    assert empty["products"]
+    assert all(item["in_stock"] and item["price"] <= 15 for item in empty["products"])
+
+
+def test_approved_merchant_write_succeeds_when_request_goal_has_empty_predicate(tmp_path):
+    from cartremedy.runtime.state import Goal
+
+    storage = Storage(tmp_path / "merchant-write-goal.db")
+    retail = Retail(ROOT)
+    merchant = Principal(actor_id="demo-operator", role="merchant", tenant_id="acme-retail")
+    session = storage.create_session(merchant)
+    task = storage.create_task(session.id, merchant)
+    goal = Goal(
+        id="price-goal", source_message_id="price-goal",
+        text="Change the base price of listing AR-2002 to 6.50 dollars.",
+        target_ref="AR-2002",
+    )
+    storage.checkpoint(task.model_copy(update={"goals": [goal]}), merchant, "goal", "intent_updated")
+    control = Controller(storage, retail.registry(), merchant, task.id)
+    current = storage.get_task(task.id, merchant)
+    draft = asyncio.run(control.invoke(ToolCall(
+        call_id="price", name="manage_pricing",
+        arguments={"items": [{"listing_id": "AR-2002", "new_price_cents": 650}]},
+        task_id=task.id, revision=current.revision,
+    ), publish_for_host=True))
+    assert draft["status"] == "waiting_approval"
+    receipt = control.decide(draft["proposal_id"], draft["digest"], True)
+    assert receipt["status"] == "applied"
+    after = storage.get_task(task.id, merchant)
+    assert after.status == "succeeded"
+    assert after.goals[0].status == "satisfied"
+    with storage.connection() as conn:
+        assert retail.product(conn, "AR-2002")["base_price"] == 6.5
+
+
+def test_order_lookup_verifier_accepts_live_status_case_and_requires_latest_order(tmp_path):
+    import json
+
+    from cartremedy.verification import OrderLookupGoal, business_goal, infer_read_goal
+
+    storage = Storage(tmp_path / "order-lookup.db")
+    retail = Retail(ROOT)
+    goal = infer_read_goal(
+        "Show my most recent order status, items, and the current return policy source. Do not change anything.",
+        SHOPPER, [],
+    )
+    assert isinstance(goal, OrderLookupGoal)
+    assert goal.latest is True
+    with storage.connection() as conn:
+        orders = retail.orders(conn, SHOPPER)
+    newest = orders[0]
+    older = orders[1]
+    verify = business_goal(goal, storage, retail, SHOPPER)
+    history = [
+        {"role": "tool", "tool_name": "list_orders",
+         "content": json.dumps({"status": "ok", "data": {"orders": orders[:2]}})},
+        {"role": "assistant", "content": f"Most recent order {older['order_id']} is {older['status'].title()}."},
+    ]
+    assert not asyncio.run(verify(history))
+    history[-1]["content"] = f"Most recent order {newest['order_id']} is {newest['status'].title()}."
+    assert goal.require_policy is True
+    assert not asyncio.run(verify(history))
+    history.insert(0, {
+        "role": "tool", "tool_name": "search_policy",
+        "content": json.dumps({"status": "ok", "data": {"policies": [{
+            "policy_id": "returns", "source": "retail:policy:returns", "title": "Returns & refunds",
+        }]}}),
+    })
+    history[-1]["content"] = (
+        f"Most recent order {newest['order_id']} is {newest['status'].title()}. "
+        "Return policy source: retail:policy:returns."
+    )
+    assert asyncio.run(verify(history))
+
+
+def test_retrieve_policy_falls_back_to_lexical_search_when_embedding_unavailable(tmp_path, monkeypatch):
+    import json
+
+    from cartremedy.ollama import ProviderError
+
+    async def missing_embed(texts, url=None, *, storage=None):
+        raise ProviderError("local_embedding_unavailable")
+
+    monkeypatch.setattr("cartremedy.adapters.commerce.embed", missing_embed)
+    storage = Storage(tmp_path / "policy-fallback.db")
+    retail = Retail(ROOT)
+    with storage.connection() as conn:
+        result = asyncio.run(retail._hybrid_policy(conn, SHOPPER, {"query": "return policy"}, storage=storage))
+    assert result["policies"]
+    assert any("return" in json.dumps(item).lower() or item.get("id") == "returns" or item.get("policy_id") == "returns"
+               for item in result["policies"])
+    assert result.get("fallback") == "lexical"
