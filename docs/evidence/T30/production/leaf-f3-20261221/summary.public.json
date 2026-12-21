@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-21",
+  "gate": "F3",
+  "source_changed": true,
+  "default_pytest": "275 passed, 50 skipped, 1 deselected",
+  "fresh_pg": [
+    "324 passed, 2 deselected",
+    "324 passed, 2 deselected"
+  ],
+  "deselect": [
+    "tests/test_t28_2_security_matrix.py::test_t28_2_e9_05_security_matrix_s01_to_s08",
+    "local_model"
+  ],
+  "historical_sha256_unchanged": true,
+  "formal_56": "not_run",
+  "s6_legal_exchange": "not_run_same_boot",
+  "explicit_5852_start": "not_run_no_new_environment",
+  "default_16k_unchanged": true,
+  "release": "blocked_user_git"
+}

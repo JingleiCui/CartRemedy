@@ -155,6 +155,9 @@ def test_resume_only_fills_missing_keys_and_rejects_profile_or_digest_change(tmp
 
     monkeypatch.setattr(runner, "PostgresStorage", lambda _: None)
     monkeypatch.setattr(runner, "run_isolated_case", fake_case)
+    monkeypatch.setattr(runner, "sample_eval_resources", lambda _baseline=0.0: {
+        "pressure_level": 1, "swap_mib": 0.0, "delta_mib": 0.0,
+    })
     manifest = runner.build_frozen_manifest(
         cases=[
             {"case_id": "B1", "eval_class": "business", "domain": "catalog_facts", "role": "shopping", "text": "price?", "fixture": {}, "oracle": {"kind": "catalog_facts", "expected": {"AR-1301": {"price_cents": 4200}}}},

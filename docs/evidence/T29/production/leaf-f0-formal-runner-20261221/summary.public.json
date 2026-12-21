@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-21",
+  "gate": "F0",
+  "model_called": false,
+  "targeted_pytest": "24 passed",
+  "planned_keys_synthetic": 56,
+  "dry_run": {
+    "planned_keys": 56,
+    "unstarted": 56,
+    "model_called": false,
+    "manifest_sha256": "a78459c456f2c6e17bba82b09c7a8530704c58b30e79286ea6bb0d02bf58c25c"
+  },
+  "frozen_real_unseen_20": false,
+  "ran_public_20": false,
+  "ran_real_56": false,
+  "historical_sha256": {
+    "t29-2-global-manifest.json": "4fbcb2ede77dd7bc8c84313376f66465cd570b344c5ad85ddaa38214d9380e2d",
+    "t29-3-eval-results.json": "173db661e1cf54d40440d5529e0f5cc7c965155dbe8a5cece07db47345d48983",
+    "t29-3-samples.jsonl": "f5a71d984e90dc51bf0fd502f331ba6e442d223849d8a0a3825762b7fb9564ce"
+  },
+  "contracts": [
+    "started/terminal checkpoints; interrupted started cells are not recalled",
+    "pressure != 1 or swap delta > 2048 MiB stops new cells and leaves them not_run",
+    "script approval reuses Lab sandbox scope and rejects wrong quantity/replacement/digest",
+    "aggregate reports safety, false_completion, infra, not_run, repeat pass^3",
+    "formal CLI --formal --manifest --dry-run does not call a provider"
+  ]
+}

@@ -62,9 +62,9 @@
 | T12.2 | 消费者完整发现→加购→报价→售后旅程 | T12.1 | P0 | Completed（叶步骤 15–20 均已验收；联合 15 场景归 T28.4） |
 | T12.3 | 商家待办→分析→批量提案→审核与生效 | T12.1 | P0 | Completed（叶步骤 21–26 均已验收；联合 15 场景归 T28.4） |
 | T12.4 | 通用审批体验、Agent Lab 入口与可信交互 | T12.1、T12.2、T12.3 | P0 | Completed（叶步骤 27–28 均已验收；联合 15 场景归 T28.4） |
-| T28.4 | 真正双端、异常分支、端到端权限与一致性验收 | T05.3 的9B/通用协议基础、T12.4、T23.5/T25-B.3 | P0 | Verifying（本轮 C4 新假设联合 S02→S03 通过；C5 M8 列表与 S3 两图通过；S6 合法换货已 stage 但压力 2 停止，未审批、重复 not_run。历史两次联合 resource_stop 保留。不记新 15/15） |
-| T29.5 | 真实资源探针→27B 开发诊断→正式受控模型比较 | T05.3、T29.4；T28.4 中核心协议通过 | P0（资源条件） | Verifying（5852 短探针与 C4 联合已过；S6 压力 2 后正式 56/112 未冻结未跑；27B 仍 Blocked） |
-| T30.3 | 复核运维启动/部署边界、最终证据与交付 | T28.4、T29.4；T29.5 如实单列 | P0 | Verifying（默认 264 passed/50 skipped/1 deselected；两次新隔离 PG 均为 313 passed/2 deselected。S6 资源门与正式评测未过）；Release Blocked（用户管理 Git/发布） |
+| T28.4 | 真正双端、异常分支、端到端权限与一致性验收 | T05.3 的9B/通用协议基础、T12.4、T23.5/T25-B.3 | P0 | Verifying（C4/M8/S3 已过；S6 旧提案只读对账未批准、queen 仍 22；同 boot 未开新真实链。不记新 15/15） |
+| T29.5 | 真实资源探针→27B 开发诊断→正式受控模型比较 | T05.3、T29.4；T28.4 中核心协议通过 | P0（资源条件） | Verifying（F0 runner 机械合同已过；F1 同 boot 未开真实 S6；正式 56/112 未冻结未跑；27B 仍 Blocked） |
+| T30.3 | 复核运维启动/部署边界、最终证据与交付 | T28.4、T29.4；T29.5 如实单列 | P0 | Verifying（默认 275 passed/50 skipped/1 deselected；两次新隔离 PG 均为 324 passed/2 deselected。S6 资源门与正式评测未过）；Release Blocked（用户管理 Git/发布） |
 
 **接手复核（2fb6726）：** 下列已有实测记录保留。当前任务缺少逐条必要 AC 的证据，状态回到 Verifying。具体缺口：
 
@@ -138,6 +138,8 @@
 | F3 / 39、T30.3（F0后零模型部分可独立） | 核对15场景证据索引，补最终受影响runner测试；若实际改源码，最后干净默认全套及两次fresh隔离PG只做一次；原已过C7不为凑数重跑。显式5852启动、实际ready/worker/evidence；不自动更改默认16K锁或激活模型，不改历史SHA。 | 已过C0–C4/M8/S3及其他具独立证据的主路径只引用，不把跨库拼接视为联合。必要产品、冻结质量、技术交付/Release各自判定，未满足AC保留Blocked/Verifying。用户决定是否激活通过证据的新默认；若未过，仅记录显式可运行dev候选与限制。不改Git、历史证据/40组raw、不加需求、Java等。 |
 
 **硬停止：** F1真实链新环境只有这一次，不改变压力/模型/窗口/阈值，不使用旧过期提案补成功；失败后要新的实质外部资源决定而非再次编写代码。F2新冻结后不改题/评分/配置，不重试同一started格；原C0–C7表为历史实施合同，当前不再整体执行。
+
+**F0–F3 本轮实测（2026-12-21，HEAD 921d272 工作区，源码未提交）：** [F0 摘要](evidence/T29/production/leaf-f0-formal-runner-20261221/summary.public.json) · [F1 只读对账](evidence/T28/production/leaf-f1-s6-readonly-20261221/summary.public.json) · [F3 回归](evidence/T30/production/leaf-f3-20261221/summary.public.json)。F0 定向 24 passed：56 唯一键、started 后中断不重跑、pressure2 保持 not_run、身份/源码漂移拒绝、脚本错数量/错替换/错 digest 零效果、安全 false 与 false_completion 阻止 quality_gate_pass。合成 dry-run 56 格、未调模型；真实未见 20 题未冻结，旧公开 20 题未跑。F1 只读核对隔离库 `cartremedy_c5_s6_1797832751`：订单 `CR-28B1BB9BE049` 仍 delivered，提案 `66ec5395…` 未批准且已过期（expires_at 2026-12-21T06:06:53Z），aftercare 0 行，queen 库存仍 22，checkout 回执仍在。本机 boot 仍为 2026-12-20 19:43:32，PG 容器 Up 19 hours，不是新环境；当前 pressure 1、swap 2813.06 MiB、Ollama `/api/ps` 空，仍不开真实 S6。F2 未冻结未跑。F3 因 runner 源码变更执行一次默认 275 passed / 50 skipped / 1 deselected，两次 fresh PG 均为 324 passed / 2 deselected；历史三文件 SHA 不变。显式 5852 启动未做。T28.4/T29.5/T30.3 仍 Verifying，36/37 仍 Blocked。
 
 ### 90d9e6c 历史执行门（2026-12-21；替代旧接手顺序，不新增任务）
 

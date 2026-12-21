@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-21",
+  "gate": "F1",
+  "real_s6_started": false,
+  "reason": "same_boot_no_new_environment",
+  "boot": "2026-12-20T19:43:32",
+  "pressure_level": 1,
+  "swap_used_mib": 2813.06,
+  "ollama_ps": [],
+  "ollama_version": "0.40.4",
+  "api_20941": "not_listening",
+  "readonly_reconcile": {
+    "database": "cartremedy_c5_s6_1797832751",
+    "order_id": "CR-28B1BB9BE049",
+    "order_status": "delivered",
+    "proposal_id": "66ec5395eb654bfd85ab6599da1e5525",
+    "proposal_expires_at": "2026-12-21T06:06:53.827891+00:00",
+    "proposal_approved": false,
+    "task_status": "waiting_approval",
+    "aftercare_rows": 0,
+    "queen_stock": 22,
+    "checkout_receipt_present": true,
+    "s6_slot_state": "free"
+  },
+  "old_proposal_approved": false,
+  "old_evidence_modified": false
+}

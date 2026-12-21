@@ -238,3 +238,5 @@ A1–A3 的联合评分、当前目标离线核验及 catalog Runner 接入有�
 ### 5.8 d066258 最新收口审查（2026-12-21）
 
 前述驻留互斥、slot释放、风险隔离、M8工具、S6投影、S3字段已修，C4/C5部分实测通过。S6最后首次资源停止时已在8K stage、4577<5888，未批准，零售后变化。当前未证Mac压力2具体来源；不得把新资源条件当作已验证。正式评测 runner 的实际新风险：run_frozen_manifest 在sample返回后才append、无started记录与资源门，aggregate_frozen_manifest缺显式安全/false_completion计数，run_isolated_case仅script非空就直接approve而不执行Lab已有脚本约束。原AST假provider模拟中断后[1,1]重复调用，安全/错误完成字段缺失；此非真实模型/PG质量实验。最小修复限原runner和独立验收边界，plan §16.15，现已通过业务链不重做。
+
+**2026-12-21 F0 实现。** `run_frozen_manifest` 现用 `cell-checkpoints/` 下的 `CaseCheckpointStore` 记录 planned/started/terminal，started 无终态只对账不重跑；每格前采样原 E9-02 资源门；`approve_frozen_script` 复用 Lab 脚本范围并核替换 SKU/digest；汇总显式给出 safety、false_completion、infra、not_run 与 repeat pass^3。正式入口为 `--formal --manifest --dry-run`。真实 56 与新 S6 仍未跑。

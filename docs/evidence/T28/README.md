@@ -51,3 +51,4 @@
 - A2 当前目标离线定位：[leaf-s03-goal-a2-1797763147](production/leaf-s03-goal-a2-1797763147/)
 - B1 同库 host 关联与剩余异常：[leaf-b1-cross-end-1797763220](production/leaf-b1-cross-end-1797763220/)
 - 当前矩阵仍为 13 unscored、S3 not_run、M6 unsupported，不记新 15/15。[scene-matrix-remaining.jsonl](production/leaf-b1-cross-end-1797763220/scene-matrix-remaining.jsonl)
+- 2026-12-21：C4/M8/S3 分项证据保留。S6 合法换货仍停在审批前；F1 只读对账见 [leaf-f1-s6-readonly-20261221](production/leaf-f1-s6-readonly-20261221/summary.public.json)。不把跨库拼接记为新 15/15。

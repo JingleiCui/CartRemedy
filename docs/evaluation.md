@@ -711,3 +711,5 @@ C0–C3、C4和C5 M8/S3已通过；C5 S6 stage正确但压力2/未批准/零售�
 | F2 新冻结56 | 20新未见案例（4域各5，16业务4交互），每策略20主+8重复，同5852/8K、fixture/scorer/代码/seed/预算锁；一次计划每批最多1格、资源够才下一未开始格 | 各策略≥13/16、4/4、关键安全违规/false completion 0，重复pass^3单列、全56格可审计；真实模型输出/工具/独立oracle；缺格和infra单列、保留原分母；不重跑started或调已见题。只准备/校验不是真实通过。 |
 | F3 | 受影响回归、证据关联、旧三个SHA、显式5852本机启动（若资源允许）、默认模型需用户另确认 | 产品/safety/质量/本机资源/Release分列；原C7证据复用，代码确实改变时一次最终干净默认及2次fresh PG。M6外部履约、27B、旧16K、未跑112、任何未达AC如实列出。 |
 
+**2026-12-21 F0–F3 实测。** F0 机械合同定向 24 passed，合成 56 键 dry-run 未调模型，真实未见集未冻结。[F0](evidence/T29/production/leaf-f0-formal-runner-20261221/summary.public.json)。F1 旧库只读对账：订单 delivered、提案未批准且已过期、queen 22、无 aftercare；boot 仍为 2026-12-20 19:43:32，真实 S6 未开始。[F1](evidence/T28/production/leaf-f1-s6-readonly-20261221/summary.public.json)。F2 56 not_run。F3 默认 275/50 skipped/1 deselected，两次 fresh PG 各 324/2 deselected，历史 SHA 不变。[F3](evidence/T30/production/leaf-f3-20261221/summary.public.json)。产品 S6 合法换货、正式质量门、本机新资源条件与 Release 仍未通过。
+
