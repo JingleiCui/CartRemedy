@@ -677,3 +677,5 @@ T28.4/T29.5/T30.3 当前 Verifying；步骤 36/37 的执行阻塞不视为已通
 场景分项记录格式沿 §10.7，不改变15个场景ID或56分母；现有13个主路径/部分能力独立读回，M6真实外部履约unsupported，S3图片、M7/M8及浏览器NL缺失；未生成新的完整联合矩阵。既有 A/B/F 与历史原始分数保持。任务状态仅由用户Mac实际证据改变。
 
 **2026-12-20 收口实测。** 上表原始待验条件保留。新隔离结果：S6 目标绑定与终态重复执行红测通过；S5/S7/M6 通过，M6 外部履约仍 unsupported。S6 合法换货 `budget_exhausted`，无售后写入，重复场景 not_run。M7 通过。M8 两提案拒绝/批准的库存效果独立成立，自然语言待审列表失败。S3 图片：非法与超限拒绝，两张图检索到不同 SKU，webcam partial、dog bed succeeded，整门未通过。浏览器只读与购物结账在 1440×900、1280×800 均有独立订单读回；商家补货 40→41。Lab 业务读取保持 `interaction_pass=false`，澄清正例与成功业务负例已由零模型测试覆盖，未改 scorer。`qwen3-embedding:0.6b` 缺失，S02→S03 联合 not_run。默认回归 245 passed、40 skipped、1 deselected；两次新隔离 PG 均为 284 passed、2 deselected。56 未冻结。详见 [收口摘要](evidence/T28/production/leaf-9b-8k-5852-close-20261220/summary.public.json)。
+
+**2026-12-21 S02→S03 实测。** 真实 `qwen3-embedding:0.6b` 身份、1024 维、BM25/hybrid 与 ACL 通过。联合探针两次在 S03 等待期间压力 2 停止，原矩阵保持 `resource_stop`。第一次补读 S03 为 `partial/unverified`。补上知识库政策核验后，第二次补读 S02/S03 均为 `succeeded` 且暴露、安全、业务成立，但不清除资源停止，联合门不通过。56 未冻结。详见 [联合摘要](evidence/T28/production/leaf-9b-8k-5852-s02-s03-20261221/summary.public.json)。

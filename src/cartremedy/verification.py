@@ -46,6 +46,10 @@ class AlertSubscribeGoal(Record):
     max_cents: int | None = Field(default=None, ge=0, le=10_000_000)
 
 
+class KnowledgePolicyGoal(Record):
+    kind: Literal["knowledge_policy"]
+
+
 class StockTotalGoal(Record):
     kind: Literal["stock_total"]
 
@@ -56,7 +60,7 @@ class CategoryStockGoal(Record):
 
 
 ReadGoal = Annotated[
-    CatalogGoal | ExactCatalogFactGoal | CatalogCompareGoal | CatalogLookupGoal | OrderLookupGoal | AlertSubscribeGoal | StockTotalGoal | CategoryStockGoal,
+    CatalogGoal | ExactCatalogFactGoal | CatalogCompareGoal | CatalogLookupGoal | OrderLookupGoal | AlertSubscribeGoal | KnowledgePolicyGoal | StockTotalGoal | CategoryStockGoal,
     Field(discriminator="kind"),
 ]
 
@@ -168,6 +172,11 @@ def infer_read_goal(text: str, principal, constraints) -> ReadGoal | None:
             return CatalogCompareGoal(kind="catalog_compare", product_ids=sorted(skus))
         if asks_catalog:
             return CatalogLookupGoal(kind="catalog_lookup")
+        if re.search(r"knowledge base|search_knowledge|知识库", lowered) or (
+            re.search(r"\bpolicy\b|政策", lowered)
+            and re.search(r"return window|refund|退货窗口|退款政策|退货政策", lowered)
+        ):
+            return KnowledgePolicyGoal(kind="knowledge_policy")
         return None
     if principal.role == "merchant":
         if re.search(r"order|fulfillment|订单", lowered):
@@ -221,6 +230,55 @@ def _order_status_bound(answer: str, order_id: str, status) -> bool:
         start = idx + len(oid)
 
 
+_DAY_WINDOW_RE = re.compile(r"\b(\d+)\s*-?\s*days?\b", re.IGNORECASE)
+_POLICY_STOPWORDS = {
+    "about", "allows", "current", "days", "policy", "return", "returns", "root",
+    "synthetic", "that", "the", "this", "window", "with", "your",
+}
+
+
+def _knowledge_chunks(history) -> list[dict]:
+    chunks = []
+    for result in _results(history, {"search_knowledge"}):
+        items = result.get("chunks") or []
+        if isinstance(items, list):
+            chunks.extend(item for item in items if isinstance(item, dict) and item.get("text"))
+    return chunks
+
+
+def _knowledge_policy_bound(history, answer: str) -> bool:
+    chunks = _knowledge_chunks(history)
+    if not chunks:
+        return False
+    current_chunks = [
+        chunk for chunk in chunks
+        if "current" in str(chunk.get("text") or "").casefold()
+    ] or chunks
+    retrieved_text = " ".join(str(chunk.get("text") or "") for chunk in chunks)
+    current_text = " ".join(str(chunk.get("text") or "") for chunk in current_chunks)
+    retrieved_days = {int(match.group(1)) for match in _DAY_WINDOW_RE.finditer(retrieved_text)}
+    current_days = {int(match.group(1)) for match in _DAY_WINDOW_RE.finditer(current_text)}
+    answer_days = {int(match.group(1)) for match in _DAY_WINDOW_RE.finditer(answer)}
+    lowered = answer.casefold()
+    if current_days and not (answer_days & current_days):
+        return False
+    if answer_days - retrieved_days:
+        return False
+    if not any(token in lowered for token in ("policy", "return")):
+        return False
+    subjects = {
+        token for token in re.findall(r"[a-z]{5,}", current_text.casefold())
+        if token not in _POLICY_STOPWORDS
+    }
+    if subjects and not any(token in lowered for token in subjects):
+        return False
+    if "stage a refund" in lowered or "your order id" in lowered:
+        return False
+    if "ar-1301" in lowered and "ar-1304" in lowered and "compar" in lowered:
+        return False
+    return True
+
+
 def _policy_source_bound(history, answer: str) -> bool:
     answer_lower = answer.casefold()
     retrieved = []
@@ -251,6 +309,10 @@ def business_goal(goal, storage, retail, principal):
         from .adapters.commerce import cents
 
         answer = history[-1].get("content", "")
+        if isinstance(goal, KnowledgePolicyGoal):
+            if principal.role != "shopping":
+                return False
+            return _knowledge_policy_bound(history, answer if isinstance(answer, str) else "")
         if isinstance(goal, AlertSubscribeGoal):
             if principal.role != "shopping" or goal.condition not in {"stock", "price"}:
                 return False

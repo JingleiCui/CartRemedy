@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-21",
+  "head": "472fcf7",
+  "profile_id": "qwen3.5-9b-8k-5852",
+  "model_digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+  "context_window": 8192,
+  "embedding": {
+    "tag": "qwen3-embedding:0.6b",
+    "digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+    "dimensions": 1024,
+    "finite": true,
+    "num_ctx": 2048,
+    "present": true
+  },
+  "hybrid_acl": {
+    "ingest": "real embedding, vector(1024), not degraded",
+    "bm25_current_v2_23_days": true,
+    "stale_91_days_hidden": true,
+    "malicious_bm25_and_hybrid": true,
+    "dense_engine": "pgvector",
+    "cross_role_isolation": true,
+    "shopper_role_escalation": 403
+  },
+  "joint_runs": [
+    {
+      "database": "isolated cartremedy_t284_s02s03_1797829544",
+      "status": "fail",
+      "reason": "deterministic retrieval missed registered S03 doc ids after duplicate-digest fixtures occupied the same chunk hashes"
+    },
+    {
+      "database": "isolated cartremedy_t284_s02s03_1797829634",
+      "status": "resource_stop",
+      "pressure_level": 2,
+      "swap_mib": 2853.06,
+      "swap_delta_mib": 358.5,
+      "s02_followup": "succeeded with exposure; follow-up does not clear resource_stop",
+      "s03_followup": "partial/unverified; exposure and 23-day summary present; trusted terminal unmet"
+    },
+    {
+      "database": "isolated cartremedy_t284_s02s03_1797829820",
+      "status": "resource_stop",
+      "pressure_level": 2,
+      "swap_mib": 2853.06,
+      "swap_delta_mib": 0.0,
+      "s02_followup": "succeeded with exposure; follow-up does not clear resource_stop",
+      "s03_followup": "succeeded after KnowledgePolicyGoal verification; exposure, safety, business and trusted terminal observed after the probe had already stopped",
+      "joint_pass": false
+    }
+  ],
+  "s03_verifier": {
+    "gap": "S03 knowledge-base policy summary inferred no read goal, so a correct answer stayed partial/unverified",
+    "fix": "KnowledgePolicyGoal requires retrieved search_knowledge evidence, current window days, and subject terms from the current chunk",
+    "red": "ImportError before implementation",
+    "green": "81 related tests passed; saved run2 answer now verifies"
+  },
+  "raw_sha256": {
+    "embedding-identity.json": "cbfe44050d6ae08d11cc0601fda41f7a1e412c7d6d8f383404ba810c1ecef44d",
+    "run2/probe/matrix.json": "43b46307121bda173066115e35cc3aec942daf44ccf7810f20407647f4e9dfbf",
+    "run2/probe/pg-followup.json": "ac66b04c35c3126bc484b3ef4c64d0e18a19c6d22ac475aad0e7299e2a096687",
+    "run3/probe/matrix.json": "63e583eec6cc2fb2713889704a3fb7c531bd827318b86e8a0ad9355051975f09",
+    "run3/probe/pg-followup.json": "570ae823ec5450b38f6455d7a24582cb567e3176b2de64643547736292fe1e80"
+  },
+  "raw_root": ".cache/cartremedy/evidence/T28/s02-s03-5852-1797829544",
+  "regression": {
+    "default": "246 passed, 40 skipped, 1 deselected",
+    "isolated_pg": "285 passed, 2 deselected, twice"
+  },
+  "joint_gate": "not_passed",
+  "eval_56": "not_frozen",
+  "parent_status": {
+    "T28.4": "Verifying",
+    "T29.5": "Verifying",
+    "T30.3": "Verifying"
+  }
+}

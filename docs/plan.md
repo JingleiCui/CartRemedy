@@ -980,4 +980,6 @@ uv run --locked python probes/rt04_p03_clean_27b.py ".cache/cartremedy/evidence/
  
 **2026-12-20 收口实现记录。** 购物加购批准后的继续请求如果重复提到 checkout、预算或审批，会重新进入结构化合同。现有修订分支只接受库存目标变更，因此同目标结账继续返回 `revision_contract_unavailable`。`execute_turn_runtime` 现仅在父计划仍有未完成步骤、未改库存目标、未改预算上限、且继续文本没有引入新 SKU 时继承剩余结账计划。预算变更继续走 `checkout_revision_scope`。真实 5852 浏览器在修复后完成两尺寸结账；S02→S03、S6 换货、S3 图片整门和 56 仍按原失败/未运行保留。
 
+**2026-12-21 实现记录。** 知识库政策摘要原先推断不到读目标，正确 S03 答复也会 `partial/unverified`。`infer_read_goal` 现对购物侧知识库/现行政策摘要返回 `KnowledgePolicyGoal`；核验要求本次 `search_knowledge` 证据、答复中的现行窗口天数，以及现行 chunk 中的主题词。错误窗口、无检索、旧比较目标和退款追问不能通过。联合探针仍因压力 2 停止，事后补读不改写资源门。
+
 原E9-07的20题分层（inventory/checkout/aftercare/analytics各5、共16业务/4交互）可离线准备新fixture/oracle结构、runner与批次逻辑；不向模型暴露Oracle或重用已调试题。待必要安全、产品开发与Lab交互门达标，统一冻结本候选实际window、digest/quant/template、embedding identity、策略及规则、seed/order/budget、fixture/版本、runner/scorer版本、case分类一致；两策略各20主格加4×2重复=28，总56；已有112另一模型缺格如实blocked/not_run。利用既有runner的globally frozen manifest和有界续接；若资源stop，留原样本不可覆盖；只有从未开始的预登记格可在同fingerprint及新稳定环境下继续，配置/策略/Oracle/代码改动则废弃本次未完新run（历史保留），用新dev验证后再预登记/冻结。关键安全0、错误完成0、业务13/16、交互4/4不变，质量不足保留具体失败，不循环追分。T30.3单独给出本机技术交付和模型质量/27B限制，必要安全及已承诺支持能力仍是硬门。
