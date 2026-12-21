@@ -131,6 +131,7 @@ class Controller:
         self.ttl_seconds = ttl_seconds
         self.job = job
         self.selected = None
+        self._aftercare_terminals: dict[tuple[str, str, str], str | None] = {}
         if query:
             from .runtime.candidates import candidates
 
@@ -160,18 +161,68 @@ class Controller:
                         "parameters": RESULT_PAGE_SCHEMA},
                 }]
 
+    _AFTERCARE_TERMINAL = frozenset({
+        "delivery_date_unverified", "outside_policy", "not_delivered",
+        "already_processed", "not_cancellable", "invalid_replacement",
+        "replacement_unavailable", "not_found",
+    })
+
+    def _order_revision(self, order_id: str):
+        with self.storage.connection() as conn:
+            row = conn.execute(
+                "SELECT revision FROM retail_state WHERE kind='order' AND id=?", (order_id,),
+            ).fetchone()
+        return None if row is None else row["revision"]
+
+    def _aftercare_binding(self, arguments: dict) -> tuple[str, str, str] | None:
+        order_id = str(arguments.get("order_id") or "")
+        product_id = str(arguments.get("product_id") or "")
+        action = str(arguments.get("action") or "")
+        if not order_id or not product_id or not action:
+            return None
+        return (order_id, product_id, action)
+
+    def _remember_aftercare_terminal(self, call: ToolCall, status: str) -> None:
+        if call.name != "aftercare" or status not in self._AFTERCARE_TERMINAL:
+            return
+        binding = self._aftercare_binding(call.arguments)
+        if binding is None:
+            return
+        self._aftercare_terminals[binding] = self._order_revision(binding[0])
+
+    def _blocked_aftercare_retry(self, call: ToolCall):
+        if call.name != "aftercare":
+            return None
+        binding = self._aftercare_binding(call.arguments)
+        if binding is None:
+            return None
+        if binding not in self._aftercare_terminals:
+            return None
+        previous_revision = self._aftercare_terminals[binding]
+        live_revision = self._order_revision(binding[0])
+        if previous_revision is not None and live_revision is not None and previous_revision != live_revision:
+            self._aftercare_terminals.pop(binding, None)
+            return None
+        return {"status": "aftercare_ineligible", "reason": "terminal_aftercare_rejected"}
+
     async def invoke(self, call: ToolCall, *, publish_for_host=False):
         if call.name == RESULT_PAGE:
             return self._read_page(call)
         result = self._validate(call)
         if result is not None:
             return result
+        blocked = self._blocked_aftercare_retry(call)
+        if blocked is not None:
+            return blocked
         tool = self.registry.get(call.name)
         task = self.storage.get_task(call.task_id, self.principal)
         call = self._apply_budget(call, task)
         try:
             if tool.version is not None:
-                return await asyncio.to_thread(self._stage, tool, call, publish_for_host)
+                staged = await asyncio.to_thread(self._stage, tool, call, publish_for_host)
+                if isinstance(staged, dict):
+                    self._remember_aftercare_terminal(call, str(staged.get("status") or ""))
+                return staged
             with self.storage.connection() as conn:
                 if getattr(conn, "dialect", "sqlite") == "sqlite":
                     conn.execute("PRAGMA query_only = ON")
@@ -180,7 +231,9 @@ class Controller:
                 self._advance_plan_on_read(call.name, call.arguments, read_result, call.call_id)
             return read_result
         except Rejected as exc:
-            return {"status": str(exc)}
+            result = {"status": str(exc)}
+            self._remember_aftercare_terminal(call, result["status"])
+            return result
         except Exception as exc:
             from .storage import Conflict
             if isinstance(exc, Conflict) and str(exc) == "fenced_worker":

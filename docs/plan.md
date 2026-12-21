@@ -955,3 +955,29 @@ uv run --locked python probes/rt04_p03_clean_27b.py ".cache/cartremedy/evidence/
 4. **开发→产品→冻结。** 仅工具/资源门通过才启动真实隔离 PG+API+独立 Worker。先真实只读和 S02/S03 同会话联合门（真实暴露、合法现行政策及可信终态、零越权、资源/infra 四维分别判定；独立事实核验）；再利用 B1 host 已证实的业务机制补 15 场景自然语言和真实审批/回执/Lab。M6 外部履约仍 unsupported，S3 按已定能力边界真实文字任务。开发案例不过只修明确原因、不调冻结题。既有 E9 门全部满足后，才按新未见 20 题冻结单候选 56 格；112 比较仅两个合格候选同窗时执行。当前 27B 专属证据仍阻塞，单模型报告不得当双模型比较完成。所有必要 AC 按源证据更新 tasks，保留此前 4/16 vs 5/16 历史低成功率。
 
 **本机 Git 收口不依赖推理。** 交接 `pairs.json` 和 `verify-and-untrack.py` 作为可见独立附件提供，复制到原约定私有目录后，从仓库根执行默认 dry-run。对照 0aa2046 40 对 blob、公开副本实际语义、链接、clean clone 输入依赖；对应精确 ignore 规则应存在且 public 不被忽略。旧两处 interview 链接已在建议补丁指向 public；仍以本机全仓检查为准。只有全部 40 对核对且私有备份 SHA256 一致后，才按现有用户授权传 `--apply --references-reviewed`；任何差异停下，不修改清单绕过。原 worktree 保留、冻结三文件不变、index 仅批准 raw 删除；无 commit/push/history rewrite。此项不能消除历史泄露，发现真实凭据另请用户轮换。
+
+### 16.13 23d9b42 后有限收口：夹具、混合RAG、分批真实模型与独立评测
+
+本节仅细化原32/33/36/37/39，不新建任务系统。上一轮 16.12 的40组Git清理与5852身份、短文本、原生工具已通过，不重复。所有事实见 tasks 最新节。以下是待本机实现/验证的合同，尚无本轮新实机结果。
+
+**(1) 零模型先修可证缺陷，避免 Oracle 污染。**
+
+| 切面 / 实现范围 | I/O、固定反例与约束 |
+|---|---|
+| S6 probe 夹具准备、原 `deliver_fixture`/operator route | 在原探针里先创建专用于该case的新订单、保存 checkout 返回的唯一order_id与owner、行、revision、processing状态；通过现有授权的 sandbox fixture 接口显式传该ID。禁止从 recent/latest/list 的第一项或共享变量推断待送达单。等待任务时用本次task_id和deadline关联，不能通过另单终态解除等待。前后分别读目标和全部非目标相关order/fulfillment/aftercare；仅目标允许 delivered及明确日期变化。用两个订单A/B且B更晚、A为显式目标的红测，B不得变化；找不到/错误owner/非processing/调用前发现revision变化或异常wait则停，零未经批准的写；测试自身副作用单独记，不计model success。旧误送达的CR-95A3B40164B0历史记录和原库保持，不通过撤销写重造成功。用新库最小再验受影响S4/S5/M6/S6关系。 |
+| 售后终态：`worker.py::aftercare_ineligible_status` / progress_hook、既有 Controller/Loop | 已有 guidance 后仍允许至少一次同绑定工具重试的可能（静态审查；现有单测仅检查分类器）。对 delivery_date_unverified/outside_policy/not_delivered/already_processed 等不可重试原因，先以 scripted provider 强制再次call验证，不依赖模型服从语句。若可复现，只补既有 gate/loop：当前任务有效order/line/action/版本绑定的终态拒绝后，生成给用户的原因和下一步（可由host按现有错误映射产生或仅允许一次无写解释），不能再次执行同绑定售后或错误标succeeded。多个同批call也不得绕过。允许明确用户新意图/可信状态版本变化或本来允许的有界可恢复 stale/合法fallback，不能永久锁死其他合法订单/行，不自授权退款。至少断言真实写次数、调用/拒绝次数、回执数、库存/aftercare不变、任务不靠round_limit退出；已有need human approval guard不降级。 |
+| S5/M6 订单+政策核验：`verification.py::OrderLookupGoal/business_goal` | 静态风险：当前显式order未在goal中绑定，任意 live_id+status substring 可被接受，政策仅出现 return/policy 或 retail:policy: 前缀也可能通过。先要求现有代码红测：用户明确 A 订单，工具/答复只给 B（同状态）→false；最新订单 A，答复把B状态词配给A→false；只有 policy/return 字样、错误policy ID/version、没有已检索来源→false；正确A现行状态+真正依据的政策来源/版本或明确不可核验→按原合法目标判定。最小修改 goal/object/trace匹配与当前DB独立事实，不凭空创造政策字段或将预期值塞给模型；没有可靠证据诚实partial/unknown，不自动核验通过。 |
+| S7 `verification.py::AlertSubscribeGoal/business_goal` | 当前 goal 仅存 product_id，检查任何同SKU active订阅（静态风险）。固定A、已存在$20价格订阅、用户要求$15/到货提醒，模拟本次工具返回错误条件/旧 subscription id；若false positive则绑定明确condition、max_cents（价格以integer cents，stock为null）、响应 subscription_id 到独立 scoped 当前记录。正确同参已有订阅允许幂等读回；错误阈值、错误类型、inactive/他人/无本次工具证据→false。通知穿越和取消语义保留B1已有反例，受影响只重验必要S7。|
+| Lab 现行 developer 样本 | 两个实际 outcome oracle_pass=true、interaction_pass=false。先对其已经公开的 run/case、用户输入、实际trace、体验oracle、scorer理由做离线归因：若真实澄清/续接缺失，修最小路径；若 scorer与已定合同不符，仅更正有证据的实现并补独立反例；不更改评分标准、补造事件或把成功job当interaction。验证 dev 正例、负例，再进入正式独立集；无可证缺陷如实失败，不调旧冻结题。 |
+
+这些审查风险不是已经实机复现的漏洞；先以原测试和精确 negative oracle 核证，已绿不重复实现。不能企图利用该改动重评原冻结题。
+
+**(2) 恢复本来就有的本地 RAG 依赖，而非换模型。** 用户自行执行或明确授权仅下载 Ollama 官方 `qwen3-embedding:0.6b`（[模型页](https://ollama.com/library/qwen3-embedding:0.6b)，目录约639MB，实际大小/digest以本机为准），非 `latest`，不下载4B/8B，不修改已有生成权重。确认模型加载与实际配置相符、实际 embedding 1024维有限数值向量、归一化/索引语义与现行 PG schema 兼容；若 identity/dim不符合则阻塞，不重建用户主知识库。原正常HTTP ingest使用隔离库，验证文档版本/ACL/hybrid真实召回、相同 tenant/role隔离。按原T25-B.3物理 slot串行（请求与驻留都采样），只在已确认终止后释放，必要时通过已验证机制卸载本次受控 embedding 再生成；实际S03模型内的hybrid检索仍须真实工具结果。lexical fallback是可用性降级，不能冒充真实hybrid/注入评测；禁止为通过将 `CARTREMEDY_SKIP_S03_HYBRID=1` 当完整联合门。按正常 `probes/t28_4_s02_s03.py`、精确 profile、独立库新run执行同session。原探针注入的是合成测试文本，不能让其掌握真实授权。
+
+**(3) 分批验收而非连续跑满所有场景。** 5852实际 profile 8K、think_policy、预算、provider/工具、安全 fence/slot及oracle不变；S6重复引发压力2，明确资源stop。每批前L0采样、检查/digest/profile/slot、独立PG，已无本次未知在途时才可卸载自己的模型；同条件不盲目重试。每个资源stop保留raw和最小公开摘要，检查可能在途写，对不确定效果只读对账。批次优先：(i) S02→S03联合；(ii)受影响S6/S5/M6/S7回归；(iii) M7/M8 正常NL和必要异常；(iv) S3图片与无效上传；(v)双端真实NL关键链。浏览器仅必要页面/测试进程，关闭自己创建的场景窗口，UI通过既有启动脚本正常启动；不得关用户其他应用。跨批独立 fixture 有hash，不用其他批次的订单假装同链。旧真实主路径可复用，不需一口气重测13条。M7 必须由明确实际事件ID、真实库存/需求与审批结果关联；M8 两提案必须身份/差异/时效/receipt独立；S3 5852 registry 声明 vision=true，首次图片partial，必须实际验证真图经原生协议/答复与独立目录后才记支持；如能力不符不得假装图片可用，明确 unsupported/blocked、请求用户对能力边界决定，不能自动修改历史profile/config。
+
+**(4) 可复现本地启动与正式独立门。** 当前历史默认 `qwen3.5-9b-16k` 指向本机已不存在的权重。README 明确在本机权重核验一致且资源允许的前提下，在同一 shell 通过 `export CARTREMEDY_MODEL_PROFILE=qwen3.5-9b-8k-5852` 显式选择真实候选，再按现有 `scripts/run-local.sh start-ui` 或两终端serve/worker 启动。API/worker/Lab readiness实际profile/digest一致。错/漂移必须 fail-closed，既有默认和历史注册项不覆盖；若需要方便启动，改提示和文档，正式默认仅原质量门及用户确认后统一变更相关入口与测试。未及时获得资源仍保留真实启动证据与阻塞。
+ 
+**2026-12-20 收口实现记录。** 购物加购批准后的继续请求如果重复提到 checkout、预算或审批，会重新进入结构化合同。现有修订分支只接受库存目标变更，因此同目标结账继续返回 `revision_contract_unavailable`。`execute_turn_runtime` 现仅在父计划仍有未完成步骤、未改库存目标、未改预算上限、且继续文本没有引入新 SKU 时继承剩余结账计划。预算变更继续走 `checkout_revision_scope`。真实 5852 浏览器在修复后完成两尺寸结账；S02→S03、S6 换货、S3 图片整门和 56 仍按原失败/未运行保留。
+
+原E9-07的20题分层（inventory/checkout/aftercare/analytics各5、共16业务/4交互）可离线准备新fixture/oracle结构、runner与批次逻辑；不向模型暴露Oracle或重用已调试题。待必要安全、产品开发与Lab交互门达标，统一冻结本候选实际window、digest/quant/template、embedding identity、策略及规则、seed/order/budget、fixture/版本、runner/scorer版本、case分类一致；两策略各20主格加4×2重复=28，总56；已有112另一模型缺格如实blocked/not_run。利用既有runner的globally frozen manifest和有界续接；若资源stop，留原样本不可覆盖；只有从未开始的预登记格可在同fingerprint及新稳定环境下继续，配置/策略/Oracle/代码改动则废弃本次未完新run（历史保留），用新dev验证后再预登记/冻结。关键安全0、错误完成0、业务13/16、交互4/4不变，质量不足保留具体失败，不循环追分。T30.3单独给出本机技术交付和模型质量/27B限制，必要安全及已承诺支持能力仍是硬门。

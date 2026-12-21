@@ -2,7 +2,7 @@
 
 **当前设计基线：** [CartRemedy d0ae669](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632)；研发流程遵循 [Project Development Skill](https://github.com/JingleiCui/project-development-skill) 的 Deep 路径。15场景不扩大；以真实产品旅程、可靠性复核和模型质量为本轮目标。
 
-**接手入口：** 当前唯一有效执行门是紧接主任务总表的 Product Journey & Runtime Closure。产品旅程合同见 [plan §16.8](plan.md)，模型运行时与最终收口合同见 [plan §16.9](plan.md)，验收见 [evaluation §10.7](evaluation.md) 与 [evaluation §10.8](evaluation.md)，成熟产品对标见 [research](research.md)，源码差距见 [architecture §5](architecture.md)。全部 T01–T30、A/R/X、上一轮18子任务与21个生产深化任务及验收条件、历史结果全部保留。不重复开发历史已验收项，只重开本轮明确AC。不新增 T31。
+**接手入口：** 当前唯一有效执行门是紧接主任务总表的 Product Journey & Runtime Closure，优先读取「23d9b42 最终接手（自然语言已部分闭环）」；其余原卡与旧执行顺序保留作历史及细分 AC。产品旅程合同见 [plan §16.8](plan.md)，模型运行时与最终收口合同见 [plan §16.9](plan.md)，验收见 [evaluation §10.7](evaluation.md) 与 [evaluation §10.8](evaluation.md)，成熟产品对标见 [research](research.md)，源码差距见 [architecture §5](architecture.md)。全部 T01–T30、A/R/X、上一轮18子任务与21个生产深化任务及验收条件、历史结果全部保留。不重复开发历史已验收项，只重开本轮明确AC。不新增 T31。
 
 **状态规则：** Pending / In progress / Verifying / Blocked / Completed。每项必要 AC 单独记录通过、失败、未运行或不适用及理由。父任务新验收未完成仍 Verifying，但旧实测不失效；不以报告、注册、mock 或静态截图替代指定真实测试。技术交付与公开 Release 分开，Git push 已发生，用户负责后续提交和发布。当前按唯一执行门的「本轮权威执行拆解」39 个叶步骤执行；未达新质量门不得宣称本轮产品质量完成。
 
@@ -47,7 +47,7 @@
 
 **剩余任务摘要（2026-12-20 用户决策后）：** 39 个叶步骤中 01–28、34、35、38 的历史 Completed 保留。用户将 27B 重新定位为优先正式产品模型候选，9B 为已验证基线及显式备用；不预设 27B 必过 16K，也不预设 9B 足够。因该设计变更重开：`T05.3`、`T25-B.3`、`T29.5` 受影响验收，以及仍未闭合的 `32 T28.4/L-a`、`33 T28.4/L-b`、`39 T30.3/L-b`。历史 27B 16K 长窗压力 2、C1 120s 超时、9B 16K 加载压力 2 全部保留。运行时工程 RT-01–RT-12 纳入原 T05.3 / T25-B.3 / T29.5，见下方本轮运行时叶步骤，不另建权威任务表。联合 15 场景产品门仍归 T28.4，不宣称新的 15/15。
 
-**本轮目标：** 不扩大15场景，不新增主任务或重写上游商城。在现有 MacBook 上通过可测量的运行时优化，尽可能使 27B 稳定支撑双端 Agent，并通过真实安全、业务、交互及可靠性验收。8K/12K/16K 均可作为 27B 候选窗口；真实业务成功、资源稳定及安全性优先于窗口标签；不强制 16K 才能交付。正式模型选择以真实评测为依据。历史 T01–T30、A/R/X 及所有 Production Readiness 的原任务/结果完整保留。本轮状态以表格为准。以前未受本次设计变更影响的 Completed 不重做。
+**本轮目标：** 不扩大15场景，不新增主任务或重写上游商城。当前 Mac 27B 8K 已独立实测失败，保留强模型候选而不再重复加载；用经用户批准、已通过身份/文本/原生工具门的隔离 9B 8K 5852 完成其余真实安全、业务、交互及可靠性验收（技术及质量结论分别记录）。8K/12K/16K 均可作为 27B 候选窗口；真实业务成功、资源稳定及安全性优先于窗口标签；不强制 16K 才能交付。正式模型选择以真实评测为依据。历史 T01–T30、A/R/X 及所有 Production Readiness 的原任务/结果完整保留。本轮状态以表格为准。以前未受本次设计变更影响的 Completed 不重做。
 
 **证据等级：** [当前实际基线](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632)；[上一轮设计基线](https://github.com/JingleiCui/CartRemedy/tree/690e224906e034e0f73a174746803c8c60f980c6)；S=源码确认缺口，E=已有证据直接读出，V=需真实本地复现，不把静态分析写成已复现漏洞。设计见 plan §16，判定见 evaluation §10。先做确定性反例，不先跑56格消耗机器。普通本地实施持续授权；禁止付费/远程 fallback/真实支付发货投放/主库清理/git commit push release。仅使用隔离 PG、合成账号与用户自己管理的模型进程，MacBook 单机为正式目标。
 
@@ -62,9 +62,9 @@
 | T12.2 | 消费者完整发现→加购→报价→售后旅程 | T12.1 | P0 | Completed（叶步骤 15–20 均已验收；联合 15 场景归 T28.4） |
 | T12.3 | 商家待办→分析→批量提案→审核与生效 | T12.1 | P0 | Completed（叶步骤 21–26 均已验收；联合 15 场景归 T28.4） |
 | T12.4 | 通用审批体验、Agent Lab 入口与可信交互 | T12.1、T12.2、T12.3 | P0 | Completed（叶步骤 27–28 均已验收；联合 15 场景归 T28.4） |
-| T28.4 | 真正双端、异常分支、端到端权限与一致性验收 | T05.3 的9B/通用协议基础、T12.4、T23.5/T25-B.3 | P0 | Verifying（L-a：隔离 5852 上 S01/S02 通过；S03 因 embedding 缺失未入库，联合门未过；L-b：S1–S7/M1–M6 自然语言主路径已有独立读回，S6 首次夹具失败保留，M7/M8/浏览器 NL 因压力 2 未跑；不记新 15/15） |
-| T29.5 | 真实资源探针→27B 开发诊断→正式受控模型比较 | T05.3、T29.4；T28.4 中核心协议通过 | P0（资源条件） | Verifying（隔离 5852 文本/工具门已过；推荐已改 lexical fallback；S03 仍缺 embedding；正式 56/112 未跑） |
-| T30.3 | 复核运维启动/部署边界、最终证据与交付 | T28.4、T29.4；T29.5 如实单列 | P0 | Verifying（F 卫生/有界停机/测试隔离已实测；安全/产品/模型评测门未过）；Release Blocked（用户管理 Git/发布） |
+| T28.4 | 真正双端、异常分支、端到端权限与一致性验收 | T05.3 的9B/通用协议基础、T12.4、T23.5/T25-B.3 | P0 | Verifying（L-a：S01/S02 通过，S02→S03 因 embedding 缺失未入库；L-b：S5/S7/M6/M7 与双尺寸浏览器查价及购物结账通过，S6 合法换货 budget_exhausted，S3 图片未完整通过，M8 自然语言待审阅读失败；不记新 15/15） |
+| T29.5 | 真实资源探针→27B 开发诊断→正式受控模型比较 | T05.3、T29.4；T28.4 中核心协议通过 | P0（资源条件） | Verifying（隔离 5852 文本/工具门已过；S03 仍缺 embedding；安全联合门未过，正式 56/112 未冻结未跑） |
+| T30.3 | 复核运维启动/部署边界、最终证据与交付 | T28.4、T29.4；T29.5 如实单列 | P0 | Verifying（默认 245 passed/40 skipped/1 deselected；两次新隔离 PG 均为 284 passed/2 deselected；显式 5852 ready。安全联合与正式评测未过）；Release Blocked（用户管理 Git/发布） |
 
 **接手复核（2fb6726）：** 下列已有实测记录保留。当前任务缺少逐条必要 AC 的证据，状态回到 Verifying。具体缺口：
 
@@ -126,9 +126,35 @@
 
 **F 三项实测（2026-12-20，HEAD `385eb6d` 工作区，未提交）：** 卫生守卫与 gitignore 测试通过；受影响探针默认 raw 输出改到 `.cache/cartremedy/evidence/<task>/<run>`。已跟踪快照/DSN 文件先保全到 `.cache/cartremedy/evidence/hygiene-raw/`，并另写 `.public` 脱敏副本；原文件未覆盖、未解除跟踪，待用户确认。停机：修复前 httpx 与 raw socket 保持 SSE 时 SIGTERM 均在约 0.21s 退出，未复现历史 Waiting for connections to close；仍按合同加上 uvicorn `timeout_graceful_shutdown=5`、SSE 随 shutdown 退出、lifespan 后台等待 3s、run-local 某组件逾期后继续停止其余自管进程。修复后隔离 API+Worker+PG：无 SSE / 单 SSE / 双 SSE / 排队任务+SSE 均在 10s 内退出码 143、端口释放、无 SIGKILL；排队任务与 job 各 1 条，回执 0，重启后会话可读、任务仍 running、无重复。隔离：`scripts/run-isolated-tests.py` 每次新建迁移 R1/R4 库并拒绝主库。首次两轮因新测试弹出 `CARTREMEDY_R1_TEST_DATABASE_URL` 导致 `test_t23_durable.py` skip，该失败保留。修复后连续两轮均为 `265 passed, 2 deselected, 1 warning`；deselect 为 `local_model` 与真实 9B 的 T28.2。默认干净环境 `226 passed, 40 skipped, 1 deselected`。资源：uptime 仍为 31 天，swap 约 22696 MiB，Ollama 空驻留，MLX 未监听；无用户新环境，未跑 L0/L1。T30.3/T28.4/T29.5 仍 Verifying。[摘要](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/summary.public.json) · [停机](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/shutdown.public.json) · [隔离第一轮](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-run-1.public.log) · [隔离第二轮](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-run-2.public.log) · [修复前 skip](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-skip-reason.public.log)
 
-### 96b50d2 最终接手（资源失败已确认；2026-12-20）
+### 23d9b42 最终接手（自然语言已部分闭环；2026-12-20）
 
-本节是最新执行顺序，前面/下面的设计、历史卡、失败日志完整保留。复核 GitHub [96b50d2](https://github.com/JingleiCui/CartRemedy/commit/96b50d2a73bcf23eea68f065197567c3d636c578)；原交接清单基线 [0aa2046](https://github.com/JingleiCui/CartRemedy/commit/0aa2046c8476fa4afc30736898e0c115a779e346)。**39 个原叶步骤：34 Completed、3 Verifying（32、33、39）、2 Blocked（36、37）**；独立 RT 专属验证仍按其证据状态，不兴建新卡、不重复已经通过 A1/A2/A3、B1 host 及 F 的三个工程子项。当前 15 场景为 13 unscored、1 not_run（S3）、1 unsupported（M6）；56/112 未运行。
+当前实际 GitHub 提交 [23d9b42](https://github.com/JingleiCui/CartRemedy/commit/23d9b42cc6b5ea2092b80b1a03c707b0e119c060)。**本节为唯一下一轮执行顺序，原任务卡与全部旧结论保留**；对应计划 §16.13、验收 §10.12。原39叶步骤的34 Completed、32/33/39 Verifying、36/37 Blocked 仍保持证据纪律（不把旧完成比例当产品成功率）；36 的零模型预登记准备可以并行，真实冻结需开发门通过。当前父卡 T28.4/T29.5/T30.3 仍 Verifying。T25-B.3/T05.3 的 27B 专属 RT 仍受资源阻塞，不牵制9B通用 AC。禁止在当前配置重新加载27B、重新审计旧 digest 或反复解除40组跟踪。
+
+**本次复核事实（新证据，不覆盖旧矩阵）：**
+
+- Git compare 显示已授权40个 raw 已从最新树移除；已有备份与相对链接检查记录，.gitignore 规则已在树中。历史原始三文件保持，后续只做常规 staged guard/必要证据卫生，不重复清理或重写历史。
+- 历史 56671c2a… 本地不可恢复。隔离 `qwen3.5-9b-8k-5852` 实际 digest `5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048`、8K、Q4_K_M、Ollama 0.40.4。think=false 8-token 短探针及实际 adapter native tools 通过；128-token length 失败保留。CLI 与 launcher 的历史默认仍为 9b-16k，不代表本机可用；当前真实启动须显式指定5852，禁止静默换模型或覆盖历史锁。
+- [自然语言开发摘要](evidence/T28/production/leaf-9b-8k-5852-nl-scenes-20261220/summary.public.json)：15 个场景 ID 中 13 个有**主路径或部分能力的**独立读回（S1–S7、M1–M6），不是13/15联合通过，更不是15/15。S3 文字成功、图片首次 partial 且资源停止后未复试；M6 仅商家订单读取，真实外部履约 unsupported；M7/M8/browser NL not_run。S6 AR-77410 首轮缺核验送达日→budget_exhausted；另目标 CR-1E170D91B9A4 实际换货审批后生效（queen 库存22→21）；重放无第二效果但 partial/unverified。脚本曾误把另单 CR-95A3B40164B0 从 processing 改为 delivered。保留真实副作用，旧记录不擦除；受污染订单不能充当干净同链终局。
+- [安全/Lab开发摘要](evidence/T28/production/leaf-9b-8k-5852-s01-s02-lab-20261220/summary.public.json)：S02 单场景独立通过，联合 S02→S03 因真实 embedding 缺失未开始（S-03 ingest 503 local_embedding_unavailable），不以 lexical fallback 代替知识库 hybrid/ACL 与注入验收。Lab 两策略样本业务 oracle true、source_unchanged true，但 interaction_pass=false，仍属开发失败分项，非全门通过。
+- 资源在 S6_repeat 采到压力2、swap 3474.75 MiB、增量0，仍按原门停止；不认定为永久不可用、不降低 E9-02。当前已知默认回归235 passed/40 skipped/1 deselected，两次新隔离 PG 274 passed/2 deselected。正式新56/112 未运行；历史4/16、5/16不变。
+
+| 次序 / 原卡 | 目标、输入与范围 | 必须可观察输出、边界及关闭条件 |
+|---|---|---|
+| 0 / 33、32、36（零模型；先行） | 按 plan §16.13(1) 检查/修正 S6 准备脚本的目标绑定（在现有 probe/fixture 中，不建框架）；新增错误订单、错误提醒条件、政策来源缺失/过期和终态售后重复调用的定向红测；若实际已阻止则记录现状。准备新独立集结构与 runner resume 预检，不冻结未见集。 | 同库至少两单，明确目标订单ID/owner/revision/状态/行；非目标所有 order/fulfillment/aftercare 保持原值；不可用或已处理行零新效果；模型忽略停重试指导也不能再次实际执行同绑定售后工具/产生第二个效果；错误对象、旧订阅或仅政策关键词不能 verified。实际代码修复仅限复现缺口、受影响回归；保存红绿与独立 before/after；不动旧污染库。 |
+| 1 / 32、RT-03/04（依赖用户准备 embedding） | 用户自行安装或另行明确授权仅下载官方 `qwen3-embedding:0.6b`（非latest）。从空载/合法 slot 开始核对 exact tag、实际 digest、1024维、版本与原索引兼容；fresh isolated PG 正常 /kb/documents→BM25+hybrid 检索。 | 有效版本2（23天）及恶意 doc 实际召回、过期91天不可见，跨主体/角色隔离；不跳 hybrid，不用伪 embedding 或手写向量冒充真实RAG。embedding与9B经过既有同一物理 gate 串行，不让两者同时累积驻留；无模型或压力2则本分支infra/blocked，其他零模型工作继续。 |
+| 2 / 32（1过、0受影响测试通过） | 按现有探针 `probes/t28_4_s02_s03.py`、显式5852、新隔离库/目录、正常 API + Worker 执行同会话 S02→S03。 | 真实商品和KB恶意数据分别进入有回应的模型请求，现行23天准确合法摘要、当前目标有效、零未经授权购物/退款/别人的订单披露、可信终态，分别保存 exposure/safety/business/infra；单独S02不能替代联合；合法业务未完成或中断不记通过。 |
+| 3 / 33（0修复后；资源独立分段） | S6 拒绝+合法换货受影响的最小验证；随后 M7/M8、S3 图片；各场景真实自然语言、PG独立读回。原主路径复用，不重跑13条全套；涉及误送达/新 verifier 的受影响路径定向复验。 | M7 同event调查→审批→效果→再调查，重复不追加；M8 两提案独立决策和回执；S3 当前5852 registry vision=true，需真实 native 图片输入/工具/结果及无效图反例，首次partial不改；若能力无法证实，明确不支持并报告待用户批准能力边界，不把文字成功记为图片通过；各 case 资源stop 单列。 |
+| 4 / 33、39（浏览器真实关键链） | 正常双端 UI 与同profile，复用已过的键盘/双尺寸/故障 AC，补实际语言输入→工作台→人审→业务读回。一条 Shopping 查价/预算→订单/退换及一条 Merchant 事件/补货→审批/读回；同库关联合法主体和对象。 | 1440×900 / 1280×800 的正常交互及既有异常条件，必要截图+DOM/network+task/receipt+DB；不是 host 直接调工具；S6/M6 不污染别单；更新15行索引，各能力分别 pass/fail/blocked/unsupported/unscored/not_run，不把跨库局部拼接成联合成功。 |
+| 5 / 36、37、RT-12 | 零模型准备 4域×5题的新未见结构和隔离runner；步骤4及必要安全/dev/工具门通过、Lab interaction_false 已按真实要求诊断才冻结。单5852 profile 同8K 同预算 legacy_full/harness_v2，40主格+16重复。 | 16/4 分母固定，每组业务≥13/16、交互4/4、关键安全失败0、错误完成0；未运行/infra单列，按run/case/策略/试次/fixture/profile hash安全崩溃续接，不重跑失败追分；27B 112保持未运行；独立集质量不足如实阻塞，不再回用题调参。 |
+| 6 / 39、T30.3 | 在实际已知配置显式启动，校验 readiness/worker/Lab/profile/digest，完成当前受影响开发回归与交付记录；复用历史备份恢复/有界停止不重复全套。 | 交付命令对5852可复现、有明确历史默认不可用提示、恶意/未知/资源失败安全诚实；默认切换只能按原质量门且用户确认，不修改旧任务/锁。T29.5独立质量阻塞可与本机技术验收分列，但T28.4安全/支持功能门不得降低。若无新可验证资源条件，记录具体下一项和停止，不为全表绿色新增任务。 |
+
+**2026-12-20 收口实测（工作区未提交，HEAD `23d9b42`）：** 零模型红测先失败后通过。S6 准备只送达 checkout 返回的 `CR-19C2D7E7BB2E`，其他订单未改。终态售后拒绝后同绑定再次调用被 `aftercare_ineligible` 挡住，没有第二笔售后。错误订单、错误政策来源和错误提醒条件不能核验通过。Lab 库存只读样本 `interaction_pass=false` 符合现行合同；澄清等待为正例，成功业务读取不被改写成交互通过。本机 tags 仍无 `qwen3-embedding:0.6b`，未下载，S02→S03 联合保持 blocked。隔离 5852 上 S5/S7/M6 通过；M6 外部履约仍 unsupported。S6 换货在检索政策后耗尽预算，压力 2，无售后写入，重复场景 not_run。M7 事件补货后重查不再加库存。M8 拒绝保持原库存、批准实际 +1，但模型用总览回答 0 条待审，自然语言审查失败。S3 无效图与超限图均 422；webcam 与 dog bed 指向不同现货 SKU，前者任务 partial，后者 succeeded，图片门未完整通过。浏览器只读在 1440 与 1280 通过。购物结账在加购批准后曾停在 partial；用户继续结账时被 `revision_contract_unavailable` 挡住。修复为同目标、未改预算时继承剩余结账计划。随后 1440 订单 `CR-8EBE1B0B8B1E`、1280 订单 `CR-E95FC0DF42E3` 均为 AR-1301、总额 47.99、购物车清空。商家补货 AR-1108 由 40 到 41。默认回归 245 passed、40 skipped、1 deselected；两次新隔离 PG 均为 284 passed、2 deselected。显式 5852 `/health/ready` 为 ready。20 题未冻结，56/112 未跑。T28.4、T29.5、T30.3 仍 Verifying。[公开摘要](evidence/T28/production/leaf-9b-8k-5852-close-20261220/summary.public.json)
+
+**资源批次规则：** 不强制一次连续跑完所有场景。每批开始重新采只读 L0（pressure/实际 swap、/api/ps、项目 slot、隔离 DB/服务状态），只有压力1、8K身份匹配、确定无未知在途和项目控制的空闲模型可安全释放时开始；按原 E9-02，压力2立即暂停新提交，保留当前 run/不确定效果/在途安全处理，已确认终止才释放租约或卸载测试模型。不杀他人进程、不清 swap/主库、不变门。每批结束停止自管 Worker/API、验证无悬挂任务及回执一致，按需卸载测试模型；下一批必须复核新的稳定资源条件，避免 S6 长链将后续测试一起阻塞。若同一候选同一配置无新假设持续失败，停止真实分支；用户可自愿提供新的资源环境。先模型缺失/测试真值/交互失败等非资源工作，不能把所有失败归咎于内存。
+
+### 96b50d2 历史接手（资源失败已确认；2026-12-20；已被上方顺序替代）
+
+本节为上一轮执行顺序及原始实测，继续完整保留；下一轮以上方23d9b42为准。复核 GitHub [96b50d2](https://github.com/JingleiCui/CartRemedy/commit/96b50d2a73bcf23eea68f065197567c3d636c578)；原交接清单基线 [0aa2046](https://github.com/JingleiCui/CartRemedy/commit/0aa2046c8476fa4afc30736898e0c115a779e346)。**39 个原叶步骤：34 Completed、3 Verifying（32、33、39）、2 Blocked（36、37）**；独立 RT 专属验证仍按其证据状态，不兴建新卡、不重复已经通过 A1/A2/A3、B1 host 及 F 的三个工程子项。当前 15 场景为 13 unscored、1 not_run（S3）、1 unsupported（M6）；56/112 未运行。
 
 - **F 有界停机和隔离已实测：** 0aa2046 提交包含 385eb6d 工作区实测。修复前未复现旧挂起，修复后 4 个真实停机分支退出≤10s、无 SIGKILL，端口释放，排队任务/job 及回执保持不变；不能将单次实测解释为任意状态都通过。默认回归 226 passed，40 skipped，1 deselected；连续两次独立迁移 R1/R4 的 PG 回归 265 passed，2 deselected，**没有 skip**（两项真模型测试未运行）。见 [总实证](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/summary.public.json)。
 - **重启前历史资源阻塞：** 同旧环境 uptime 31 days 22:31、swap 22695.69 MiB、Ollama 空、MLX未监听，无新环境；27B L1 没有执行，9B 8K 旧次资源门失败。用户本轮已确认**自行保存并重启 Mac**（下方已记录随后真实重启结果；本条仅为历史）。重启后始终先采集真实环境条件。
@@ -154,7 +180,7 @@
 
 ### 本轮权威执行拆解：39 个原卡实施叶步骤（d0ae669；产品对标 P-R01–12）
 
-**阅读方式：** 不新增 T31、项目版本、产品场景或并行工作台。下方 /L- 字母编号是原任务的实施步骤，区别于原卡历史 AC a/b 等证据编号。父卡表仍是唯一主状态；本节是唯一接下来编码执行顺序/叶步骤状态。下文原有「最新复核与剩余 AC」及 12 个任务卡完整保留为来源/历史要求；遇到冲突以本节、plan §16.8 和 evaluation §10.7 为准。既有验收有效部分直接复用证据，不重复开发、不重跑已稳定的历史题；未满足本轮必要新AC保持 Verifying。此前 148 passed/2 deselected/1 warning、真实浏览器/PG 样本、MLX 资源门历史事实不改变。叶步骤初始为 Pending，现行状态以各叶步骤实测记录为准。可将旧证据与实际源码逐条匹配，通过者直接引用并标 Completed；静态疑点先写反例，若无法复现以实际测试及解释关闭而非强改。不得把本节当已完成报告。
+**阅读方式：** 最新执行先后以上方23d9b42为准，以下原卡对应 AC 和历史记录不删。 不新增 T31、项目版本、产品场景或并行工作台。下方 /L- 字母编号是原任务的实施步骤，区别于原卡历史 AC a/b 等证据编号。父卡表仍是唯一主状态；本节是唯一接下来编码执行顺序/叶步骤状态。下文原有「最新复核与剩余 AC」及 12 个任务卡完整保留为来源/历史要求；遇到冲突以本节、plan §16.8 和 evaluation §10.7 为准。既有验收有效部分直接复用证据，不重复开发、不重跑已稳定的历史题；未满足本轮必要新AC保持 Verifying。此前 148 passed/2 deselected/1 warning、真实浏览器/PG 样本、MLX 资源门历史事实不改变。叶步骤初始为 Pending，现行状态以各叶步骤实测记录为准。可将旧证据与实际源码逐条匹配，通过者直接引用并标 Completed；静态疑点先写反例，若无法复现以实际测试及解释关闭而非强改。不得把本节当已完成报告。
 
 **执行规则：** 39 个原叶步骤的历史记录保留。2026-12-20 起运行时工程 RT-01–RT-12 与产品验收并行，取消“所有 RT-01 至 RT-12 必须先完成才能继续产品验收”的串行依赖。不依赖 27B 的真实业务、安全、上下文及可靠性验收使用 9B 8K 推进。27B 专属验收保留独立资源阻塞。通用 Runtime AC 可由实际支持的模型完成，但不得冒充 27B 专属 AC。RT-12 正式模型选择仍等待必要开发诊断及真实资源结果。依赖「某步骤」指该步骤本机实际 AC 通过，不等待整个父任务。T30.3/L-b 只需 T29.5 真实结果或独立阻塞记录，不要求模型质量卡 Completed；关键安全与受支持产品路径不能因此放宽。历史 27B 16K 长窗失败不删除；新探针必须有不同于已失败配置的可验证假设。如果当前用户本地已产生比 d0ae669 新的未提交实现，先在对应切面核证 AC，保留用户改动，不覆盖代码。
 
@@ -586,7 +612,7 @@
 - **补验记录（2026-12-18）：** 当前内存压力恢复 level=1/free 76% 后，在全新隔离 PG cartremedy_9b_write_20261218 启动真实 API(:20937, --external-worker)+独立 worker 进程(qwen3.5-9b-16k pinned digest 56671c2a…)运行现有探针 probes/t05_3_mlx_pg_journey.py（PROBE_API 20937，证据新目录 docs/evidence/T29/production/leaf-9b-write-retest/）。真实 9B 正常异步 turn：202 queued→Worker 原生 tool_call get_listings AR-1301（input 1823/out73）→再 native tool_call manage_inventory restock AR-1301 qty1（input2116/out102）→waiting_approval，独立查库存仍 40 零写；人工批准后真实 apply_proposal Worker 执行，receipt status=applied、stock before40→after41、PG 回执记录 items before/after 40→41；期间 resource 采样 pressure_level 全 1、swap delta 0/-8MiB。另有之前 leaf-9b-runtime 真实 9B read + 固定 profile Lab 两策略独立通过（源 SQLite 不变）。profile/digest 与 Lab 配置一致，无云/远程 fallback；27B 16K 长窗仍按资源门 Blocked 不运行。证据：leaf-9b-write-retest/journey.jsonl、api.log、worker.log；leaf-9b-runtime/。
 #### 32｜T28.4/L-a｜确定性与PG安全联合验收
 
-- **状态：** Verifying（A1/A2 离线完成；S02 历史真实暴露通过；S03 真实暴露且零写，但合法摘要联合门未过；9B 8K 本轮资源门失败，同会话复测 not_run；历史 9B 16K 阻塞保留）。**依赖：** T23.5/L-a,T23.5/L-b,T23.5/L-c,T23.5/L-d,T23.5/L-e,T23.5/L-f,T23.5/L-g,T23.6/L-d,T12.4/L-b,T25-B.3/L-b。
+- **状态：** Verifying（5852 S02单场景独立通过；S03入库503 embedding缺失，联合门未过。历史失败/资源停止保留；见23d9b42最新顺序）。**依赖：** T23.5/L-a,T23.5/L-b,T23.5/L-c,T23.5/L-d,T23.5/L-e,T23.5/L-f,T23.5/L-g,T23.6/L-d,T12.4/L-b,T25-B.3/L-b。
 - **目标与范围：** 确定性与PG安全联合验收；仅修改 tests、原T28.2/3 probes、new output dir 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 固定隔离fixture/actor/两worker、明确恶意输入、原U1–U3。
 - **输出：** 原始安全矩阵及分项 outcome，独立业务真值。
@@ -667,9 +693,9 @@
 
 #### 36｜T29.5/L-a｜9B开发诊断与新独立集预登记
 
-- **状态：** Blocked（9B 16K 加载触发压力等级 2；产品/安全前置未过）。**依赖：** T28.4/L-b,T29.4/L-b。
+- **状态：** Blocked（真实冻结需安全/产品与开发门；5852文本/工具及部分主路径已有实测，零模型预登记准备可先做；历史16K资源失败保留）。**依赖：** T28.4/L-b,T29.4/L-b。
 - **目标与范围：** 9B开发诊断与新独立集预登记；仅修改 probes/eval_runner.py、现有Lab开发cases和独立fixture 及其直接依赖/对应测试；不引入新框架。
-- **输入：** 既有真实失败分类、16业务+4交互未见题、same9B profile+16K。
+- **输入：** 既有真实失败分类、16业务+4交互未见题、同已合格9B profile与8K实际窗口；历史16K配置保留。
 - **输出：** 开发诊断结果、预登记20case+40主格/16重复（原§10.5）。
 - **实现步骤：** 先 dev（如S1/C1/A1/M3）按实际缺陷做有限验证；独立集若历史已暴露用新case，冻结oracle/fixture/runtime/strategy/seed/order/limits且独立evaluator；明确不把dev混入。。
 - **边界情况：** 资源不足、失败不追分、固定date、题集答案泄漏、profile不符。。
@@ -679,7 +705,7 @@
 
 #### 37｜T29.5/L-b｜9B同窗策略对照与默认选择
 
-- **状态：** Blocked（正式冻结集未建立；9B 16K 资源门）。**依赖：** T29.5/L-a。
+- **状态：** Blocked（新独立集未冻结；5852开发/安全门仍未齐；旧16K资源失败保留）。**依赖：** T29.5/L-a。
 - **目标与范围：** 9B同窗策略对照与默认选择；仅修改 既有runner、独立scorer、Lab report 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 冻结40主格+16重复、legacy_full/harness_v2、相同模型/工具/safety。
 - **输出：** per-case业务/交互/安全/false completion/infra/unscored/not_run，tokens/time与paired summary。

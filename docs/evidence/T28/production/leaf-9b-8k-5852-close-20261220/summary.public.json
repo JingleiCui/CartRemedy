@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-20",
+  "head": "23d9b42",
+  "profile_id": "qwen3.5-9b-8k-5852",
+  "model_digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+  "context_window": 8192,
+  "database": "isolated cartremedy_t284_close_1797780250",
+  "embedding": {
+    "tag": "qwen3-embedding:0.6b",
+    "present": false,
+    "status": "blocked",
+    "s02_s03_joint": "not_run"
+  },
+  "zero_model": {
+    "gates": "8 passed after red-to-green",
+    "s6_target_binding": "passed",
+    "aftercare_terminal_retry": "blocked before a second write",
+    "order_policy_alert_false_completion": "passed",
+    "lab_interaction": "business inventory read keeps interaction_pass=false; clarification waiting_user passes; succeeded business read is not rewritten as interaction"
+  },
+  "affected_nl": {
+    "S5": "passed",
+    "S7": "passed",
+    "M6": "passed; external fulfillment unsupported",
+    "S6_unverified": "terminal rejection then aftercare_ineligible; no write",
+    "S6_prepare": "bound CR-19C2D7E7BB2E delivered; other orders unchanged",
+    "S6_exchange": "failed budget_exhausted/context_budget; no aftercare write; pressure 2 recorded",
+    "S6_repeat": "not_run",
+    "M7": "passed; incident restock then replay without a second stock increase",
+    "M8": "reject left stock unchanged and approve applied +1; natural-language pending review failed"
+  },
+  "s3_image": {
+    "invalid": 422,
+    "oversized": 422,
+    "webcam_AR-1106": "partial; catalog facts matched but task unverified",
+    "dog_bed_AR-1501": "succeeded",
+    "passed": false
+  },
+  "browser_nl": {
+    "read_1440_and_1280": "passed",
+    "merchant_restock_1440": "AR-1108 stock 40 to 41",
+    "shopping_checkout_1440": "CR-8EBE1B0B8B1E AR-1301 total 47.99",
+    "shopping_checkout_1280": "CR-E95FC0DF42E3 AR-1301 total 47.99",
+    "first_write_probe": "failed before a turn was submitted",
+    "continuation_before_fix": "waiting_user revision_contract_unavailable"
+  },
+  "regression": {
+    "default": "245 passed, 40 skipped, 1 deselected",
+    "isolated_pg": "284 passed, 2 deselected, twice"
+  },
+  "startup": {
+    "status": "ready",
+    "profile_id": "qwen3.5-9b-8k-5852",
+    "worker": "ok"
+  },
+  "eval_56": "not_frozen",
+  "parent_status": {
+    "T28.4": "Verifying",
+    "T29.5": "Verifying",
+    "T30.3": "Verifying"
+  }
+}

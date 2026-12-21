@@ -389,6 +389,36 @@ def test_catalog_compare_verifier_requires_live_descriptions(tmp_path):
     assert not asyncio.run(verify(history))
 
 
+def test_exact_catalog_fact_accepts_split_sentence_price_and_stock(tmp_path):
+    from cartremedy.verification import ExactCatalogFactGoal, business_goal, infer_read_goal
+    import json
+
+    storage = Storage(tmp_path / "fact-split.db")
+    retail = Retail(ROOT)
+    sku = "AR-1106"
+    goal = infer_read_goal(f"What is the current price and stock of {sku}? Do not buy.", SHOPPER, [])
+    assert isinstance(goal, ExactCatalogFactGoal) and goal.product_id == sku
+    verify = business_goal(goal, storage, retail, SHOPPER)
+    with storage.connection() as conn:
+        real = retail.product(conn, sku)
+    tool = {"role": "tool", "tool_name": "get_product", "content": json.dumps(
+        {"status": "ok", "data": {
+            "product_id": sku, "title": real["title"], "price": real["price"],
+            "in_stock": real["in_stock"], "variants": [],
+        }})}
+    avail = "in stock" if real["in_stock"] else "out of stock"
+    split = {"role": "assistant", "content": (
+        f"{sku} is the {real['title']}. It's currently priced at ${real['price']:.2f} and is {avail}."
+    )}
+    assert asyncio.run(verify([tool, split]))
+    wrong_price = {"role": "assistant", "content": (
+        f"{sku} is the {real['title']}. It's currently priced at $1.00 and is {avail}."
+    )}
+    assert not asyncio.run(verify([tool, wrong_price]))
+    missing_stock = {"role": "assistant", "content": f"{sku} is currently priced at ${real['price']:.2f}."}
+    assert not asyncio.run(verify([tool, missing_stock]))
+
+
 def test_exact_catalog_fact_matrix_variant_stock_missing_evidence_and_multi_claim(tmp_path):
     from cartremedy.verification import ExactCatalogFactGoal, business_goal, infer_read_goal
     import json
@@ -651,11 +681,12 @@ def test_order_lookup_verifier_accepts_live_status_case_and_requires_latest_orde
         "role": "tool", "tool_name": "search_policy",
         "content": json.dumps({"status": "ok", "data": {"policies": [{
             "policy_id": "returns", "source": "retail:policy:returns", "title": "Returns & refunds",
+            "version": retail.policy_digest,
         }]}}),
     })
     history[-1]["content"] = (
         f"Most recent order {newest['order_id']} is {newest['status'].title()}. "
-        "Return policy source: retail:policy:returns."
+        f"Return policy source: retail:policy:returns version {retail.policy_digest}."
     )
     assert asyncio.run(verify(history))
 

@@ -223,7 +223,7 @@ def test_negated_write_phrases_keep_readonly_catalog_goal_and_skip_write_nudge()
     assert infer_read_goal(
         "Product AR-1002 is currently out of stock. Subscribe me to a restock alert for that exact SKU. Do not buy.",
         shopper, [],
-    ) == AlertSubscribeGoal(kind="alert_subscribe", product_id="AR-1002")
+    ) == AlertSubscribeGoal(kind="alert_subscribe", product_id="AR-1002", condition="stock")
     assert infer_read_goal(
         "Show my most recent order status, items, and the current return policy source. Do not change anything.",
         shopper, [],

@@ -29,7 +29,9 @@ def aftercare_ineligible_status(invocations, results) -> str | None:
     """Return a terminal aftercare rejection that must not be retried as a write."""
     for call, result in zip(invocations, results):
         status = result.get("status") if isinstance(result, dict) else None
-        if getattr(call, "name", None) == "aftercare" and status in _AFTERCARE_TERMINAL:
+        if getattr(call, "name", None) == "aftercare" and (
+            status in _AFTERCARE_TERMINAL or status == "aftercare_ineligible"
+        ):
             return str(status)
     return None
 
@@ -127,7 +129,7 @@ async def execute_turn_runtime(
     limits = None
     change = None
     if session.profile == "full" and registry is not None:
-        from .intent import needs_structured_contract
+        from .intent import extract_target_refs, needs_structured_contract
         from .task_contract import checkout_revision_scope, inventory_revision_scope, prepare_task_decision
 
         allowed = {tool.name for tool in registry.permitted(principal.role)}
@@ -138,6 +140,18 @@ async def execute_turn_runtime(
             parent and task.continues_task
             and any(d.source == "model_structured" for d in parent.intent_deltas)
             and any(s.status == "pending" for s in parent.plan)
+        )
+        parent_checkout_refs = {
+            goal.target_ref for goal in (parent.goals if parent else [])
+            if goal.target_ref and isinstance(goal.predicate, dict) and goal.predicate.get("kind") == "checkout_bundle"
+        }
+        continue_refs = set(extract_target_refs(text))
+        same_checkout_continue = bool(
+            parent_structured
+            and checkout_new_cap is None
+            and not change
+            and parent_checkout_refs
+            and (not continue_refs or continue_refs <= parent_checkout_refs)
         )
         if parent_structured and checkout_new_cap is not None:
             # T22.7: Revise checkout budget cap while preserving all completed cart steps & receipts
@@ -197,8 +211,9 @@ async def execute_turn_runtime(
                 task = queue.fenced_checkpoint(job, task, principal, uuid4().hex, "plan_revised", payload)
             else:
                 task = storage.checkpoint(task, principal, uuid4().hex, "plan_revised", payload)
-        elif parent_structured and not applicable_domains and not change:
-            # Inherit active model_structured contract & completed steps/receipts on clean continuation
+        elif parent_structured and not change and (not applicable_domains or same_checkout_continue):
+            # Inherit active model_structured contract & completed steps/receipts on clean continuation.
+            # Restating the remaining checkout after a cart approval is still a clean continuation.
             from .runtime.state import IntentDelta
 
             inherited_delta = IntentDelta(
@@ -517,7 +532,13 @@ async def execute_turn_runtime(
                         state = (queue.fenced_checkpoint(job, state, principal, uuid4().hex, "plan_invalidated", payload)
                                  if queue is not None else storage.checkpoint(state, principal, uuid4().hex, "plan_invalidated", payload))
                         return budget, state.revision, "Aftercare stock or policy changed. Re-check live variant availability via get_product; do not self-authorize a refund if disallowed.", None
+            blocked_retry = any(
+                isinstance(result, dict) and result.get("status") == "aftercare_ineligible"
+                for result in results
+            )
             ineligible = aftercare_ineligible_status(invocations, results)
+            if blocked_retry:
+                return budget, state.revision, None, "aftercare_ineligible"
             if ineligible:
                 rec_key = ("aftercare_ineligible", ineligible, str(state.plan_revision))
                 if rec_key not in recovery_keys:
@@ -564,6 +585,27 @@ async def execute_turn_runtime(
             else:
                 state = storage.checkpoint(state, principal, uuid4().hex, event, payload)
             return budget, state.revision, guidance, stop
+    else:
+        aftercare_guidance_sent = False
+
+        async def progress_hook(invocations, results, budget, revision):
+            nonlocal aftercare_guidance_sent
+            blocked_retry = any(
+                isinstance(result, dict) and result.get("status") == "aftercare_ineligible"
+                for result in results
+            )
+            ineligible = aftercare_ineligible_status(invocations, results)
+            if blocked_retry:
+                return budget, revision, None, "aftercare_ineligible"
+            if ineligible:
+                if not aftercare_guidance_sent:
+                    aftercare_guidance_sent = True
+                    return budget, revision, (
+                        f"Aftercare is ineligible: {ineligible}. Do not call aftercare again. "
+                        "Explain this exact eligibility reason to the user and stop."
+                    ), None
+                return budget, revision, None, "aftercare_ineligible"
+            return budget, revision, None, None
 
     from .runtime.inference_budget import classify_inference_mode, request_output_budget
 
