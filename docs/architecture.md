@@ -234,3 +234,7 @@ A1–A3 的联合评分、当前目标离线核验及 catalog Runner 接入有�
 **90d9e6c 驻留控制源码与零模型复现：** residency.py admit_embedding 在MLX未监听时允许9B剩余驻留；provider.py _execute_with_device_gate 的admission在heartbeat/try之前，embedding cleanup在slot release后。使用原AST及假provider/slot重现三个控制流缺陷（不代表Mac压力归因）；按原RT-03/04统一驻留/lease生命周期，详见plan §16.14(7)。最新246默认、两次fresh PG各285，联合仍resource_stop。
 
 **2026-12-21 本轮实现与实测差距。** `admit_embedding` 现会卸载空闲 9B；设备门在取得 slot 后启动 heartbeat，准入进入 try，embedding 清理先于释放 slot，未知准入隔离。`list_pending_approvals` 复用 scoped actionable 查询。worker 始终传入 query，shopping-aftercare 不再投影 checkout/set_cart_quantity。CatalogLookupGoal 要求请求的 price/in_stock；无 SKU 前言中的价格/库存只有在与已归属 SKU 事实一致时才不单独否决，SKU 行仍必须自带必填字段。C4 短探针证明驻留互斥；S6 本轮在 8K 内 stage 成功，但压力 2 停在审批前。正式 56 未跑。
+
+### 5.8 d066258 最新收口审查（2026-12-21）
+
+前述驻留互斥、slot释放、风险隔离、M8工具、S6投影、S3字段已修，C4/C5部分实测通过。S6最后首次资源停止时已在8K stage、4577<5888，未批准，零售后变化。当前未证Mac压力2具体来源；不得把新资源条件当作已验证。正式评测 runner 的实际新风险：run_frozen_manifest 在sample返回后才append、无started记录与资源门，aggregate_frozen_manifest缺显式安全/false_completion计数，run_isolated_case仅script非空就直接approve而不执行Lab已有脚本约束。原AST假provider模拟中断后[1,1]重复调用，安全/错误完成字段缺失；此非真实模型/PG质量实验。最小修复限原runner和独立验收边界，plan §16.15，现已通过业务链不重做。

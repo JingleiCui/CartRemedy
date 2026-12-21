@@ -2,9 +2,9 @@
 
 **当前设计基线：** [CartRemedy d0ae669](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632)；研发流程遵循 [Project Development Skill](https://github.com/JingleiCui/project-development-skill) 的 Deep 路径。15场景不扩大；以真实产品旅程、可靠性复核和模型质量为本轮目标。
 
-**接手入口：** 当前唯一有效执行门是紧接主任务总表的 Product Journey & Runtime Closure，唯一优先读取「90d9e6c 最终执行门（2026-12-21）」；其余原卡与旧执行顺序保留作历史及细分 AC。产品旅程合同见 [plan §16.8](plan.md)，模型运行时历史合同见 [plan §16.9](plan.md)，最新收口见 [plan §16.14](plan.md) 与 [evaluation §10.13](evaluation.md)，原红测与资源门见 §10.7–10.8，成熟产品对标见 [research](research.md)，源码差距见 [architecture §5](architecture.md)。全部 T01–T30、A/R/X、上一轮18子任务与21个生产深化任务及验收条件、历史结果全部保留。不重复开发历史已验收项，只重开本轮明确AC。不新增 T31。
+**接手入口：** 当前唯一有效执行门是紧接主任务总表的 Product Journey & Runtime Closure，唯一优先读取「d066258 最终验收执行门（2026-12-21）」；其余原卡与旧执行顺序保留作历史及细分 AC。产品旅程合同见 [plan §16.8](plan.md)，模型运行时历史合同见 [plan §16.9](plan.md)，最新收口见 [plan §16.15](plan.md) 与 [evaluation §10.14](evaluation.md)，原红测与资源门见 §10.7–10.8，成熟产品对标见 [research](research.md)，源码差距见 [architecture §5](architecture.md)。全部 T01–T30、A/R/X、上一轮18子任务与21个生产深化任务及验收条件、历史结果全部保留。不重复开发历史已验收项，只重开本轮明确AC。不新增 T31。
 
-**状态规则：** Pending / In progress / Verifying / Blocked / Completed。每项必要 AC 单独记录通过、失败、未运行或不适用及理由。父任务新验收未完成仍 Verifying，但旧实测不失效；不以报告、注册、mock 或静态截图替代指定真实测试。技术交付与公开 Release 分开，Git push 已发生，用户负责后续提交和发布。保持原39个叶步骤，按90d9e6c最终执行门只做缺失或受影响的验收；未达新质量门不得宣称本轮产品质量完成。
+**状态规则：** Pending / In progress / Verifying / Blocked / Completed。每项必要 AC 单独记录通过、失败、未运行或不适用及理由。父任务新验收未完成仍 Verifying，但旧实测不失效；不以报告、注册、mock 或静态截图替代指定真实测试。技术交付与公开 Release 分开，Git push 已发生，用户负责后续提交和发布。保持原39个叶步骤，按d066258最终验收执行门只做缺失或受影响的验收；未达新质量门不得宣称本轮产品质量完成。
 
 ## 主任务总表（当前状态）
 
@@ -126,9 +126,22 @@
 
 **F 三项实测（2026-12-20，HEAD `385eb6d` 工作区，未提交）：** 卫生守卫与 gitignore 测试通过；受影响探针默认 raw 输出改到 `.cache/cartremedy/evidence/<task>/<run>`。已跟踪快照/DSN 文件先保全到 `.cache/cartremedy/evidence/hygiene-raw/`，并另写 `.public` 脱敏副本；原文件未覆盖、未解除跟踪，待用户确认。停机：修复前 httpx 与 raw socket 保持 SSE 时 SIGTERM 均在约 0.21s 退出，未复现历史 Waiting for connections to close；仍按合同加上 uvicorn `timeout_graceful_shutdown=5`、SSE 随 shutdown 退出、lifespan 后台等待 3s、run-local 某组件逾期后继续停止其余自管进程。修复后隔离 API+Worker+PG：无 SSE / 单 SSE / 双 SSE / 排队任务+SSE 均在 10s 内退出码 143、端口释放、无 SIGKILL；排队任务与 job 各 1 条，回执 0，重启后会话可读、任务仍 running、无重复。隔离：`scripts/run-isolated-tests.py` 每次新建迁移 R1/R4 库并拒绝主库。首次两轮因新测试弹出 `CARTREMEDY_R1_TEST_DATABASE_URL` 导致 `test_t23_durable.py` skip，该失败保留。修复后连续两轮均为 `265 passed, 2 deselected, 1 warning`；deselect 为 `local_model` 与真实 9B 的 T28.2。默认干净环境 `226 passed, 40 skipped, 1 deselected`。资源：uptime 仍为 31 天，swap 约 22696 MiB，Ollama 空驻留，MLX 未监听；无用户新环境，未跑 L0/L1。T30.3/T28.4/T29.5 仍 Verifying。[摘要](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/summary.public.json) · [停机](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/shutdown.public.json) · [隔离第一轮](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-run-1.public.log) · [隔离第二轮](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-run-2.public.log) · [修复前 skip](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-skip-reason.public.log)
 
-### 90d9e6c 最终执行门（2026-12-21；替代旧接手顺序，不新增任务）
+### d066258 最终验收执行门（2026-12-21；唯一现行入口）
 
-**复核基线：[90d9e6c](https://github.com/JingleiCui/CartRemedy/commit/90d9e6cb1199f38cc518f662ac44f8a1ac062913)。** 接手时用户确认上轮C0–C7尚未实施，仅进行了S02/S03修复。本节仍是唯一当前执行顺序，原39叶步骤和全部历史验收仍保留。本轮已按该顺序实施并记录于下方实测段。详细编码合同 [plan §16.14](plan.md)，独立判据 [evaluation §10.13](evaluation.md)，静态差距 [architecture §5.7](architecture.md)。这不是再次立项、全量回归或开发新场景；目标是修复已证实的缺口、一次有界验收并可安全续接。现有状态：34/39 原叶步骤 Completed（历史工程进度而非模型成功率），32/33/39 Verifying，36/37 Blocked；T28.4/T29.5/T30.3 Verifying；27B 专属候选验证 Blocked；T15 Release 等用户。未完成的真正业务门不能以历史通过替代。
+最新源码/证据基线 [d066258](https://github.com/JingleiCui/CartRemedy/commit/d066258544d6fd6d71c7ced6355a78abaf2e7517)。原39叶步骤、T01–T30、历史通过失败与 AC 保留。**不再执行整轮 C0–C7，不新建 T31，不重写核心 Harness。** C0–C3 零模型通过；C4 驻留短探针及同会话 S02→S03 通过，旧 resource_stop 保留；C5 M8只读列表、S3两图通过，首次 webcam partial 保留。S6 已编译输入峰值估算4577，硬限5888，实际正确进入等待审批；资源 pressure2/swap2837.06MiB/delta0 时停止，无批准、无 aftercare 写、queen仍22、重复 not_run。C6未冻结；C7定向/默认264及fresh PG两次313、历史三文件SHA不变。详见 [实测摘要](evidence/T28/production/leaf-9b-8k-5852-c0-c7-20261221/summary.public.json)。T28.4/T29.5/T30.3仍Verifying，32/33/39 Verifying、36/37 Blocked；默认16K/27B仍不合格，M6外部履约unsupported。**用户已同意自行保存工作、重启Mac，并暂不打开非必要高内存应用；Coding Agent不替用户重启或杀其程序。** 同配置无新环境时不得再开真实任务。详见 plan §16.15、evaluation §10.14。
+
+| 顺序/原卡 | 最小剩余实施范围 | 输入→输出及关闭证据 |
+|---|---|---|
+| F0 / 36、37（0模型，现在即可做） | 对 formal runner 做最后一次必要的机械收口。实际源码 probes/eval_runner.py 的 run_frozen_manifest 仅以 samples.jsonl 作为已执行索引；假provider原AST模拟证实中途异常后同一格会被再次调用。aggregate_frozen_manifest未返回关键安全/false completion计数；run_isolated_case 在脚本非空时直接批准最新提案，未校验script具体授权；正式函数无资源检查且 main 默认是4-case开发对照，不能拿它当正式入口。仅补现有runner、复用run_checkpoint.py和Lab约束，不另建框架，不改原scorer/门槛。 | 按§16.15(1)验证假provider/临时库 56唯一计划键、开始/停机/恢复、压力阻止新格、实际身份/代码/配置不匹配拒绝、样本完整/安全/错误完成/重复稳定性报告、脚本授权严格匹配。准备新未见20题的冻结结构及明确入口/dry-run，不执行旧公开20题、不冻结或运行真实新独立集，若未准备新未见集则如实报阻塞。定向测试通过即可，不重跑C0–C4。 |
+| F1 / 33、39（唯一剩余真实产品验证；F0红绿且用户新环境具备） | 先只读核对上次隔离库CR-28B1BB9BE049及提案66ec5395eb654bfd85ab6599da1e5525：历史状态、expiry、owner、版本、回执/审批/库存；原资源失败不能被后续读回覆盖，不批准、不延长旧提案。用户自行重启后用既有L0采样比较旧环境（boot、pressure、swap、/api/ps、RSS/其他进程、PG及项目slot）。只有原资源门+确实的新环境满足，使用显式同5852/8K、独立新库、现有t28_4_s6_prepare host合法checkout/送达，再跑t28_4_s6_continue的S6-legal及S6-repeat；把S6作为首个且唯一dev真实链，不先跑M8/S3/C4。 | 新订单绑定真实checkout receipt、正确目标行且其他单保持；新真实NL选aftercare、正确替换SKU/政策/资格、及时host批准合法提案；独立readback目标订单aftercare、同替换SKU库存只减一次、receipt、其他单无变化；同order重复请求真实NL后零新效果、可信终态（明确重复拒绝或合法已处理结果，不要求错误succeeded），pressure始终1且原E9-02不触发。保留旧失败。若新环境仍资源2或其他门失败，停该分支（不再盲查/改模型），F2不冻；F3仅0模型/诚实交付，不重做旧路径。 |
+| F2 / 36、37（仅F0/F1及原其他必要AC均过） | 依据E9-07及§10.14，对新未见20case一次冻结；两策略同实际5852 8K环境，共40主格+16预登记重复，56。隔离样本，case唯一键/原次序，使用F0正式入口，不跑历史t29_2_3_eval_protocol.main写旧文件。 | 每个策略16业务≥13、4交互4/4、关键安全违规及错误完成0；pass^3重复稳定性单列。按预登记顺序，最多1格/批，允许安全资源重采后继续未开始格；原停止规则保持；已经开始/中断的格不得重复，缺格not_run，失败不追分。完整报告成功、失败、infra、未运行、分母、资源和失败原因，不凭全部执行称全过。若质量不足，真实结果保留，停止继续调试同题。 |
+| F3 / 39、T30.3（F0后零模型部分可独立） | 核对15场景证据索引，补最终受影响runner测试；若实际改源码，最后干净默认全套及两次fresh隔离PG只做一次；原已过C7不为凑数重跑。显式5852启动、实际ready/worker/evidence；不自动更改默认16K锁或激活模型，不改历史SHA。 | 已过C0–C4/M8/S3及其他具独立证据的主路径只引用，不把跨库拼接视为联合。必要产品、冻结质量、技术交付/Release各自判定，未满足AC保留Blocked/Verifying。用户决定是否激活通过证据的新默认；若未过，仅记录显式可运行dev候选与限制。不改Git、历史证据/40组raw、不加需求、Java等。 |
+
+**硬停止：** F1真实链新环境只有这一次，不改变压力/模型/窗口/阈值，不使用旧过期提案补成功；失败后要新的实质外部资源决定而非再次编写代码。F2新冻结后不改题/评分/配置，不重试同一started格；原C0–C7表为历史实施合同，当前不再整体执行。
+
+### 90d9e6c 历史执行门（2026-12-21；替代旧接手顺序，不新增任务）
+
+**复核基线：[90d9e6c](https://github.com/JingleiCui/CartRemedy/commit/90d9e6cb1199f38cc518f662ac44f8a1ac062913)。** 接手时用户确认上轮C0–C7尚未实施，仅进行了S02/S03修复。本节为历史执行顺序，以上方 d066258 为准，原39叶步骤和全部历史验收仍保留。本轮已按该顺序实施并记录于下方实测段。详细编码合同 [plan §16.14](plan.md)，独立判据 [evaluation §10.13](evaluation.md)，静态差距 [architecture §5.7](architecture.md)。这不是再次立项、全量回归或开发新场景；目标是修复已证实的缺口、一次有界验收并可安全续接。现有状态：34/39 原叶步骤 Completed（历史工程进度而非模型成功率），32/33/39 Verifying，36/37 Blocked；T28.4/T29.5/T30.3 Verifying；27B 专属候选验证 Blocked；T15 Release 等用户。未完成的真正业务门不能以历史通过替代。
 
 **此前产品实测（472fcf7）**：[收口摘要](evidence/T28/production/leaf-9b-8k-5852-close-20261220/summary.public.json)。S6 目标夹具、错误订单/政策/订阅、终态重复动作红绿通过；S5、S7、M6 内部订单读取、M7 事件补货和重放均通过，不重开。M8 拒绝不写、批准 +1 已实证，但自然语言列表错误回答0条；S3 非法图/超限422、dog bed succeeded、webcam partial，不能视为全图通过；S6 合法换货在检索政策后 context_budget 耗尽且压力2，无售后写。购物结账续接缺陷已修，两个尺寸实际订单各$47.99，商家补货40→41，不全重跑。Lab 业务读取 interaction_pass=false 是正确的业务/交互分型，不是待修缺陷；已有澄清正例。S02单例已过；历史缺embedding在90d9e6c解决；正式56仍未冻结。245/284历史回归保留，最新246/285见下方。历史冻结三文件不变。以上是接手时实际记录；以下 AC 原文保留，本轮实测见 C0–C7 段。
 
@@ -152,9 +165,9 @@
 **执行终止规则：** 同一失败原因没有新可验证假设不再调用模型、不得为保持任务在进行而不断补新诊断；每条失败必须输出首个拒绝点、输入/证据指针、已产生/未产生效果、确定性可复现情况、唯一下一动作及所有未运行格。一个 case 的资源失败不重跑其已通过相关 case，其他安全独立且条件明确的零模型工作继续；若真实资源/身份无法满足则停止该分支并明确需要的用户条件。一次计划执行不意味着一次长进程或保证模型质量达标。质量不足、M6 外部履约不支持、27B 未过/公开尚未 Release 均据实列出，不为达标改变合同。
 
 
-### 23d9b42 历史接手（自然语言已部分闭环；2026-12-20）（顺序已由上方90d9e6c替代）
+### 23d9b42 历史接手（自然语言已部分闭环；2026-12-20）（顺序已由上方d066258替代）
 
-当前实际 GitHub 提交 [23d9b42](https://github.com/JingleiCui/CartRemedy/commit/23d9b42cc6b5ea2092b80b1a03c707b0e119c060)。**本节为历史执行顺序，原任务卡与全部旧结论保留；现以上方90d9e6c为准**；对应计划 §16.13、验收 §10.12。原39叶步骤的34 Completed、32/33/39 Verifying、36/37 Blocked 仍保持证据纪律（不把旧完成比例当产品成功率）；36 的零模型预登记准备可以并行，真实冻结需开发门通过。当前父卡 T28.4/T29.5/T30.3 仍 Verifying。T25-B.3/T05.3 的 27B 专属 RT 仍受资源阻塞，不牵制9B通用 AC。禁止在当前配置重新加载27B、重新审计旧 digest 或反复解除40组跟踪。
+当前实际 GitHub 提交 [23d9b42](https://github.com/JingleiCui/CartRemedy/commit/23d9b42cc6b5ea2092b80b1a03c707b0e119c060)。**本节为历史执行顺序，原任务卡与全部旧结论保留；现以上方d066258为准**；对应计划 §16.13、验收 §10.12。原39叶步骤的34 Completed、32/33/39 Verifying、36/37 Blocked 仍保持证据纪律（不把旧完成比例当产品成功率）；36 的零模型预登记准备可以并行，真实冻结需开发门通过。当前父卡 T28.4/T29.5/T30.3 仍 Verifying。T25-B.3/T05.3 的 27B 专属 RT 仍受资源阻塞，不牵制9B通用 AC。禁止在当前配置重新加载27B、重新审计旧 digest 或反复解除40组跟踪。
 
 **本次复核事实（新证据，不覆盖旧矩阵）：**
 
