@@ -65,6 +65,28 @@ def _order_snapshot(storage, retail, order_id):
     }
 
 
+def test_s6_prepare_resolves_checkout_order_from_new_order_when_task_omits_result():
+    from probes.t28_4_s6_prepare import resolve_checkout_order_id
+
+    before = [{"order_id": "AR-79236"}]
+    after = [{"order_id": "CR-28B1BB9BE049"}, {"order_id": "AR-79236"}]
+    view = {
+        "results": [{"type": "receipt", "stable_id": "r1", "public_fields": {"proposal_id": "p1", "status": "applied"}}],
+        "proposals": [{"id": "p1", "receipt_ref": "r1", "status": "applied"}],
+    }
+    assert resolve_checkout_order_id(
+        before_orders=before, after_orders=after, view=view, receipt={}, approved={},
+    ) == "CR-28B1BB9BE049"
+    with pytest.raises(ValueError, match="missing_checkout_order_id"):
+        resolve_checkout_order_id(
+            before_orders=before,
+            after_orders=before,
+            view=view,
+            receipt={},
+            approved={},
+        )
+
+
 def test_s6_prepare_wait_must_not_treat_waiting_approval_as_done():
     from probes.t28_4_s6_prepare import CHECKOUT_PENDING
 

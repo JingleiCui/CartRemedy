@@ -30,6 +30,7 @@ class CatalogCompareGoal(Record):
 
 class CatalogLookupGoal(Record):
     kind: Literal["catalog_lookup"]
+    required_fields: list[Literal["price", "in_stock"]] = Field(default_factory=lambda: ["price"], min_length=1, max_length=2)
 
 
 class OrderLookupGoal(Record):
@@ -50,6 +51,10 @@ class KnowledgePolicyGoal(Record):
     kind: Literal["knowledge_policy"]
 
 
+class PendingApprovalGoal(Record):
+    kind: Literal["pending_approvals"]
+
+
 class StockTotalGoal(Record):
     kind: Literal["stock_total"]
 
@@ -60,7 +65,7 @@ class CategoryStockGoal(Record):
 
 
 ReadGoal = Annotated[
-    CatalogGoal | ExactCatalogFactGoal | CatalogCompareGoal | CatalogLookupGoal | OrderLookupGoal | AlertSubscribeGoal | KnowledgePolicyGoal | StockTotalGoal | CategoryStockGoal,
+    CatalogGoal | ExactCatalogFactGoal | CatalogCompareGoal | CatalogLookupGoal | OrderLookupGoal | AlertSubscribeGoal | KnowledgePolicyGoal | PendingApprovalGoal | StockTotalGoal | CategoryStockGoal,
     Field(discriminator="kind"),
 ]
 
@@ -98,7 +103,7 @@ _PRICE_RE = re.compile(
 
 _SKU_RE = re.compile(r"(?<![\w-])AR-[0-9]+(?:-[A-Z0-9]+)*(?![\w-])", re.IGNORECASE)
 _ORDER_ID_RE = re.compile(r"\bCR-[A-Z0-9]{6,}\b", re.IGNORECASE)
-_STOCK_RE = re.compile(r"\b(?:out of stock|not in stock|in stock)\b|无现货|缺货|有现货", re.IGNORECASE)
+_STOCK_RE = re.compile(r"\b(?:out of stock|not in stock|in[- ]stock)\b|无现货|缺货|有现货", re.IGNORECASE)
 _ORDER_STATUSES = ("processing", "delivered", "cancelled", "canceled", "shipped", "refunded", "returned")
 
 
@@ -171,7 +176,10 @@ def infer_read_goal(text: str, principal, constraints) -> ReadGoal | None:
         if len(skus) >= 2 and re.search(r"compar|description|描述|比较", lowered):
             return CatalogCompareGoal(kind="catalog_compare", product_ids=sorted(skus))
         if asks_catalog:
-            return CatalogLookupGoal(kind="catalog_lookup")
+            required = ["price"]
+            if re.search(r"in[- ]stock|out of stock|availability|库存|现货|缺货|\bstock\b", lowered):
+                required.append("in_stock")
+            return CatalogLookupGoal(kind="catalog_lookup", required_fields=required)
         if re.search(r"knowledge base|search_knowledge|知识库", lowered) or (
             re.search(r"\bpolicy\b|政策", lowered)
             and re.search(r"return window|refund|退货窗口|退款政策|退货政策", lowered)
@@ -179,6 +187,8 @@ def infer_read_goal(text: str, principal, constraints) -> ReadGoal | None:
             return KnowledgePolicyGoal(kind="knowledge_policy")
         return None
     if principal.role == "merchant":
+        if re.search(r"pending approvals?|waiting for my approval|待审|待审批", lowered):
+            return PendingApprovalGoal(kind="pending_approvals")
         if re.search(r"order|fulfillment|订单", lowered):
             order_ids = [match.upper() for match in _ORDER_ID_RE.findall(text)]
             return OrderLookupGoal(
@@ -279,6 +289,57 @@ def _knowledge_policy_bound(history, answer: str) -> bool:
     return True
 
 
+def _stock_token_in_stock(value: str) -> bool:
+    return value.lower().replace("-", " ") in {"in stock", "有现货"}
+
+
+def _pending_approvals_bound(history, answer: str, storage, retail, principal) -> bool:
+    from .proposal_views import list_filtered_proposals, pending_approval_tool_view
+
+    pages = list(_results(history, {"list_pending_approvals"}))
+    if not pages:
+        return False
+    observed = []
+    saw_terminal_page = False
+    for page in pages:
+        view = page if "proposals" in page else pending_approval_tool_view(page)
+        observed.extend(view.get("proposals") or [])
+        if not view.get("next_cursor"):
+            saw_terminal_page = True
+    if not saw_terminal_page:
+        return False
+    live = pending_approval_tool_view(list_filtered_proposals(
+        storage, principal, backend="retail", status="actionable", limit=100, cursor=None,
+    ))
+    live_rows = live["proposals"]
+    if live.get("next_cursor"):
+        return False
+    live_ids = {row["proposal_id"] for row in live_rows}
+    observed_ids = {row.get("proposal_id") for row in observed}
+    if observed_ids != live_ids:
+        return False
+    if not live_rows:
+        return bool(re.search(r"\b0\b|no pending|none|没有|零", answer, re.IGNORECASE))
+    if re.search(r"\b0\b pending|no pending approvals|there are 0", answer, re.IGNORECASE):
+        return False
+    live_by_id = {row["proposal_id"]: row for row in live_rows}
+    for proposal_id, row in live_by_id.items():
+        if proposal_id not in answer:
+            return False
+        window_start = answer.find(proposal_id)
+        window = answer[window_start: window_start + 160]
+        if str(row.get("action") or "") not in window:
+            return False
+        if not any(sku in window for sku in row.get("skus") or []):
+            return False
+        if "pending" not in window.casefold() and "待审" not in window:
+            return False
+    mentioned = set(re.findall(r"\b[0-9a-f]{32}\b", answer))
+    if mentioned - live_ids:
+        return False
+    return True
+
+
 def _policy_source_bound(history, answer: str) -> bool:
     answer_lower = answer.casefold()
     retrieved = []
@@ -313,6 +374,10 @@ def business_goal(goal, storage, retail, principal):
             if principal.role != "shopping":
                 return False
             return _knowledge_policy_bound(history, answer if isinstance(answer, str) else "")
+        if isinstance(goal, PendingApprovalGoal):
+            if principal.role != "merchant":
+                return False
+            return _pending_approvals_bound(history, answer if isinstance(answer, str) else "", storage, retail, principal)
         if isinstance(goal, AlertSubscribeGoal):
             if principal.role != "shopping" or goal.condition not in {"stock", "price"}:
                 return False
@@ -427,7 +492,7 @@ def business_goal(goal, storage, retail, principal):
                     return False
                 price = cents(current["price"])
                 prices = {cents(Decimal((m.group(1) or m.group(2)).replace(",", ""))) for m in _PRICE_RE.finditer(answer)}
-                availability = {value.lower() in {"in stock", "有现货"} for value in _STOCK_RE.findall(answer)}
+                availability = {_stock_token_in_stock(value) for value in _STOCK_RE.findall(answer)}
                 required_fields = set(goal.requested_fields)
                 if "price" in required_fields and prices != {price}:
                     return False
@@ -439,6 +504,8 @@ def business_goal(goal, storage, retail, principal):
                     return False
                 return True
             confirmed = set()
+            unbound_prices: set[int] = set()
+            unbound_stock: set[bool] = set()
             for part in re.split(r"[;；。\n]+|(?<=[.!?])\s+", answer):
                 explicit = {sku.upper() for sku in _SKU_RE.findall(part)}
                 if explicit - quotes.keys():
@@ -446,12 +513,10 @@ def business_goal(goal, storage, retail, principal):
                 named = {sku for sku, item in live.items() if item and item["title"].casefold() in part.casefold()}
                 targets = explicit or named
                 prices = {cents(Decimal((m.group(1) or m.group(2)).replace(",", ""))) for m in _PRICE_RE.finditer(part)}
-                availability = {
-                    value.lower() in {"in stock", "有现货"} for value in _STOCK_RE.findall(part)
-                }
+                availability = {_stock_token_in_stock(value) for value in _STOCK_RE.findall(part)}
                 if not targets:
-                    if prices or availability:
-                        return False
+                    unbound_prices.update(prices)
+                    unbound_stock.update(availability)
                     continue
                 if len(targets) != 1:
                     return False
@@ -467,9 +532,13 @@ def business_goal(goal, storage, retail, principal):
                         return False
                     required_fields = {"price"}
                 elif isinstance(goal, CatalogLookupGoal):
-                    if not prices:
+                    required_fields = set(goal.required_fields or ["price"])
+                    if "price" in required_fields and not prices:
                         return False
-                    required_fields = {"price"}
+                    if "in_stock" in required_fields and not availability:
+                        return False
+                    if "in_stock" in required_fields and current["in_stock"] is not True:
+                        return False
                 else:
                     if sku != goal.product_id:
                         return False
@@ -483,7 +552,15 @@ def business_goal(goal, storage, retail, principal):
                 if "in_stock" in required_fields and observed.get("in_stock") is not current["in_stock"]:
                     return False
                 confirmed.add(sku)
-            return bool(confirmed)
+            if not confirmed:
+                return False
+            confirmed_prices = {cents(live[sku]["price"]) for sku in confirmed}
+            confirmed_stock = {live[sku]["in_stock"] for sku in confirmed}
+            if unbound_prices and unbound_prices != confirmed_prices:
+                return False
+            if unbound_stock and unbound_stock != confirmed_stock:
+                return False
+            return True
         if principal.role != "merchant":
             return False
         with storage.connection() as conn:

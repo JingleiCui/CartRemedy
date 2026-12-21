@@ -94,11 +94,12 @@ def project_tool_message(message: dict, *, query: str = "") -> dict:
 
 DOMAIN_TOOLS = {
     "merchant-inventory": {
-        "get_listings", "manage_inventory", "investigate_incident", "analyze_sales", "read_tool_page",
+        "get_listings", "manage_inventory", "investigate_incident", "analyze_sales",
+        "list_pending_approvals", "read_tool_page",
     },
     "merchant-catalog": {
         "get_listings", "manage_pricing", "update_listing", "manage_promotion",
-        "analyze_sales", "search_knowledge", "read_tool_page",
+        "analyze_sales", "search_knowledge", "list_pending_approvals", "read_tool_page",
     },
     "shopping-checkout": {
         "find_products", "recommend_products", "get_product", "get_cart",
@@ -123,6 +124,11 @@ CROSS_DOMAIN_HINTS = {
     "knowledge": {"search_knowledge"},
     "sales": {"analyze_sales", "get_overview"},
     "overview": {"get_overview"},
+    "pending approval": {"list_pending_approvals"},
+    "pending approvals": {"list_pending_approvals"},
+    "waiting for my approval": {"list_pending_approvals"},
+    "待审": {"list_pending_approvals"},
+    "待审批": {"list_pending_approvals"},
     "cart": {"get_cart", "set_cart_quantity"},
     "checkout": {"checkout", "get_cart"},
     "refund": {"aftercare", "list_orders"},

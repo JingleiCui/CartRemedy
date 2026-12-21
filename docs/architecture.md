@@ -1,6 +1,6 @@
 # CartRemedy — 实际系统架构
 
-本文件保留 [e558d0e](https://github.com/JingleiCui/CartRemedy/commit/e558d0eb7eaa8555ca005b8787fe3e68bb6d93f2) 的历史架构与截至 [690e224](https://github.com/JingleiCui/CartRemedy/commit/690e224906e034e0f73a174746803c8c60f980c6) 的生产深化记录。§5 保留原复核；§5.2 独立复核 [d0ae669](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632) 最新源码/证据，列出实际实现与计划间的差距；目标设计见 [plan](plan.md)，唯一任务状态见 [tasks](tasks.md)，独立验收见 [evaluation](evaluation.md)。保留历史证据，不把拟实现能力写成完成事实。
+本文件保留 [e558d0e](https://github.com/JingleiCui/CartRemedy/commit/e558d0eb7eaa8555ca005b8787fe3e68bb6d93f2) 的历史架构与截至 [690e224](https://github.com/JingleiCui/CartRemedy/commit/690e224906e034e0f73a174746803c8c60f980c6) 的生产深化记录。§5 保留原复核；§5.7 记录最新472fcf7的实际源码与证据差距；§5.2 独立复核 [d0ae669](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632) 最新源码/证据，列出实际实现与计划间的差距；目标设计见 [plan](plan.md)，唯一任务状态见 [tasks](tasks.md)，独立验收见 [evaluation](evaluation.md)。保留历史证据，不把拟实现能力写成完成事实。
 
 ## 1. 当前正式架构与调用链
 
@@ -218,3 +218,19 @@ A1–A3 的联合评分、当前目标离线核验及 catalog Runner 接入有�
 2026-12-20 收口实现：`OrderLookupGoal` 绑定明确订单，政策核验要求已检索来源和版本；`AlertSubscribeGoal` 绑定条件和价格阈值。终态售后拒绝写入当前任务绑定，同绑定再次执行被拒绝。购物加购批准后任务保持 partial；用户用同一目标和未改预算继续结账时，`worker.py` 继承剩余 `get_cart`/`checkout` 计划，预算变更仍走原修订路径。真实图片已进入 5852 原生请求，webcam 与 dog bed 检索到不同 SKU，但 webcam 任务仍 partial，图片门未完整通过。显式 5852 启动身份与默认 16K 锁仍然分开。[收口摘要](evidence/T28/production/leaf-9b-8k-5852-close-20261220/summary.public.json)
 
 2026-12-21：本机 `qwen3-embedding:0.6b` 已按 1024 维真实入库，hybrid 使用 `pgvector`。`verification.py` 增加 `KnowledgePolicyGoal`，购物侧知识库政策摘要必须绑定本次检索到的现行窗口和主题词。S02→S03 联合探针两次在压力 2 停止；第二次事后补读任务终态为 succeeded，但不把资源停止改记为联合通过。[联合摘要](evidence/T28/production/leaf-9b-8k-5852-s02-s03-20261221/summary.public.json)
+
+### 5.7 90d9e6c 独立源码/证据复核（2026-12-21；未在 Mac 实机运行）
+
+| 核心差距 | 已核实代码/实际证据 | 当前结论（不预判修复结果） |
+|---|---|---|
+| M8 Agent 与 UI 能力不一致 | `src/cartremedy/api.py` filtered_proposals / scoped_cursor / public_preview 提供按 actor/role/tenant/backend、revision/expiry/job/receipt 的 actionable 队列；`adapters/merchant.py:register` 无待审批查询工具；`tool_projection.py` 无该域Hint，`verification.py` 无相应 typed read goal。最新模型总览误答0条，但host reject/approve库存结果正确。 | 确定的能力接口缺口，复用现有权威读服务而非新造审批体系。 |
+| S6 小窗上下文 | `context_compiler.py:compile_request_context` 计算实际 schema + 消息，保留输出/协议/图片reserve，C2保护untrusted/chunks，C3只去旧turn；最新合法换货在政策检索后 context_budget，压力2且无售后写。 | 预算失败和资源压力是两个证据；哪个token段造成超限尚需私有trace精确重放。优先只修复可证冗余，不调大窗口/删除安全证据。 |
+| S3 图片业务终态 | `verification.py:CatalogLookupGoal` 只有kind，泛 lookup强制价格而非显式请求的现货字段；`probes/t28_4_s3_image.py` 用金额字符串包含；webcam partial、dog bed succeeded，非法/超限422。 | 已证字段合同与探针脆弱性；webcam具体拒绝原因尚未核实原trace。修正整数金额和同对象事实归属、实际图片/工具→独立读回，不能放宽终态。 |
+| 运行与恢复 | `probes/t28_4_s6_continue.py` 存在旧 BOUND_ORDER_ID 默认并修改送达；`t28_4_nl_remaining.py` 合并多场景，`t28_4_s3_image.py` 两图后汇总；write_text路径复用存在覆盖风险。 | 前次目标绑定已修复且其他单无变化，但任意旧脚本整批重跑仍不等价可恢复，需明确run/fixture/逐case checkpoint，原业务幂等/未知对账有效。 |
+| RAG/模型与正式质量 | 本机真实 embedding 在90d9e6c已经恢复。5852真实文本、native tool、显式ready及部分NL已证；Mac压力2触发stop；27B 8K L1已失败。正式56未开始，历史16K锁不可在当前tag实现。 | 依赖已恢复但资源门仍失败，身份/资源门不降。实际Lab业务样本interaction=false与澄清反例已按合同区分，不是新缺陷。 |
+
+现场最新通过的S5/S7/M6内部读、M7、两尺寸结账及商家补货保留；M8自然语言、S3完整图像、S6此次合法换货、S02→S03仍未闭环。最新默认245 passed /40 skipped /1 deselected，fresh PG两次各284 passed /2 deselected。[摘要](evidence/T28/production/leaf-9b-8k-5852-close-20261220/summary.public.json)。计划与验收见 §16.14/§10.13；尚未实施或实测，Java和其他新技术不属于当前收尾范围。
+
+**90d9e6c 驻留控制源码与零模型复现：** residency.py admit_embedding 在MLX未监听时允许9B剩余驻留；provider.py _execute_with_device_gate 的admission在heartbeat/try之前，embedding cleanup在slot release后。使用原AST及假provider/slot重现三个控制流缺陷（不代表Mac压力归因）；按原RT-03/04统一驻留/lease生命周期，详见plan §16.14(7)。最新246默认、两次fresh PG各285，联合仍resource_stop。
+
+**2026-12-21 本轮实现与实测差距。** `admit_embedding` 现会卸载空闲 9B；设备门在取得 slot 后启动 heartbeat，准入进入 try，embedding 清理先于释放 slot，未知准入隔离。`list_pending_approvals` 复用 scoped actionable 查询。worker 始终传入 query，shopping-aftercare 不再投影 checkout/set_cart_quantity。CatalogLookupGoal 要求请求的 price/in_stock；无 SKU 前言中的价格/库存只有在与已归属 SKU 事实一致时才不单独否决，SKU 行仍必须自带必填字段。C4 短探针证明驻留互斥；S6 本轮在 8K 内 stage 成功，但压力 2 停在审批前。正式 56 未跑。

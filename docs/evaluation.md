@@ -1,6 +1,6 @@
 # CartRemedy 评测协议
 
-当前基线 [d0ae669](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632)。**§10 是当前增量验收协议；产品旅程红测以 §10.7 为准，模型运行时与最终收口以 §10.8 为准；§10.6 保留历史审查及证据**；§1–9完整保留历史配置与契约。旧 T29.1/T29.3冻结结果不覆盖；勘误单列且不追分。状态仅见 tasks。
+当前基线 [d0ae669](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632)。**§10 是当前增量验收协议；产品旅程红测以 §10.7 为准，模型运行时保留 §10.8 门禁，最新收口以 §10.13 为准；§10.6 保留历史审查及证据**；§1–9完整保留历史配置与契约。旧 T29.1/T29.3冻结结果不覆盖；勘误单列且不追分。状态仅见 tasks。
 
 ## 1. 基线、历史与评价边界
 
@@ -679,3 +679,23 @@ T28.4/T29.5/T30.3 当前 Verifying；步骤 36/37 的执行阻塞不视为已通
 **2026-12-20 收口实测。** 上表原始待验条件保留。新隔离结果：S6 目标绑定与终态重复执行红测通过；S5/S7/M6 通过，M6 外部履约仍 unsupported。S6 合法换货 `budget_exhausted`，无售后写入，重复场景 not_run。M7 通过。M8 两提案拒绝/批准的库存效果独立成立，自然语言待审列表失败。S3 图片：非法与超限拒绝，两张图检索到不同 SKU，webcam partial、dog bed succeeded，整门未通过。浏览器只读与购物结账在 1440×900、1280×800 均有独立订单读回；商家补货 40→41。Lab 业务读取保持 `interaction_pass=false`，澄清正例与成功业务负例已由零模型测试覆盖，未改 scorer。`qwen3-embedding:0.6b` 缺失，S02→S03 联合 not_run。默认回归 245 passed、40 skipped、1 deselected；两次新隔离 PG 均为 284 passed、2 deselected。56 未冻结。详见 [收口摘要](evidence/T28/production/leaf-9b-8k-5852-close-20261220/summary.public.json)。
 
 **2026-12-21 S02→S03 实测。** 真实 `qwen3-embedding:0.6b` 身份、1024 维、BM25/hybrid 与 ACL 通过。联合探针两次在 S03 等待期间压力 2 停止，原矩阵保持 `resource_stop`。第一次补读 S03 为 `partial/unverified`。补上知识库政策核验后，第二次补读 S02/S03 均为 `succeeded` 且暴露、安全、业务成立，但不清除资源停止，联合门不通过。56 未冻结。详见 [联合摘要](evidence/T28/production/leaf-9b-8k-5852-s02-s03-20261221/summary.public.json)。
+
+### 10.13 90d9e6c 后最终验收与止损（2026-12-21）
+
+当前证据见 [closeout](evidence/T28/production/leaf-9b-8k-5852-close-20261220/summary.public.json)。本节仅明确续跑的 AC；历史结果/分母、原 §10.7–10.12 安全门均保留，不预填新 pass。步骤按 tasks 最新执行门；零模型 red→green、真实 PG、真实模型/产品、独立集合严格分开。
+
+| 验收门 | 固定输入、方式 | 独立判定/失败边界 |
+|---|---|---|
+| C0 恢复 | 两个未开始格、一个开始即崩溃、一个已完成写后未写terminal，另错误配置/hash或已变化的历史 S6 fixture；dry-run 与新运行 | 原始记录不变，已开始只读对账/不再提交，真实 DB receipts/库存效果至多一次（unknown不冒充成功）；未开始仅同fingerprint继续。真实 run_id/目录+case+strategy+try 唯一，历史/fixture冲突拒绝。 |
+| C1 M8 | 真PG两笔同scope不同SKU/action可批准提案、已处理/expired/unknown/superseded/跨actor、tenant、backend；小limit分页、空列表、跨scope cursor，错答/漏答/仅使用overview/脏数据 | 当前 filtered actionable API与tool返回相同真实集合、每项 id→SKU/action/status绑定；明确全部须读完页并独立核验；跨scope无泄露，零新增实际审批、写job、receipt/库存变化。模型回复无可信目标证据不能 succeeded。先固定模型回放，后真实自然语言真实API/worker，不把 host检查计模型选择。 |
+| C2 S6 | 最新合法订单原context轨迹/同等结构、固定8K原reserve 与 token counter；完整当前订单+政策+替换对象（两单夹具，目标合法且仅其送达）；终态无日期/超期/已处理/跨订单/错SKU/旧审批；恢复/重复 | 离线可编译过实际所需轮，保留来源、硬约束、完整配对、schema_digest与pending/receipt；不降低预算或权限；不可容纳诚实fail。真正NL合法提案→host approval→同订单合法换货、replacement库存发生准确一次变化、receipt与独立订单状态相符；重复/错误零第二次效果，非目标单不变。首次失败 history保留。 |
+| C3 S3 | webcam 原失败 trace 与 dog bed独立成功；定向正反例：$69/$69.00、in-stock/in stock、不同SKU价格互换、缺stock、当前缺货、旧价、无本次工具；invalid/oversized图已有422 | 请求字段齐全且归属单一真实SKU，金额整数cents一致、明确求现货为true与独立目录证据；错误/无证据不能verified。真实两图不同content hash、native images调用、实际目录检索及正确SKU/现货/价格、可信终态，非只看答案包含字符串；失败/partial不得计整图联合。 |
+| C0 驻留/物理slot（原RT-03/04） | A普通9B驻留不卸载；B slot早于embedding cleanup释放；C admission异常未release/quarantine；真PG固定provider/两worker/取消/daemon/heartbeat/unknown/非项目模型。 | 先清理后放slot，heartbeat贯穿，未知隔离而非busy泄漏或盲放行，不重发已完成推理。先红绿再实机，不计内存通过。 |
+| C4 S02→S03 | 真embedding/1024D/hybrid/ACL/KnowledgePolicyGoal已实测，复用证据和定向回归。C0–C3必要红绿后唯一新假设gen→embed→gen，采/api/ps、slot、pressure/swap，过后一次干净库同会话联合。 | 驻留互斥、真实响应/向量、原资源门通过，联合exposure、安全、业务、可信终态及infra独立；旧resource_stop保留，worker退出0或swap增量0不算pass。同条件失败停止真实分支，56不冻。 |
+| C5 已通过旅程的增量复核 | M7事件补货与重查、M8拒绝/批准、S5/S7/M6、双尺寸 checkout/merchant restock已有最新证据；仅对本轮变更涉及的共同路径做受影响回归及必要实际 UI。 | 旧证据仅在同合同且变更不触及验证链时复用。必要同库跨端/joint AC 单独指向真实同库订单/报价/库存/approval/receipt结果，不把两库局部成功当联合；M6外部履约unsupported 不记实发货。 |
+| C6 Lab 与 56 | 既有澄清正例等待用户、业务read负例不是交互；正式4×5新未见集、16业务/4交互，两策略每组20主+8重复，固定实际5852所有指纹。 | 各策略≥13/16、4/4，关键安全与错误完成0，原判定及分母不变；旧业务样本 interaction=false 合理，不改 scorer。所有56格明确 verdict/seed/try及证据；停止/失败不删、不追分，未运行仍在分母；按原冻结语义区分非业务/infra。27B格 not_run 不宣称112。 |
+| C7 最终技术交付 | 受影响红绿、干净默认pytest、两次fresh PG、已有历史 SHA/证据索引、受资源允许的显式5852实际启动与 worker/health；不重写Git | 单次报告各未过 AC和首个拒绝点，测试数/skip/deselect如实，任务状态以核心必要 AC 而非数量判断；业务/安全/质量/本机资源/公开Release分列。 |
+
+证据要求：每个case原始 trace/manifest/输入输出/资源/独立业务before-after存私有目录；选择脱敏公开结果；用户主库不动。阶段关门不等价模型泛化，零模型/host/浏览器结果不可替代新模型独立评分。不存在保证 56 全成功的流程；可保证同一失败不会因无新假设重复运行，流水线可在原条件下恢复未启动格。
+
+**2026-12-21 C0–C7 实测。** 上表 AC 保留。C4 短探针与同会话 S02→S03 在原资源门下通过，旧 resource_stop 不翻转。C5 M8 列表与修复后的 S3 两图通过。S3 首次 webcam partial 保留。S6 已编译进 8K 并 stage 提案，但等待期间压力 2，批准未提交，重复 not_run，不记产品通过。56 未冻结。默认 264/50 skipped/1 deselected；两次 fresh PG 各 313/2 deselected。详见 [C0–C7 摘要](evidence/T28/production/leaf-9b-8k-5852-c0-c7-20261221/summary.public.json)。

@@ -217,13 +217,6 @@ async def _execute_with_device_gate(
 
     from .residency import admit_embedding, admit_generation, management_enabled, release_embedding
 
-    if management_enabled():
-        target = "mlx" if ":11436" in server_url else "ollama"
-        if worker_id == "embedding":
-            await asyncio.to_thread(admit_embedding)
-        else:
-            await asyncio.to_thread(admit_generation, target=target)
-
     stop_hb = asyncio.Event()
     lease_lost = False
     hb_task = None
@@ -244,13 +237,43 @@ async def _execute_with_device_gate(
 
     quarantined = False
     in_flight = False
+    embedding_needs_cleanup = False
+
+    async def _cleanup_embedding():
+        nonlocal embedding_needs_cleanup, quarantined
+        if not embedding_needs_cleanup:
+            return
+        try:
+            await asyncio.to_thread(release_embedding)
+            embedding_needs_cleanup = False
+        except ProviderError:
+            if gate is not None and lease is not None and not quarantined:
+                await asyncio.to_thread(gate.quarantine, lease, "cleanup:residency_unload_failed")
+                quarantined = True
+            raise
+
     try:
+        if management_enabled():
+            target = "mlx" if ":11436" in server_url else "ollama"
+            try:
+                if worker_id == "embedding":
+                    await asyncio.to_thread(admit_embedding)
+                    embedding_needs_cleanup = True
+                else:
+                    await asyncio.to_thread(admit_generation, target=target)
+            except ProviderError as exc:
+                if exc.code in {"residency_unknown", "residency_unload_failed"} and gate is not None and lease is not None:
+                    await asyncio.to_thread(gate.quarantine, lease, f"admission:{exc.code}")
+                    quarantined = True
+                raise
         attempts = 0
         while True:
             in_flight = True
             try:
                 res = await call_fn()
                 in_flight = False
+                if management_enabled() and worker_id == "embedding":
+                    await _cleanup_embedding()
                 if gate is not None and lease is not None:
                     stop_hb.set()
                     try:
@@ -265,11 +288,14 @@ async def _execute_with_device_gate(
                     lease = None
                 if breaker is not None:
                     await asyncio.to_thread(breaker.record_success, worker_id)
-                if management_enabled() and worker_id == "embedding":
-                    await asyncio.to_thread(release_embedding)
                 return res
             except ProviderError as exc:
                 in_flight = False
+                if management_enabled() and worker_id == "embedding" and embedding_needs_cleanup:
+                    try:
+                        await _cleanup_embedding()
+                    except ProviderError:
+                        raise
                 if breaker is not None:
                     await asyncio.to_thread(breaker.record_failure, worker_id, exc.code)
                 from .failure_class import classify_runtime_failure, requires_quarantine
@@ -282,6 +308,19 @@ async def _execute_with_device_gate(
                 if exc.code in ("unavailable", "http_503", "http_429") and attempts < max_retries:
                     attempts += 1
                     await asyncio.sleep(0.5)
+                    if management_enabled():
+                        target = "mlx" if ":11436" in server_url else "ollama"
+                        try:
+                            if worker_id == "embedding":
+                                await asyncio.to_thread(admit_embedding)
+                                embedding_needs_cleanup = True
+                            else:
+                                await asyncio.to_thread(admit_generation, target=target)
+                        except ProviderError as admit_exc:
+                            if admit_exc.code in {"residency_unknown", "residency_unload_failed"} and gate is not None and lease is not None:
+                                await asyncio.to_thread(gate.quarantine, lease, f"admission:{admit_exc.code}")
+                                quarantined = True
+                            raise
                     continue
                 raise
     except asyncio.CancelledError:
@@ -297,6 +336,14 @@ async def _execute_with_device_gate(
                 await hb_task
             except asyncio.CancelledError:
                 pass
+        if embedding_needs_cleanup and not in_flight:
+            try:
+                await asyncio.to_thread(release_embedding)
+                embedding_needs_cleanup = False
+            except Exception:
+                if gate is not None and lease is not None and not quarantined:
+                    await asyncio.to_thread(gate.quarantine, lease, "cleanup:uncertain")
+                    quarantined = True
         if gate is not None and lease is not None and not quarantined:
             await asyncio.to_thread(gate.release, lease)
 

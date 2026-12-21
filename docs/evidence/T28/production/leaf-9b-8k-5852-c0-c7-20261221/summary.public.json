@@ -1,0 +1,85 @@
+{
+  "date": "2026-12-21",
+  "head": "90d9e6c",
+  "profile_id": "qwen3.5-9b-8k-5852",
+  "model_digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+  "context_window": 8192,
+  "embedding_digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+  "c0_c3_zero_model": {
+    "passed": true,
+    "pytest": "72 passed",
+    "c2_cause": "structured aftercare compiled the full shopping schema because worker passed query=None; narrowed aftercare schema compiles within hard_limit 5888",
+    "c3_first_webcam_reject": "saved answer AR-1106 69.0 lacked currency and requested stock"
+  },
+  "c4": {
+    "short_probe": "passed",
+    "short_probe_raw_sha256": "691d949660604ce6dd0b8119d06545d4e5ada786a8106277352324a7b9dfcdbc",
+    "mutex": "generation and embedding never resident together",
+    "joint_s02_s03": "passed",
+    "joint_raw_sha256": "ca62715e4570a7ccedb5751f79003481dfb590cdfe8035ea57d5d340b646fc30",
+    "resource_stop": false,
+    "pressure_level": 1,
+    "swap_mib": 2837.06,
+    "swap_delta_mib": 0.0,
+    "historical_resource_stop_unchanged": true
+  },
+  "c5": {
+    "m8_list": {
+      "passed": true,
+      "tools": ["list_pending_approvals"],
+      "stock_unchanged": true,
+      "raw_sha256": "04452d4e3e328c24ba205599d2eb3da11ba3f6c1232a31510b4fb8f1e314fff5"
+    },
+    "s3_first_run": {
+      "passed": false,
+      "s3_a": "partial",
+      "s3_b": "succeeded",
+      "reason": "webcam answer attributed SKU/price/stock on the product line, but an unbound preamble contained in-stock",
+      "raw_sha256": "6cd8556b4b826410395b5187c539c0ef32e7adf0e3264faeb6868d61b18d9269"
+    },
+    "s3_after_verifier_fix": {
+      "passed": true,
+      "s3_a": "succeeded AR-1106 $69.00 in stock, query webcam",
+      "s3_b": "succeeded AR-1501 $79.00 in stock, query corgi dog bed",
+      "invalid_http": 422,
+      "oversized_http": 422,
+      "raw_sha256": "e58a897479b08e37b9cd030067161674fcc18755c219571a1856dff547f8f933"
+    },
+    "s6": {
+      "passed": false,
+      "verdict": "resource_stop",
+      "first_reject": "pressure_level=2 during wait_task",
+      "order_id": "CR-28B1BB9BE049",
+      "task_status": "waiting_approval",
+      "approval_submitted": false,
+      "aftercare": null,
+      "queen_stock": 22,
+      "repeat": "not_run",
+      "compile_max_estimated_input_tokens": 4577,
+      "hard_limit_tokens": 5888,
+      "raw_sha256": "0c7c079de81938d05f78ba2c4939e100e81e730db9929ae72a02f61d41175c90"
+    }
+  },
+  "c6": {
+    "frozen": false,
+    "reason": "C5 S6 resource_stop; original product/resource gates unmet"
+  },
+  "c7": {
+    "affected_default_subset": "44 passed, 10 skipped",
+    "default_pytest": "264 passed, 50 skipped, 1 deselected",
+    "fresh_pg": ["313 passed, 2 deselected", "313 passed, 2 deselected"],
+    "historical_sha256": {
+      "t29-2-global-manifest.json": "4fbcb2ede77dd7bc8c84313376f66465cd570b344c5ad85ddaa38214d9380e2d",
+      "t29-3-eval-results.json": "173db661e1cf54d40440d5529e0f5cc7c965155dbe8a5cece07db47345d48983",
+      "t29-3-samples.jsonl": "f5a71d984e90dc51bf0fd502f331ba6e442d223849d8a0a3825762b7fb9564ce"
+    }
+  },
+  "unsupported": {
+    "m6_external_fulfillment": true
+  },
+  "not_run": {
+    "formal_56": true,
+    "formal_112": true,
+    "s6_repeat": true
+  }
+}

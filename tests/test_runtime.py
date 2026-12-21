@@ -247,7 +247,7 @@ def test_negated_write_phrases_keep_readonly_catalog_goal_and_skip_write_nudge()
     assert infer_read_goal(
         "Using my saved preference, recommend one in-stock yoga mat and state its current price and key features. Do not buy.",
         shopper, [],
-    ) == CatalogLookupGoal(kind="catalog_lookup")
+    ) == CatalogLookupGoal(kind="catalog_lookup", required_fields=["price", "in_stock"])
     from cartremedy.verification import CatalogCompareGoal
     compare_goal = infer_read_goal(compare, shopper, [])
     assert compare_goal == CatalogCompareGoal(

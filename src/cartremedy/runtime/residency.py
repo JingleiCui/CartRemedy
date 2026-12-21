@@ -90,15 +90,11 @@ def observe(*, slot_state: str | None = None) -> dict:
 
 
 def _stop_ollama_model(name: str) -> None:
-    if name == EMBEDDING_MODEL:
-        try:
-            httpx.post(
-                f"{OLLAMA_URL}/api/embed",
-                json={"model": name, "input": ["unload"], "truncate": False, "keep_alive": 0},
-                timeout=30.0, trust_env=False,
-            )
-        except httpx.HTTPError:
-            pass
+    models = ollama_resident_models()
+    if models is None:
+        raise ProviderError("residency_unknown")
+    if not any((item.get("name") or item.get("model")) == name for item in models):
+        return
     subprocess.run(["ollama", "stop", name], check=False, capture_output=True, text=True)
     deadline = time.time() + 8
     while time.time() < deadline:
@@ -154,12 +150,16 @@ def admit_embedding() -> dict:
     snapshot = observe()
     if snapshot["unknown_residency"]:
         raise ProviderError("unmanaged_model_resident")
+    for model in snapshot["generation_residency"]:
+        name = model.get("name")
+        if name in GENERATION_OLLAMA_MODELS:
+            unload_if_idle(name)
     if mlx_identity() is not None:
-        # 27B already occupies unified memory; do not keep a generator leftover, but MLX itself is the active product model.
-        for model in snapshot["generation_residency"]:
-            if model.get("name") in GENERATION_OLLAMA_MODELS:
-                unload_if_idle(model["name"])
-    return observe()
+        raise ProviderError("competing_generator_resident")
+    after = observe()
+    if any(item.get("name") in GENERATION_OLLAMA_MODELS for item in after["generation_residency"]):
+        raise ProviderError("competing_generator_resident")
+    return after
 
 
 def release_embedding() -> None:

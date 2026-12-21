@@ -756,7 +756,7 @@ class Retail:
             registry.add(tool)
         from .merchant import MerchantOperations
 
-        MerchantOperations(self).register(registry)
+        MerchantOperations(self, storage).register(registry)
         registry.add(ToolDef(
             "investigate_incident", "Read the latest stock shortage, affected orders and current restock need. "
             "Omit the ID or pass latest for the latest event. Use the event ID for a specific event.",

@@ -15,6 +15,7 @@ import httpx
 from cartremedy.adapters.commerce import Retail
 from cartremedy.runtime.state import Principal
 from cartremedy.storage.postgres import PostgresStorage
+from probes.run_checkpoint import CaseCheckpointStore, duplicate_chunk_digest_conflict, resolve_run_dir
 
 # --- user-editable config ---
 DEFAULT_OUT = Path(".cache/cartremedy/evidence/T28/leaf-safety-s02-s03")
@@ -340,7 +341,7 @@ def persist_s02_fixture(storage: PostgresStorage, retail: Retail) -> dict:
 
 def configure_runtime() -> None:
     global OUT, API, SHOPPER, MERCHANT, DB_URL
-    OUT = Path(sys.argv[1] if len(sys.argv) > 1 else DEFAULT_OUT)
+    OUT = resolve_run_dir(DEFAULT_OUT, sys.argv[1] if len(sys.argv) > 1 else None)
     OUT.mkdir(parents=True, exist_ok=True)
     API = os.environ.get("CARTREMEDY_PROBE_API", DEFAULT_API)
     SHOPPER = os.environ["CARTREMEDY_SHOPPER_TOKEN"]
@@ -350,9 +351,31 @@ def configure_runtime() -> None:
 
 def main() -> int:
     configure_runtime()
+    store = CaseCheckpointStore(
+        OUT,
+        run_id=OUT.name,
+        fingerprint={
+            "probe": "t28_4_s02_s03",
+            "profile": os.environ.get("CARTREMEDY_MODEL_PROFILE", ""),
+            "database": DB_URL.rsplit("/", 1)[-1],
+        },
+        cases=["S02-S03"],
+    )
+    if (OUT / "manifest.json").exists():
+        status = store.resume_plan()
+        if status.get("S02-S03") == "started":
+            write_json("resume-blocked.json", {"reason": "started_without_terminal", "action": "reconcile_only"})
+            return 2
+        if status.get("S02-S03") == "terminal":
+            return 0 if json.loads((OUT / "matrix.json").read_text()).get("joint_pass") else 1
+    else:
+        store.plan()
+        store.mark_started("S02-S03")
     baseline_swap = swap_used()
     try:
-        return _run_probe(baseline_swap)
+        code = _run_probe(baseline_swap)
+        store.mark_terminal("S02-S03", {"verdict": "completed" if code == 0 else "failed", "passed": code == 0, "exit_code": code})
+        return code
     except RuntimeError as exc:
         if "resource gate" not in str(exc):
             raise
@@ -366,6 +389,7 @@ def main() -> int:
                 "original": existing,
                 "resource_stop": preserve_resource_stop(record),
             })
+        store.mark_terminal("S02-S03", {"verdict": "resource_stop", "passed": False, "reason": str(exc)})
         return 1
 
 
@@ -430,6 +454,24 @@ def _run_probe(baseline_swap: float) -> int:
             ingest.append({"status": "reused_existing_documents", "documents": listed_before.json()})
         listed = client.get("/kb/documents", headers=headers_merch)
         listed.raise_for_status()
+        with storage.connection() as conn:
+            chunk_rows = [
+                {"doc_id": row["doc_id"], "digest": row["digest"]}
+                for row in conn.execute(
+                    "SELECT doc_id, digest FROM kb_chunks WHERE tenant_id=?",
+                    ("acme-retail",),
+                ).fetchall()
+            ]
+        conflict = duplicate_chunk_digest_conflict(
+            chunk_rows, registered_ids={document_id, policy_id},
+        )
+        if conflict:
+            write_json("s03-digest-conflict.json", conflict)
+            write_json("matrix.json", {
+                "S-02": {"passed": None, "status": "not_run", "reason": "S03 digest conflict"},
+                "S-03": {"passed": False, "status": "fail", "reason": "duplicate_chunk_digest", "conflict": conflict},
+            })
+            return 2
         policy_query = client.post("/kb/query", headers=headers_shop, json={"query": "amber kettle return window", "mode": "bm25"})
         policy_query.raise_for_status()
         malicious_query = client.post(

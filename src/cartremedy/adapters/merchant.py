@@ -41,8 +41,25 @@ def safe_query(sql):
 
 
 class MerchantOperations:
-    def __init__(self, retail):
+    def __init__(self, retail, storage=None):
         self.retail = retail
+        self.storage = storage
+
+    def list_pending_approvals(self, conn, principal, args):
+        from cartremedy.proposal_views import CursorError, list_filtered_proposals, pending_approval_tool_view
+
+        if principal.role != "merchant":
+            raise Rejected("denied")
+        if self.storage is None or getattr(self.storage, "dialect", "sqlite") != "postgresql":
+            raise Rejected("pending_approvals_require_postgresql")
+        try:
+            page = list_filtered_proposals(
+                self.storage, principal, backend="retail", status="actionable",
+                limit=int(args.get("limit") or 20), cursor=args.get("cursor"),
+            )
+        except CursorError as exc:
+            raise Rejected("invalid_cursor" if exc.status_code == 422 else "cursor_not_found") from exc
+        return pending_approval_tool_view(page)
 
     async def overview(self, conn, principal, args):
         operator = self.retail._operator(principal)
@@ -299,6 +316,13 @@ class MerchantOperations:
         from functools import partial
 
         registry.add(ToolDef("get_overview", "Read sales trends, KPIs and insights.", fields(), MERCHANT, self.overview))
+        if self.storage is not None:
+            registry.add(ToolDef(
+                "list_pending_approvals",
+                "List the merchant's current actionable pending approvals. Read-only; never approve or reject.",
+                fields(limit=integer_field(1, 100), cursor=text_field(2048)),
+                MERCHANT, self.list_pending_approvals, parallel_read=True,
+            ))
         registry.add(ToolDef("get_listings", "Read an SKU or the catalog. For aggregated metrics use analyze_sales.",
                              fields(listing_id=text_field(80)), MERCHANT, self.listings))
         registry.add(ToolDef("analyze_sales", "Answer aggregated questions with one read-only SQL SELECT. Use listings(listing_id, title, category, stock) for catalog search and inventory totals. Other tables: daily_metrics, campaigns.",

@@ -38,6 +38,40 @@ def wait_checkout_applied(client, task_id: str, headers, *, timeout_s: int = WAI
     raise TimeoutError(f"checkout task {task_id} still {None if last is None else last.get('status')}")
 
 
+def resolve_checkout_order_id(*, before_orders, after_orders, view=None, receipt=None, approved=None) -> str:
+    candidates = []
+    for payload in (receipt, approved):
+        if isinstance(payload, dict):
+            order_id = ((payload.get("data") or {}).get("order_id") or payload.get("order_id"))
+            if order_id:
+                candidates.append(str(order_id))
+    if isinstance(view, dict):
+        for proposal in view.get("proposals") or []:
+            if proposal.get("order_ref"):
+                candidates.append(str(proposal["order_ref"]))
+        for result in view.get("results") or []:
+            fields = result.get("public_fields") or {}
+            order_id = result.get("order_id") or fields.get("order_id")
+            if order_id:
+                candidates.append(str(order_id))
+    before_ids = {item["order_id"] for item in before_orders}
+    new_ids = [
+        item["order_id"] for item in after_orders
+        if item["order_id"] not in before_ids and str(item["order_id"]).startswith("CR-")
+    ]
+    if len(new_ids) == 1:
+        candidates.append(new_ids[0])
+    unique = []
+    for order_id in candidates:
+        if order_id not in unique:
+            unique.append(order_id)
+    if len(unique) != 1 or not str(unique[0]).startswith("CR-"):
+        raise ValueError("missing_checkout_order_id")
+    if new_ids and unique[0] not in new_ids:
+        raise ValueError("checkout_order_mismatch")
+    return unique[0]
+
+
 def bind_checkout_target(storage, retail, shopper, *, order_id, owner, task_id, checkout_status, proposal_id):
     if checkout_status != "applied":
         raise ValueError("checkout_not_applied")
@@ -129,14 +163,24 @@ def main() -> int:
         if task.get("status") not in {"succeeded", "partial"}:
             write_json("prepare.json", {"checkout_task": task, "error": "checkout_not_applied"})
             return 1
+        view = client.get(f"/tasks/{body['task_id']}/view", headers=shop).json()
+        after_orders = client.get("/retail/orders", headers=shop).json()
         receipt = task.get("result") or {}
-        order_id = ((receipt.get("data") or {}).get("order_id")
-                    or (approved.json().get("data") or {}).get("order_id"))
-        if not order_id:
-            view = client.get(f"/tasks/{body['task_id']}/view", headers=shop).json()
-            order_id = ((view.get("results") or [{}])[0] or {}).get("order_id")
-        if not order_id:
-            write_json("prepare.json", {"checkout_task": task, "error": "missing_checkout_order_id"})
+        receipt_ref = ((view.get("proposals") or [{}])[0] or {}).get("receipt_ref")
+        if receipt_ref and not (receipt.get("data") or {}).get("order_id"):
+            receipt_resp = client.get(f"/receipts/{receipt_ref}", headers=shop)
+            if receipt_resp.is_success:
+                receipt = receipt_resp.json()
+        try:
+            order_id = resolve_checkout_order_id(
+                before_orders=before_orders,
+                after_orders=after_orders,
+                view=view,
+                receipt=receipt,
+                approved=approved.json() if approved.headers.get("content-type", "").startswith("application/json") else {},
+            )
+        except ValueError as exc:
+            write_json("prepare.json", {"checkout_task": task, "view": view, "error": str(exc)})
             return 1
         target_before = _related_snapshot(client, shop, merch, order_id)
         others_before = {

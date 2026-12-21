@@ -362,13 +362,13 @@ async def execute_turn_runtime(
         prompt, prior = messages[0]["content"], messages[1:-1]
     controller = Controller(
         storage, registry, principal, task.id,
-        query=text if session.profile == "full" and not structured_contract else None, job=job,
+        query=text if session.profile == "full" else None, job=job,
     ) if registry is not None else _NoTools()
     verify = business_goal(effective_goal, storage, retail, principal) if effective_goal and retail else None
     if effective_goal and effective_goal.kind in {"catalog", "catalog_lookup"}:
         prompt += (
             "\nRecommend only products with current tool evidence that meet the requested budget and stock constraints. "
-            "Put each recommendation on its own line with its exact SKU and current unit price. "
+            "Put each recommendation on its own line with its exact SKU, current unit price, and stock status. "
             "Keep prices and stock claims on the corresponding product lines. "
             "Start directly with the first SKU. Omit headings, introductions, and summaries."
         )

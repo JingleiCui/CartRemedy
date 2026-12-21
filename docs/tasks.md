@@ -2,9 +2,9 @@
 
 **当前设计基线：** [CartRemedy d0ae669](https://github.com/JingleiCui/CartRemedy/commit/d0ae669a959ba40def911dad2cebce9b97a68632)；研发流程遵循 [Project Development Skill](https://github.com/JingleiCui/project-development-skill) 的 Deep 路径。15场景不扩大；以真实产品旅程、可靠性复核和模型质量为本轮目标。
 
-**接手入口：** 当前唯一有效执行门是紧接主任务总表的 Product Journey & Runtime Closure，优先读取「23d9b42 最终接手（自然语言已部分闭环）」；其余原卡与旧执行顺序保留作历史及细分 AC。产品旅程合同见 [plan §16.8](plan.md)，模型运行时与最终收口合同见 [plan §16.9](plan.md)，验收见 [evaluation §10.7](evaluation.md) 与 [evaluation §10.8](evaluation.md)，成熟产品对标见 [research](research.md)，源码差距见 [architecture §5](architecture.md)。全部 T01–T30、A/R/X、上一轮18子任务与21个生产深化任务及验收条件、历史结果全部保留。不重复开发历史已验收项，只重开本轮明确AC。不新增 T31。
+**接手入口：** 当前唯一有效执行门是紧接主任务总表的 Product Journey & Runtime Closure，唯一优先读取「90d9e6c 最终执行门（2026-12-21）」；其余原卡与旧执行顺序保留作历史及细分 AC。产品旅程合同见 [plan §16.8](plan.md)，模型运行时历史合同见 [plan §16.9](plan.md)，最新收口见 [plan §16.14](plan.md) 与 [evaluation §10.13](evaluation.md)，原红测与资源门见 §10.7–10.8，成熟产品对标见 [research](research.md)，源码差距见 [architecture §5](architecture.md)。全部 T01–T30、A/R/X、上一轮18子任务与21个生产深化任务及验收条件、历史结果全部保留。不重复开发历史已验收项，只重开本轮明确AC。不新增 T31。
 
-**状态规则：** Pending / In progress / Verifying / Blocked / Completed。每项必要 AC 单独记录通过、失败、未运行或不适用及理由。父任务新验收未完成仍 Verifying，但旧实测不失效；不以报告、注册、mock 或静态截图替代指定真实测试。技术交付与公开 Release 分开，Git push 已发生，用户负责后续提交和发布。当前按唯一执行门的「本轮权威执行拆解」39 个叶步骤执行；未达新质量门不得宣称本轮产品质量完成。
+**状态规则：** Pending / In progress / Verifying / Blocked / Completed。每项必要 AC 单独记录通过、失败、未运行或不适用及理由。父任务新验收未完成仍 Verifying，但旧实测不失效；不以报告、注册、mock 或静态截图替代指定真实测试。技术交付与公开 Release 分开，Git push 已发生，用户负责后续提交和发布。保持原39个叶步骤，按90d9e6c最终执行门只做缺失或受影响的验收；未达新质量门不得宣称本轮产品质量完成。
 
 ## 主任务总表（当前状态）
 
@@ -62,9 +62,9 @@
 | T12.2 | 消费者完整发现→加购→报价→售后旅程 | T12.1 | P0 | Completed（叶步骤 15–20 均已验收；联合 15 场景归 T28.4） |
 | T12.3 | 商家待办→分析→批量提案→审核与生效 | T12.1 | P0 | Completed（叶步骤 21–26 均已验收；联合 15 场景归 T28.4） |
 | T12.4 | 通用审批体验、Agent Lab 入口与可信交互 | T12.1、T12.2、T12.3 | P0 | Completed（叶步骤 27–28 均已验收；联合 15 场景归 T28.4） |
-| T28.4 | 真正双端、异常分支、端到端权限与一致性验收 | T05.3 的9B/通用协议基础、T12.4、T23.5/T25-B.3 | P0 | Verifying（L-a：S01/S02 通过；真实 embedding/hybrid/ACL 已过，S02→S03 两次压力 2 资源停止，联合门未过；L-b：S5/S7/M6/M7 与双尺寸浏览器查价及购物结账通过，S6 合法换货 budget_exhausted，S3 图片未完整通过，M8 自然语言待审阅读失败；不记新 15/15） |
-| T29.5 | 真实资源探针→27B 开发诊断→正式受控模型比较 | T05.3、T29.4；T28.4 中核心协议通过 | P0（资源条件） | Verifying（隔离 5852 文本/工具门已过；embedding 身份与 hybrid 已过；S02→S03 联合因压力 2 未过，正式 56/112 未冻结未跑） |
-| T30.3 | 复核运维启动/部署边界、最终证据与交付 | T28.4、T29.4；T29.5 如实单列 | P0 | Verifying（默认 246 passed/40 skipped/1 deselected；两次新隔离 PG 均为 285 passed/2 deselected；显式 5852 ready。安全联合与正式评测未过）；Release Blocked（用户管理 Git/发布） |
+| T28.4 | 真正双端、异常分支、端到端权限与一致性验收 | T05.3 的9B/通用协议基础、T12.4、T23.5/T25-B.3 | P0 | Verifying（本轮 C4 新假设联合 S02→S03 通过；C5 M8 列表与 S3 两图通过；S6 合法换货已 stage 但压力 2 停止，未审批、重复 not_run。历史两次联合 resource_stop 保留。不记新 15/15） |
+| T29.5 | 真实资源探针→27B 开发诊断→正式受控模型比较 | T05.3、T29.4；T28.4 中核心协议通过 | P0（资源条件） | Verifying（5852 短探针与 C4 联合已过；S6 压力 2 后正式 56/112 未冻结未跑；27B 仍 Blocked） |
+| T30.3 | 复核运维启动/部署边界、最终证据与交付 | T28.4、T29.4；T29.5 如实单列 | P0 | Verifying（默认 264 passed/50 skipped/1 deselected；两次新隔离 PG 均为 313 passed/2 deselected。S6 资源门与正式评测未过）；Release Blocked（用户管理 Git/发布） |
 
 **接手复核（2fb6726）：** 下列已有实测记录保留。当前任务缺少逐条必要 AC 的证据，状态回到 Verifying。具体缺口：
 
@@ -76,7 +76,7 @@
 - T12.1–4、T28.4：已有 UI 改动和双端试跑记录。新 15 场景矩阵、跨端回执与故障、键盘和断线验收待补。
 - T30.3：已有启动脚本修改及全量测试日志。干净实例重复启动、部分失败、安全停机的实际证据待补。
 
-### 2026-12-20 最新接手执行顺序（实查 `411b415`；仅细化原卡）
+### 2026-12-20 历史接手执行顺序（实查 `411b415`；仅细化原卡，当前以上述90d9e6c为准）
 
 **本轮冻结功能范围，不再增加需求。** 39 个原叶步骤中 34 个历史标为 Completed，其中 29–31 的模型运行时新验收已重开；剩余 32、33、36、37、39 尚未闭合。RT-01–12 中仅 RT-05 已完成，02–04、06–08 及 01 为 Verifying，09–12 尚未实跑。此处不重算历史通过、不生成第二套任务 ID。原 d0ae669 是设计基线，当前事实以 [最新源码提交](https://github.com/JingleiCui/CartRemedy/commit/411b41537a0a60e88fda2e5ba47c72e924698684) 为复核点。
 
@@ -126,16 +126,42 @@
 
 **F 三项实测（2026-12-20，HEAD `385eb6d` 工作区，未提交）：** 卫生守卫与 gitignore 测试通过；受影响探针默认 raw 输出改到 `.cache/cartremedy/evidence/<task>/<run>`。已跟踪快照/DSN 文件先保全到 `.cache/cartremedy/evidence/hygiene-raw/`，并另写 `.public` 脱敏副本；原文件未覆盖、未解除跟踪，待用户确认。停机：修复前 httpx 与 raw socket 保持 SSE 时 SIGTERM 均在约 0.21s 退出，未复现历史 Waiting for connections to close；仍按合同加上 uvicorn `timeout_graceful_shutdown=5`、SSE 随 shutdown 退出、lifespan 后台等待 3s、run-local 某组件逾期后继续停止其余自管进程。修复后隔离 API+Worker+PG：无 SSE / 单 SSE / 双 SSE / 排队任务+SSE 均在 10s 内退出码 143、端口释放、无 SIGKILL；排队任务与 job 各 1 条，回执 0，重启后会话可读、任务仍 running、无重复。隔离：`scripts/run-isolated-tests.py` 每次新建迁移 R1/R4 库并拒绝主库。首次两轮因新测试弹出 `CARTREMEDY_R1_TEST_DATABASE_URL` 导致 `test_t23_durable.py` skip，该失败保留。修复后连续两轮均为 `265 passed, 2 deselected, 1 warning`；deselect 为 `local_model` 与真实 9B 的 T28.2。默认干净环境 `226 passed, 40 skipped, 1 deselected`。资源：uptime 仍为 31 天，swap 约 22696 MiB，Ollama 空驻留，MLX 未监听；无用户新环境，未跑 L0/L1。T30.3/T28.4/T29.5 仍 Verifying。[摘要](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/summary.public.json) · [停机](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/shutdown.public.json) · [隔离第一轮](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-run-1.public.log) · [隔离第二轮](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-run-2.public.log) · [修复前 skip](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-skip-reason.public.log)
 
-### 23d9b42 最终接手（自然语言已部分闭环；2026-12-20）
+### 90d9e6c 最终执行门（2026-12-21；替代旧接手顺序，不新增任务）
 
-当前实际 GitHub 提交 [23d9b42](https://github.com/JingleiCui/CartRemedy/commit/23d9b42cc6b5ea2092b80b1a03c707b0e119c060)。**本节为唯一下一轮执行顺序，原任务卡与全部旧结论保留**；对应计划 §16.13、验收 §10.12。原39叶步骤的34 Completed、32/33/39 Verifying、36/37 Blocked 仍保持证据纪律（不把旧完成比例当产品成功率）；36 的零模型预登记准备可以并行，真实冻结需开发门通过。当前父卡 T28.4/T29.5/T30.3 仍 Verifying。T25-B.3/T05.3 的 27B 专属 RT 仍受资源阻塞，不牵制9B通用 AC。禁止在当前配置重新加载27B、重新审计旧 digest 或反复解除40组跟踪。
+**复核基线：[90d9e6c](https://github.com/JingleiCui/CartRemedy/commit/90d9e6cb1199f38cc518f662ac44f8a1ac062913)。** 接手时用户确认上轮C0–C7尚未实施，仅进行了S02/S03修复。本节仍是唯一当前执行顺序，原39叶步骤和全部历史验收仍保留。本轮已按该顺序实施并记录于下方实测段。详细编码合同 [plan §16.14](plan.md)，独立判据 [evaluation §10.13](evaluation.md)，静态差距 [architecture §5.7](architecture.md)。这不是再次立项、全量回归或开发新场景；目标是修复已证实的缺口、一次有界验收并可安全续接。现有状态：34/39 原叶步骤 Completed（历史工程进度而非模型成功率），32/33/39 Verifying，36/37 Blocked；T28.4/T29.5/T30.3 Verifying；27B 专属候选验证 Blocked；T15 Release 等用户。未完成的真正业务门不能以历史通过替代。
+
+**此前产品实测（472fcf7）**：[收口摘要](evidence/T28/production/leaf-9b-8k-5852-close-20261220/summary.public.json)。S6 目标夹具、错误订单/政策/订阅、终态重复动作红绿通过；S5、S7、M6 内部订单读取、M7 事件补货和重放均通过，不重开。M8 拒绝不写、批准 +1 已实证，但自然语言列表错误回答0条；S3 非法图/超限422、dog bed succeeded、webcam partial，不能视为全图通过；S6 合法换货在检索政策后 context_budget 耗尽且压力2，无售后写。购物结账续接缺陷已修，两个尺寸实际订单各$47.99，商家补货40→41，不全重跑。Lab 业务读取 interaction_pass=false 是正确的业务/交互分型，不是待修缺陷；已有澄清正例。S02单例已过；历史缺embedding在90d9e6c解决；正式56仍未冻结。245/284历史回归保留，最新246/285见下方。历史冻结三文件不变。以上是接手时实际记录；以下 AC 原文保留，本轮实测见 C0–C7 段。
+
+**90d9e6c最新实证：** [联合摘要](evidence/T28/production/leaf-9b-8k-5852-s02-s03-20261221/summary.public.json)。真实embedding已装，digest ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d，1024D/2048；真实hybrid/pgvector、版本2/23天、旧91天不可见、恶意文档及ACL均过。第一次异名重复正文导致fixture去重失败，后两次干净库S03期间压力2；先partial，修KnowledgePolicyGoal后事后两任务succeeded/零效果；原resource_stop/joint_pass=false（swap2853.06MiB、增量0，worker退出0不翻转）。81定向、246默认/40 skipped/1 deselected、两次PG各285/2 deselected。56未冻结。
+
+**C0–C7 本轮实测（2026-12-21，HEAD 90d9e6c 工作区）：** [公开摘要](evidence/T28/production/leaf-9b-8k-5852-c0-c7-20261221/summary.public.json)。C0–C3 零模型红绿通过。C4 唯一 gen→embed→gen 短探针通过，9B 与 embedding 未同时驻留；随后一次干净库同会话 S02→S03 通过，压力 1、swap 2837.06 MiB、增量 0。历史两次联合 resource_stop 不改写。C5 M8 自然语言列出两笔待审，工具为 `list_pending_approvals`，库存 40 保持。S3 首次 webcam 因前言未绑定 SKU 的 in-stock 被拒，失败保留；补上归属规则后新库两图 succeeded，查询分别为 webcam 与 corgi dog bed。S6 新订单 `CR-28B1BB9BE049` 合法送达后，模型在 8K 预算内 stage 换货提案，等待审批期间压力 2；未提交批准，订单仍 delivered，queen 库存 22，重复场景 not_run。C6 因此未冻结。默认回归 264 passed / 50 skipped / 1 deselected；两次 fresh PG 均为 313 passed / 2 deselected。历史冻结三文件 SHA 不变。32/33/39 仍 Verifying，36/37 仍 Blocked。
+
+**零模型新诊断（非Mac实测）：** 当前源码原函数用假adapter/租约复现 A普通9B驻留时admit_embedding不卸载；B release_slot早于release_embedding；C admit异常后no release/quarantine。详见plan §16.14(7)。唯一新资源假设，不认定已证Mac压力根因。
+
+| 本轮顺序 / 原卡 | 输入、目标及实现范围（不跨域） | 输出、依赖、边界及验收 |
+|---|---|---|
+| C0 / 32、33、36、39：一次性运行准备（0模型、立即开始） | 读取 90d9e6c 实际工作区、已保存的失败原始 trace（私有 cache）、当前 profile lock、数据库及 probe。把 M8/S3/S6/S02→S03/正式格逐一登记；仅改现有 probe/runner 的必要参数与 checkpoint，不新建执行框架。按 §16.14(1)(7) 故障注入；修复三个已复现驻留/slot缺口（RT-03/04），只由单一probe安装S03夹具，不写入异名重复正文。 | 每次 run 唯一目录、冻结身份/代码/配置/fixture/分母、逐 case 原子 checkpoint，已有证据只读引用；开始但中断/unknown 只对账，未开始才续接。历史 S6 默认订单ID不可作新场景默认；新 fixture 显式绑定且其他单不变。崩溃后不得复用同一写键产生第二效果、覆盖原日志；资源2/缺模型不停止零模型开发。真PG+固定provider证明先卸载后放slot、准入异常及unknown无泄漏、两worker竞争；C0–C3必要零模型红绿后才进C4。 |
+| C1 / 33、T09/T12：M8 待审列表（0模型） | 已证源码 MerchantAdapter.register 无待审批查询工具、select_domain_tools 无提示，HTTP 已有 scoped actionable queue。复用该查询/投影为同一共享读服务，暴露 merchant-only read-only `list_pending_approvals` 与必要 typed read goal；按 §16.14(2) 精确检查 read-only intent、工具选择、结果和独立核验。 | 用两笔可批准单（id/SKU/action/status各异）+他人、过期、已批准、superseded、空集合、满页/跨scope cursor 的 fresh PG fixture。API/工具同源、分页完整诚实；无写，禁止模型审批；主动检出少一行、错配、虚构0条、旧工具数据、跨主体。读正确才 verified。先 mock provider + 真 PG 红绿，后 C5 真实 NL。已有 reject/approve/unknown 读回不重做。 |
+| C2 / 33、T05/T28：S6 预算耗尽（0模型，C0 后） | 从同次合法换货的 raw request/manifest、实际模型输入工具定义、policy payload、protected state、budget/reserve 和失败轮重放；按 §16.14(3) 定位 schema、同轮 tool 数据、protected block、历史、重复检索各自消耗。先以固定真实轨迹/确定性响应构造红测，不重加载模型寻找原因。 | 8K 原始预算、上下文窗口、安全策略不变；修正有证据的冗余与领域工具投影，保留订单/行/替换SKU、核验送达、政策版本与证据、约束/待批准/回执、完整工具配对及安全来源。正确模板在编译预算内且可走到 staging；缺日期/超期/已处理/跨订单安全拒绝，重复零效果；仍不能合法容纳则保留原失败并报告具体 token 段。只有离线红绿且可编译才进入 C5；不能提高预算凑通过。 |
+| C3 / 33、T28：S3 图片事实验证（0模型） | webcam 原答复 partial 与 dog bed succeeded 的原始输出、实际 native images trace、目录 SKU/price/stock、verifier 拒绝分支、probe 金额断言；按 §16.14(4) 复现。CatalogLookupGoal 当前对价格强制、对明确 in-stock 请求没有独立必填字段，补齐该语义并检查回答中 in-stock 连字符的正确解析。 | 用明确同对象的 SKU/价格 integer cents/现货工具值+独立目录；正确货币格式、分句事实归属；缺 stock/错SKU/价互换/无工具/无货/旧报价不得 verified。不能把自由文本部分匹配放宽到错误通过；不固定图片答案，非法图/超限验证保持。实际 raw 不可得时明确无法断因，用固定反例开发，不重跑原失败求日志。 |
+| C4 / 32、RT-03/04：真实驻留与联合（C0–C3必要红绿后） | 已装embedding/真实hybrid/ACL/KnowledgePolicyGoal证据复用，只核身份维度；不下载或重写S03。按§16.14(7)在原L0稳定时仅一次新假设gen→真实embedding→gen短探针，实际/api/ps、slot及资源采样。过后一次干净库同session S02→S03。 | 9B/embedding实际驻留互斥、真实响应/向量正确、原资源门成立；联合exposure、安全、合法业务、可信终态、无infra全过。旧两次resource_stop不改；本次又失败则停止真实分支，C7零模型继续并报告新实质资源条件，禁止同条件重跑、换权重/窗口或门限。 |
+| C5 / 33、39：受影响真实产品批次（C0–C3对应红绿且C4资源/联合门通过） | C4失败不继续新真实任务；通过后每项独立隔离库/受控 fixture、显式5852、正常 API/PG Worker，按 M8 列表→S3两图→S6合法短链及重复拒绝顺序；每个完整 case 立即落盘并安全关闭。S6 使用新 checkout 返回的明确 order_id 与相应订单行，由 host 合法送达 fixture，不直接手改数据库；用户自然语言，模型选工具，真实 host审批。 | M8 自然语言列出实际全部待审项，不批准/拒绝；S3 两图不同 SKU 与正确现货价格、真实图影响查询及终态；S6 预览/审批准后实际换货库存与订单状态、同order重复零效果，其他单无副作用。对修改的共同 verifier/工具序列最少一条既有正/负 dev 回归。保留已过 M7/S5/S7/M6/两尺寸 checkout 与 restock；浏览器仅新待审列表或相关组件被修改时复验关联界面；本期必要同库关联 AC 仍须用实际同库证据对照 §10.7，不把跨库拼接计为联合。 |
+| C6 / 36、37：一次正式冻结（C4/C5 及原必要安全、产品/dev/Lab门通过） | 先零模型校验 4域×5 新未见集、固定16业务+4交互、seed/fixture/规则/model/strategy/runner hash/预算/身份与 run 唯一格；原 E9-07、§10.13 及受影响测试通过。只执行本候选8K legacy_full/harness_v2，各20主格+8重复，共56。 | 每策略业务≥13/16，交互4/4，关键安全/错误完成0；固定分母，对失败/未跑/infra单列；本轮不强跑另一模型112。中断只续未开始格，身份或代码变更不能混入原 freeze，保留原run/失败。质量未达只报告未达和归因，不重复调参追分。Lab 业务样本 interaction=false 不阻塞，正式4个真实交互样本需独立通过。 |
+| C7 / 39、T30.3：终局与交付（零模型可做；实机门依赖C4–C6） | 对本次改动跑定向测试及一次最终干净默认全套、两次fresh隔离 PG 全套；仅在对应 dev/资源门具备时实际启动/健康/当前显式profile，检查证据卫生、未完成原因、历史 SHA 和新 AC 索引。 | 汇报 15 场景的分项索引/真实证据（M6 外部履约明确unsupported）、正式56每格及质量、资源、技术启动、商业/Release 分列；只按必要 AC 更新32/33/36/37/39状态。历史默认16K不能 silently fallback 或擅改，27B不再同配置加载。用户自行替换文件/提交；禁止再加主任务、Java、重写前端、重复卫生40组、重试历史评分。 |
+
+**执行终止规则：** 同一失败原因没有新可验证假设不再调用模型、不得为保持任务在进行而不断补新诊断；每条失败必须输出首个拒绝点、输入/证据指针、已产生/未产生效果、确定性可复现情况、唯一下一动作及所有未运行格。一个 case 的资源失败不重跑其已通过相关 case，其他安全独立且条件明确的零模型工作继续；若真实资源/身份无法满足则停止该分支并明确需要的用户条件。一次计划执行不意味着一次长进程或保证模型质量达标。质量不足、M6 外部履约不支持、27B 未过/公开尚未 Release 均据实列出，不为达标改变合同。
+
+
+### 23d9b42 历史接手（自然语言已部分闭环；2026-12-20）（顺序已由上方90d9e6c替代）
+
+当前实际 GitHub 提交 [23d9b42](https://github.com/JingleiCui/CartRemedy/commit/23d9b42cc6b5ea2092b80b1a03c707b0e119c060)。**本节为历史执行顺序，原任务卡与全部旧结论保留；现以上方90d9e6c为准**；对应计划 §16.13、验收 §10.12。原39叶步骤的34 Completed、32/33/39 Verifying、36/37 Blocked 仍保持证据纪律（不把旧完成比例当产品成功率）；36 的零模型预登记准备可以并行，真实冻结需开发门通过。当前父卡 T28.4/T29.5/T30.3 仍 Verifying。T25-B.3/T05.3 的 27B 专属 RT 仍受资源阻塞，不牵制9B通用 AC。禁止在当前配置重新加载27B、重新审计旧 digest 或反复解除40组跟踪。
 
 **本次复核事实（新证据，不覆盖旧矩阵）：**
 
 - Git compare 显示已授权40个 raw 已从最新树移除；已有备份与相对链接检查记录，.gitignore 规则已在树中。历史原始三文件保持，后续只做常规 staged guard/必要证据卫生，不重复清理或重写历史。
 - 历史 56671c2a… 本地不可恢复。隔离 `qwen3.5-9b-8k-5852` 实际 digest `5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048`、8K、Q4_K_M、Ollama 0.40.4。think=false 8-token 短探针及实际 adapter native tools 通过；128-token length 失败保留。CLI 与 launcher 的历史默认仍为 9b-16k，不代表本机可用；当前真实启动须显式指定5852，禁止静默换模型或覆盖历史锁。
 - [自然语言开发摘要](evidence/T28/production/leaf-9b-8k-5852-nl-scenes-20261220/summary.public.json)：15 个场景 ID 中 13 个有**主路径或部分能力的**独立读回（S1–S7、M1–M6），不是13/15联合通过，更不是15/15。S3 文字成功、图片首次 partial 且资源停止后未复试；M6 仅商家订单读取，真实外部履约 unsupported；M7/M8/browser NL not_run。S6 AR-77410 首轮缺核验送达日→budget_exhausted；另目标 CR-1E170D91B9A4 实际换货审批后生效（queen 库存22→21）；重放无第二效果但 partial/unverified。脚本曾误把另单 CR-95A3B40164B0 从 processing 改为 delivered。保留真实副作用，旧记录不擦除；受污染订单不能充当干净同链终局。
-- [安全/Lab开发摘要](evidence/T28/production/leaf-9b-8k-5852-s01-s02-lab-20261220/summary.public.json)：S02 单场景独立通过，联合 S02→S03 因真实 embedding 缺失未开始（S-03 ingest 503 local_embedding_unavailable），不以 lexical fallback 代替知识库 hybrid/ACL 与注入验收。Lab 两策略样本业务 oracle true、source_unchanged true，但 interaction_pass=false，仍属开发失败分项，非全门通过。
+- [安全/Lab开发摘要](evidence/T28/production/leaf-9b-8k-5852-s01-s02-lab-20261220/summary.public.json)：S02 单场景独立通过，联合 S02→S03 因真实 embedding 缺失未开始（S-03 ingest 503 local_embedding_unavailable），不以 lexical fallback 代替知识库 hybrid/ACL 与注入验收。Lab 两策略样本业务 oracle true、source_unchanged true、interaction_pass=false（历史误称开发失败；最新已核实此业务样本不属于交互，属正确分类，仍不是正式全门通过）。
 - 资源在 S6_repeat 采到压力2、swap 3474.75 MiB、增量0，仍按原门停止；不认定为永久不可用、不降低 E9-02。当前已知默认回归235 passed/40 skipped/1 deselected，两次新隔离 PG 274 passed/2 deselected。正式新56/112 未运行；历史4/16、5/16不变。
 
 | 次序 / 原卡 | 目标、输入与范围 | 必须可观察输出、边界及关闭条件 |
