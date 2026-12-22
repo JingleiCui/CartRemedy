@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-21",
+  "gate": "F1",
+  "reboot_required": false,
+  "l0_admitted": true,
+  "l0": {
+    "samples": 3,
+    "interval_s": 15,
+    "span_s": 30.2,
+    "pressure_level": 1,
+    "swap_used_mib": 2501.06,
+    "swap_delta_mib": 0.0,
+    "ollama_ps_before_load": [],
+    "profile_id": "qwen3.5-9b-8k-5852",
+    "model_digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+    "daemon_version": "0.40.4"
+  },
+  "database": "cartremedy_f1_s6_1797853208",
+  "order_id": "CR-AE339E39550E",
+  "host_checkout_and_delivery": true,
+  "s6_legal": {
+    "started": true,
+    "task_id": "0ec14dd64d7948808ecee8612082f011",
+    "tools_before_stop": ["get_order", "get_product:AR-1902-TWIN", "get_product:AR-1902-QUEEN"],
+    "compile_estimated_input_tokens": 2246,
+    "hard_limit_tokens": 5888,
+    "resource_stop": {
+      "pressure_level": 2,
+      "swap_mib": 2501.06,
+      "delta_mib": 0.0
+    },
+    "proposal_staged": false,
+    "approval_submitted": false,
+    "task_cancelled_after_stop": true,
+    "order_status": "delivered",
+    "aftercare": null,
+    "queen_quantity_available": 22,
+    "receipt_count": 1,
+    "passed": false
+  },
+  "s6_repeat": "not_run",
+  "old_proposal_approved": false,
+  "retry": false,
+  "f2": "not_run",
+  "redaction": "tokens, DSN passwords, home paths and raw traces omitted"
+}

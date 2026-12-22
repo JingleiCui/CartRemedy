@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-21",
+  "gate": "F3",
+  "source_changed": true,
+  "changed": [
+    "probes/t28_4_s6_continue.py",
+    "tests/test_f1_s6_approval_guard.py"
+  ],
+  "affected_pytest": "13 passed",
+  "default_pytest": "288 passed, 50 skipped, 1 deselected",
+  "fresh_pg": [
+    "337 passed, 2 deselected",
+    "337 passed, 2 deselected"
+  ],
+  "isolated_first_attempt": "collection error: PYTHONPATH unset, probes import failed; retained, not rewritten as pass",
+  "deselect": [
+    "tests/test_t28_2_security_matrix.py::test_t28_2_e9_05_security_matrix_s01_to_s08",
+    "local_model"
+  ],
+  "historical_sha256_unchanged": true,
+  "formal_56": "not_run",
+  "s6_legal_exchange": "resource_stop_pressure_2",
+  "explicit_5852_start": "ready_then_stopped_after_resource_gate",
+  "default_16k_unchanged": true,
+  "release": "blocked_user_git"
+}

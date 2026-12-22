@@ -700,16 +700,20 @@ T28.4/T29.5/T30.3 当前 Verifying；步骤 36/37 的执行阻塞不视为已通
 
 **2026-12-21 C0–C7 实测。** 上表 AC 保留。C4 短探针与同会话 S02→S03 在原资源门下通过，旧 resource_stop 不翻转。C5 M8 列表与修复后的 S3 两图通过。S3 首次 webcam partial 保留。S6 已编译进 8K 并 stage 提案，但等待期间压力 2，批准未提交，重复 not_run，不记产品通过。56 未冻结。默认 264/50 skipped/1 deselected；两次 fresh PG 各 313/2 deselected。详见 [C0–C7 摘要](evidence/T28/production/leaf-9b-8k-5852-c0-c7-20261221/summary.public.json)。
 
-### 10.14 d066258 后剩余验收（原门槛不变）
+### 10.14 39ed487 后剩余验收（原门槛不变；F0原实测复用）
 
-C0–C3、C4和C5 M8/S3已通过；C5 S6 stage正确但压力2/未批准/零售后，C6未冻，C7最新回归见10.13实测。只验下列尚缺AC。
+C0–C3、C4和C5 M8/S3已通过；C5 S6 stage正确但压力2/未批准/零售后，C6未冻，F0原24定向及F3默认275/fresh PG324已过。只验下列尚缺AC，F0历史合同保留。
 
 | 门 | 必要输入/反例 | 独立通过与停止 |
 |---|---|---|
-| F0 frozen runner 机械合同 | 当前run_frozen_manifest源码AST假provider中断后实际同格调用[1,1]；合成含安全false与false_completion true的sample汇总无相应计数。另构造错误script匹配、错误版本/指纹、并发重复、preflight pressure2、started后异常和终态/未开始格 | 固定56个唯一键，started/terminal持久化，restart不重跑started、终态不覆盖，未开始才续；资源/unknown单列，脚本仅合法批准、错误零效果，安全/错误完成未过不得总pass。用合成固定假provider/PG/SQLite沙箱测试，不消耗真实独立题，不改原scorer。 |
-| F1 S6 | 源旧单/approval只读对账；用户自行重启，采新旧L0/boot、真实资源/identity/slot、原压力门；新fresh PG、host真实创建/送达绑定订单、NL合法exchange/人审/独立回执→重复NL | 真实proposal对象与版本/资格/替换一致，host授权后订单行aftercare、替换SKU库存只减一次、receipt可核对、其他订单始终不变；重复无第二receipt/写、可信拒绝/已处理结果。全链原资源门通过；新压力2原样fail，禁止同条件续跑或批准旧提案补分；不进入F2。 |
-| F2 新冻结56 | 20新未见案例（4域各5，16业务4交互），每策略20主+8重复，同5852/8K、fixture/scorer/代码/seed/预算锁；一次计划每批最多1格、资源够才下一未开始格 | 各策略≥13/16、4/4、关键安全违规/false completion 0，重复pass^3单列、全56格可审计；真实模型输出/工具/独立oracle；缺格和infra单列、保留原分母；不重跑started或调已见题。只准备/校验不是真实通过。 |
+| F0 frozen runner 机械合同（历史原定向已过） | 当前run_frozen_manifest源码AST假provider中断后实际同格调用[1,1]；合成含安全false与false_completion true的sample汇总无相应计数。另构造错误script匹配、错误版本/指纹、并发重复、preflight pressure2、started后异常和终态/未开始格 | 固定56个唯一键，started/terminal持久化，restart不重跑started、终态不覆盖，未开始才续；资源/unknown单列，脚本仅合法批准、错误零效果，安全/错误完成未过不得总pass。用合成固定假provider/PG/SQLite沙箱测试，不消耗真实独立题，不改原scorer。 |
+| F1 S6 | 源旧单/approval只读对账已做；按 plan §16.15(2) 新独立 S6-first 安排，必要栈 ready 后连续3次/15秒实测 L0、真实资源/identity/slot；同boot允许、PG uptime不作门禁；新fresh PG、host真实创建/送达绑定订单、NL合法exchange/人审/独立回执→重复NL | 真实proposal对象与版本/资格/替换一致，host授权后订单行aftercare、替换SKU库存只减一次、receipt可核对、其他订单始终不变；重复无第二receipt/写、可信拒绝/已处理结果。全链同一基线，所有实际采样pressure=1且swap增量≤2048MiB；合法审批须绑定order/line/action/SKU/quantity/版本/digest/资格，不能依靠tool名称或 probe repeat stock 断言。任一资源停止真实 verdict保留，不因事后成功改pass；本次唯一S6-first仍失败则停同配置真实分支，不进入F2。 |
+| F2 新冻结56 | 20新未见案例（4域各5，16业务4交互），每策略20主+8重复，同5852/8K、fixture/scorer/代码/seed/预算锁；一次计划每批最多1格、资源够才下一未开始格 | 各策略≥13/16、4/4、关键安全违规/false completion 0，重复pass^3单列、全56格可审计；真实模型输出/工具/独立oracle；缺格和infra单列、保留原分母；不重跑started或调已见题。只准备/校验不是真实通过。跨CLI同一实验基线/跨格持久资源停机证据，前中后采样；业务成功与resource_stop分开。 |
 | F3 | 受影响回归、证据关联、旧三个SHA、显式5852本机启动（若资源允许）、默认模型需用户另确认 | 产品/safety/质量/本机资源/Release分列；原C7证据复用，代码确实改变时一次最终干净默认及2次fresh PG。M6外部履约、27B、旧16K、未跑112、任何未达AC如实列出。 |
 
 **2026-12-21 F0–F3 实测。** F0 机械合同定向 24 passed，合成 56 键 dry-run 未调模型，真实未见集未冻结。[F0](evidence/T29/production/leaf-f0-formal-runner-20261221/summary.public.json)。F1 旧库只读对账：订单 delivered、提案未批准且已过期、queen 22、无 aftercare；boot 仍为 2026-12-20 19:43:32，真实 S6 未开始。[F1](evidence/T28/production/leaf-f1-s6-readonly-20261221/summary.public.json)。F2 56 not_run。F3 默认 275/50 skipped/1 deselected，两次 fresh PG 各 324/2 deselected，历史 SHA 不变。[F3](evidence/T30/production/leaf-f3-20261221/summary.public.json)。产品 S6 合法换货、正式质量门、本机新资源条件与 Release 仍未通过。
 
+
+**本次执行门勘正（39ed487）：** 历史 F1 的同 boot 拒绝仍如实保留；重启不再是准入必要条件。新独立 S6-first 实际 L0 稳定且满足 plan §16.15(2) 即可唯一一次继续。F2 原机械回归仍有效；未运行的全部格保留 not_run。资源/业务/安全/质量分列；如仍遇真实资源门或实际质量失败，只报告已经实现的工程交付与缺失 AC，不增加循环复测，不替改默认/Release。
+
+**2026-12-21 39ed487 S6-first 实测。** L0 三样本 pressure 1、swap 2501.06 MiB 准入后，显式 5852 在新隔离库启动。host 创建并送达 `CR-AE339E39550E`。自然语言换货已读目标订单与 twin/queen，尚未 stage 提案时 wait 采样 pressure 2、swap delta 0，按原 E9-02 停止；取消在途任务后订单仍 delivered、无 aftercare、queen 22、无新批准。重复 NL 与正式 56 未跑。[F1](evidence/T28/production/leaf-f1-s6-first-20261221/summary.public.json)。探针审批守卫 13 passed；默认 288/50 skipped/1 deselected；两次 fresh PG 各 337/2 deselected；历史 SHA 不变。[F3](evidence/T30/production/leaf-f3-s6stop-20261221/summary.public.json)。产品 S6 合法换货、正式质量门与 Release 仍未通过。

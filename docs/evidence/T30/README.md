@@ -38,4 +38,5 @@
 
 - 干净默认回归、隔离 PG 回归、污染/失败保留日志与历史 SHA：[leaf-affected-regression-1797763915](production/leaf-affected-regression-1797763915/)
 - T30.3 仍 Verifying：安全联合门、15 场景自然语言门和正式模型评测未过。
+- 2026-12-21 39ed487：S6 探针守卫改动后默认 288 passed，两次 fresh PG 各 337 passed；S6-first 资源门停止，正式 56 未跑。[leaf-f3-s6stop-20261221](production/leaf-f3-s6stop-20261221/summary.public.json)
 - 2026-12-20 重启后 27B 8K L1 资源门失败，9B 8K 短载空响应且 digest 不符；C/E 未跑。40 组 raw 解除跟踪因交接包缺失未执行。

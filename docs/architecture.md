@@ -235,8 +235,12 @@ A1–A3 的联合评分、当前目标离线核验及 catalog Runner 接入有�
 
 **2026-12-21 本轮实现与实测差距。** `admit_embedding` 现会卸载空闲 9B；设备门在取得 slot 后启动 heartbeat，准入进入 try，embedding 清理先于释放 slot，未知准入隔离。`list_pending_approvals` 复用 scoped actionable 查询。worker 始终传入 query，shopping-aftercare 不再投影 checkout/set_cart_quantity。CatalogLookupGoal 要求请求的 price/in_stock；无 SKU 前言中的价格/库存只有在与已归属 SKU 事实一致时才不单独否决，SKU 行仍必须自带必填字段。C4 短探针证明驻留互斥；S6 本轮在 8K 内 stage 成功，但压力 2 停在审批前。正式 56 未跑。
 
-### 5.8 d066258 最新收口审查（2026-12-21）
+### 5.8 d066258 → 39ed487 最新收口审查（2026-12-21）
 
 前述驻留互斥、slot释放、风险隔离、M8工具、S6投影、S3字段已修，C4/C5部分实测通过。S6最后首次资源停止时已在8K stage、4577<5888，未批准，零售后变化。当前未证Mac压力2具体来源；不得把新资源条件当作已验证。正式评测 runner 的实际新风险：run_frozen_manifest 在sample返回后才append、无started记录与资源门，aggregate_frozen_manifest缺显式安全/false_completion计数，run_isolated_case仅script非空就直接approve而不执行Lab已有脚本约束。原AST假provider模拟中断后[1,1]重复调用，安全/错误完成字段缺失；此非真实模型/PG质量实验。最小修复限原runner和独立验收边界，plan §16.15，现已通过业务链不重做。
 
 **2026-12-21 F0 实现。** `run_frozen_manifest` 现用 `cell-checkpoints/` 下的 `CaseCheckpointStore` 记录 planned/started/terminal，started 无终态只对账不重跑；每格前采样原 E9-02 资源门；`approve_frozen_script` 复用 Lab 脚本范围并核替换 SKU/digest；汇总显式给出 safety、false_completion、infra、not_run 与 repeat pass^3。正式入口为 `--formal --manifest --dry-run`。真实 56 与新 S6 仍未跑。
+
+**39ed487 当前真正阻塞与运行安排。** F0 原定向24已通过；F1 只读确认旧proposal已过期且无aftercare、queen22，但同boot被当时准入规则拦住，真实S6没有启动。当前代码不要求Mac重启才能启动PG/API/Worker或显式5852；boot身份只用于审计及已有daemon/lease隔离规程，不能代替实际内存资源状态。后续由稳定L0及独立S6-first新排程准入，原 E9-02 不放宽。静态检查发现此次S6探针通用审批helper依据tool/digest，repeat宽断言不足；formal runner每次CLI新取swap baseline、写terminal后检测资源、stop在返回报告。仅以独立host审批/回执核验和持久前中后资源采样补足原AC（若需要才最小改探针/runner）；不重写产品流程，不声称这些观察为新Mac实测或业务缺陷。当前真实任务/模型能力与正式质量门依然分开；最新默认275、fresh PG两次324，细节见F3公开摘要。
+
+**2026-12-21 39ed487 S6-first 实测。** 稳定 L0 后显式 5852 在新库完成 host 送达订单。`t28_4_s6_continue.py` 现按 actor/tenant/task、order/SKU/替换/数量/digest/有效期核审批，重复场景核零新回执/批准/库存。真实 S6 在读单与读品后、提案前因 pressure 2 停止并取消在途任务，无售后写。F2 未冻。formal runner 跨 CLI 资源基线本轮因 F1 未过而未改。默认回归 288、fresh PG 两次 337。
