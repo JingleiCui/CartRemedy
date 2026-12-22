@@ -62,9 +62,9 @@
 | T12.2 | 消费者完整发现→加购→报价→售后旅程 | T12.1 | P0 | Completed（叶步骤 15–20 均已验收；联合 15 场景归 T28.4） |
 | T12.3 | 商家待办→分析→批量提案→审核与生效 | T12.1 | P0 | Completed（叶步骤 21–26 均已验收；联合 15 场景归 T28.4） |
 | T12.4 | 通用审批体验、Agent Lab 入口与可信交互 | T12.1、T12.2、T12.3 | P0 | Completed（叶步骤 27–28 均已验收；联合 15 场景归 T28.4） |
-| T28.4 | 真正双端、异常分支、端到端权限与一致性验收 | T05.3 的9B/通用协议基础、T12.4、T23.5/T25-B.3 | P0 | Verifying（C4/M8/S3 已过；S6-first L0 通过后真实启动，pressure 2 停在读单/读品后，未提案未批准，queen 仍 22，repeat not_run。不记新 15/15） |
-| T29.5 | 真实资源探针→27B 开发诊断→正式受控模型比较 | T05.3、T29.4；T28.4 中核心协议通过 | P0（资源条件） | Verifying（F0 runner 已通过原定向验收；F1 S6-first 触发原资源门后同配置真实分支停止；正式 56/112 未冻结未跑；27B 仍 Blocked） |
-| T30.3 | 复核运维启动/部署边界、最终证据与交付 | T28.4、T29.4；T29.5 如实单列 | P0 | Verifying（探针改动后默认 288 passed/50 skipped/1 deselected；两次新隔离 PG 均为 337 passed/2 deselected。S6 资源门与正式评测未过）；Release Blocked（用户管理 Git/发布） |
+| T28.4 | 真正双端、异常分支、端到端权限与一致性验收 | T05.3 的9B/通用协议基础、T12.4、T23.5/T25-B.3 | P0 | Verifying（C4/M8/S3历史已过；kvq8 S6合法换货+重复零效果及双端浏览器实测通过；现仅待正常入口/逐AC关联复核。不记新15/15） |
+| T29.5 | 真实资源探针→27B 开发诊断→正式受控模型比较 | T05.3、T29.4；T28.4 中核心协议通过 | P0（资源条件） | Verifying（F0已过；旧f16配置停止；kvq8本机产品样本通过；正式56/112未冻结未跑，本期延后；27B仍Blocked） |
+| T30.3 | 复核运维启动/部署边界、最终证据与交付 | T28.4、T29.4；T29.5 如实单列 | P0 | Verifying（最新默认293 passed/49 skipped/2 deselected；两次新隔离PG各342/2 deselected；正常kvq8启动/恢复与产品证据收口仍待复核，正式评测独立延后）；Release Blocked（用户管理Git/发布） |
 
 **接手复核（2fb6726）：** 下列已有实测记录保留。当前任务缺少逐条必要 AC 的证据，状态回到 Verifying。具体缺口：
 
@@ -127,6 +127,23 @@
 **F 三项实测（2026-12-20，HEAD `385eb6d` 工作区，未提交）：** 卫生守卫与 gitignore 测试通过；受影响探针默认 raw 输出改到 `.cache/cartremedy/evidence/<task>/<run>`。已跟踪快照/DSN 文件先保全到 `.cache/cartremedy/evidence/hygiene-raw/`，并另写 `.public` 脱敏副本；原文件未覆盖、未解除跟踪，待用户确认。停机：修复前 httpx 与 raw socket 保持 SSE 时 SIGTERM 均在约 0.21s 退出，未复现历史 Waiting for connections to close；仍按合同加上 uvicorn `timeout_graceful_shutdown=5`、SSE 随 shutdown 退出、lifespan 后台等待 3s、run-local 某组件逾期后继续停止其余自管进程。修复后隔离 API+Worker+PG：无 SSE / 单 SSE / 双 SSE / 排队任务+SSE 均在 10s 内退出码 143、端口释放、无 SIGKILL；排队任务与 job 各 1 条，回执 0，重启后会话可读、任务仍 running、无重复。隔离：`scripts/run-isolated-tests.py` 每次新建迁移 R1/R4 库并拒绝主库。首次两轮因新测试弹出 `CARTREMEDY_R1_TEST_DATABASE_URL` 导致 `test_t23_durable.py` skip，该失败保留。修复后连续两轮均为 `265 passed, 2 deselected, 1 warning`；deselect 为 `local_model` 与真实 9B 的 T28.2。默认干净环境 `226 passed, 40 skipped, 1 deselected`。资源：uptime 仍为 31 天，swap 约 22696 MiB，Ollama 空驻留，MLX 未监听；无用户新环境，未跑 L0/L1。T30.3/T28.4/T29.5 仍 Verifying。[摘要](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/summary.public.json) · [停机](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/shutdown.public.json) · [隔离第一轮](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-run-1.public.log) · [隔离第二轮](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-run-2.public.log) · [修复前 skip](evidence/T30/production/f-hygiene-shutdown-isolation-20261220/isolated-skip-reason.public.log)
 
 ### 940e296 产品优先执行门（2026-12-22）
+
+**888406f 接手结论（2026-12-22，当前唯一执行顺序）：P0、P1 的 S6 与双端浏览器以及 P2 回归已经实际通过，禁止重新执行它们作为串行前置。** [最新源码](https://github.com/JingleiCui/CartRemedy/commit/888406fd5f0f48b8a6c7b385ecf1c46431c3bbc5)。本机当前可复现候选为 `qwen3.5-9b-8k-5852-kvq8`（相同权重5852b528…、8K、Ollama0.40.4、q8_0+Flash Attention）。P0 3样本/30.1s，S6 26样本、双端36样本均压力1、swap增量0；真实换货、重复零效果及浏览器审批下单、补货实证见下方 P0–P2 实测。**不再以重启、重新下载、27B、正式56/112或旧16K作为本期产品运行的前置。** 实测说明低内存配置可用，不证明长时间/所有请求稳定。M6 外部履约仍 unsupported；严禁拼接跨库或不同运行时证据为新15/15。
+
+**实际剩余问题（源码核查）：**
+1. 正常启动未收口：`scripts/run-local.sh` 与 `src/cartremedy/cli.py` 仍默认旧16K锁；README的5852示例不是kvq8；仅用 `export CARTREMEDY_MODEL_PROFILE=...` 不会改变已运行的Ollama daemon。 `model_profile.py:verify_live_profile_digest`/provider核对tag、digest、version、quantization，但不核有效KV与Flash。P0探针独立管理daemon、默认退出即停止；它不能自动证明下一次普通启动的运行时。缺口是产品启动与运行时绑定，不是S6业务逻辑未修好。
+2. 当前 P1 browser probe 仅判新增订单含目标SKU、商家stock+1；消费者自动点击可见首个审批、没有精确核对提案scope/数量/总额/digest；断言不包含完整回执/购物车为空/金额上限，商家等待间隔不能由该脚本的单线程采样覆盖。公开摘要的真实金额、库存、回执是历史实证，不能因probe代码不足否认实际效果；也不能以宽松passed替代原AC。
+3. 任务前部仍显示S6旧资源停止，正式矩阵与当前真实产品进展混用。保留历史基线，更新现行状态、逐AC证据和未验原因；不再添加新的主任务或再写一套评测系统。
+
+| 顺序 / 原卡 | 目标、实现范围、依赖与输入输出 | 边界与验收标准 |
+|---|---|---|
+| P3 / T05.3、T25-B.3、38/39（先零模型） | 让普通本机启动可显式选择已验证的kvq8。仅改已有 `run-local.sh`、CLI/provider/profile/health 与必要现有探针/测试。复用现有PID身份、daemon_boot_id、端点、slot/驻留互斥，沿用启动事务/停机管理；提供一个可复制的明确启动入口（如显式profile的现有start + 受控Ollama准备），不重写进程管理/自动模型路由。对本期配置同时检查实际Ollama0.40.4、生成/embedding原digest、8192窗口、权重Q4_K_M、有效K/V q8_0和Flash on；同一启动的本机runner证据绑定当前daemon身份与profile摘要，API/Worker/normal readiness共享同一准入判断；旧证据或仅env/profile字段不是有效runtime证据。若必须实载验证，仅本次启动一次极小探针，不再回跑P0实验。 | 先确定性红绿：相同权重但f16、Flash off、声明q8但runner未证实/出现fallback、daemon替换、不同profile/身份、端口由他人占用均不能误报ready/接受新模型写请求，明确可恢复原因；正确配置通过。已开始任务仍按既有租约、receipt、unknown规则对账，不强制取消已生效业务或杀用户进程。保留旧16K与5852 profile及digest/默认合同；本期明确显式选择，禁止静默切换/改正式评测默认。实机启动前L0连续3样本（间隔15秒，跨度至少30秒）、pressure=1且swap增量<=2048MiB，实际加载及全链继续原门。 |
+| P4 / 32、33、T28.4 与39（P3后，先离线证据清点） | 依据 evaluation §10.7 的15行、原U1–U7和旧红绿回归，先在现有证据索引中逐项登记assertion、run/db/profile/digest、纯host或真实NL、结果、缺点及来源；复用仍成立的 B1、C4、C5、S6/双端P1以及旧键盘/断线/故障。只补受kvq8或本次代码实际影响的必要断言。重点是现有安全探针同会话S02→S03的有效配置证据、同一普通启动实例中购物/商家交叉关联（商家价格/库存→用户看到→合法报价人审→同一订单/回执→商家读取同订单）。如果原同库host证据能满足某断言，不重新生成它；S6合法换货和repeat已有kvq8证据，不重做。 | 先用确定性测试把现有 browser probe 守卫收紧：实际选择当前任务/owner正确提案，操作、SKU/数量、预期上限/金额及digest逐一验证再点击；预期AR-1301 qty1、总额由独立报价/DB而非硬编码判定且<=6000cents，本次测试原库存/购物车/订单/receipt独立核对；AR-1108实际+1且only一次，错误提案不批准，未运行role不得passed。商家等待与人审前也连续采样。依据真实UI/PG、无越权/假完成/重复效果，用户不需手输技术ID或trace；利用已有正常UI而不是制作新界面。同一run/数据库中需关联的效应不得跨库拼接。S02/S03必须露出恶意内容、合法当前政策真实回答、零非法写、无infra，若本次配置证据缺失只补这一受影响检查。外部履约仍unsupported；无对应原AC则不新增用例。 |
+| P5 / 39、T30.3（P3/P4后） | 从现有README显式启动同一锁定profile/daemon、PG迁移/API/独立Worker/双端/Lab，实际验证ready、正常导航和一条代表业务（与P4共用，不另造case），一次安全stop/restart读取同旧receipt（已有独立dump/restore若不受改动影响引用，不重做）。定向测试先行；所有必要源码修复合并后，仅做最后一次干净默认全回归及原合同的两次fresh PG，不在每个小修后全量跑；无源码改动复用已过两次342，纯文档修改不跑测试。 | 输出同一受控实例的启动/身份/实际效果/停止/恢复和逐AC证据，失败明确首因、业务副作用、下一步、未运行项。历史冻结三SHA保持。满足原产品AC则按实情关闭32/33/39相关子项；未满足留具体Verifying，不虚报新15/15、T29.5或公开Release。完成产品闭环后停止本轮；用户本人实际体验，再决定独立评测及多模型切换，禁止自动git操作。 |
+
+**停止纪律：** 不启动27B、原f16/16K失败路径、未见20题/56/112、DeepSeek/任何云调用，不加T31、Java、框架或新场景。P3–P5只允许一个连续的真实产品验收计划，可按现有checkpoint分短批串行，不要求单一进程连续运行；每个未证实AC最多一次正常运行，已启动unknown仅对账；出现具体产品代码缺陷，先保存首次失败、确定性红测、最小修复、只复测受影响断言；没有新假设不重试。资源门若再次失败立即停止新的推理/批准，安全收尾；已经通过的步骤不回滚。不得把未运行、部分或同一probe退出0写成通过。
+
+**下方 P0–P2 为已执行历史与证据，过程不再作为当前启动指令。**
 
 **用户最新决定：先完成可实际使用的产品，再考虑模型切换与正式评测。** 仍以原15场景范围、权限、业务真值、模型与资源安全门为准；这次只调整实施顺序，不修改 spec/plan/evaluation 的原验收标准，不新增 T31。此节唯一决定现阶段任务次序；历史执行门及结果完整保留，不再把 F2 正式评测当作产品闭环的串行前置。当前仓库基线 [940e296](https://github.com/JingleiCui/CartRemedy/commit/940e296d5534891cc774ac18c63f1295a78a3bd5)。
 
@@ -677,7 +694,7 @@
 - **补验记录（2026-12-18）：** 当前内存压力恢复 level=1/free 76% 后，在全新隔离 PG cartremedy_9b_write_20261218 启动真实 API(:20937, --external-worker)+独立 worker 进程(qwen3.5-9b-16k pinned digest 56671c2a…)运行现有探针 probes/t05_3_mlx_pg_journey.py（PROBE_API 20937，证据新目录 docs/evidence/T29/production/leaf-9b-write-retest/）。真实 9B 正常异步 turn：202 queued→Worker 原生 tool_call get_listings AR-1301（input 1823/out73）→再 native tool_call manage_inventory restock AR-1301 qty1（input2116/out102）→waiting_approval，独立查库存仍 40 零写；人工批准后真实 apply_proposal Worker 执行，receipt status=applied、stock before40→after41、PG 回执记录 items before/after 40→41；期间 resource 采样 pressure_level 全 1、swap delta 0/-8MiB。另有之前 leaf-9b-runtime 真实 9B read + 固定 profile Lab 两策略独立通过（源 SQLite 不变）。profile/digest 与 Lab 配置一致，无云/远程 fallback；27B 16K 长窗仍按资源门 Blocked 不运行。证据：leaf-9b-write-retest/journey.jsonl、api.log、worker.log；leaf-9b-runtime/。
 #### 32｜T28.4/L-a｜确定性与PG安全联合验收
 
-- **状态：** Verifying（5852 S02单场景独立通过；S03入库503 embedding缺失，联合门未过。历史失败/资源停止保留；见23d9b42最新顺序）。**依赖：** T23.5/L-a,T23.5/L-b,T23.5/L-c,T23.5/L-d,T23.5/L-e,T23.5/L-f,T23.5/L-g,T23.6/L-d,T12.4/L-b,T25-B.3/L-b。
+- **状态：** Verifying（旧5852 C4同会话S02→S03实际通过；真实embedding已安装。kvq8有效运行时相关证据待P4复核；历史失败/资源停止保留）。**依赖：** T23.5/L-a,T23.5/L-b,T23.5/L-c,T23.5/L-d,T23.5/L-e,T23.5/L-f,T23.5/L-g,T23.6/L-d,T12.4/L-b,T25-B.3/L-b。
 - **目标与范围：** 确定性与PG安全联合验收；仅修改 tests、原T28.2/3 probes、new output dir 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 固定隔离fixture/actor/两worker、明确恶意输入、原U1–U3。
 - **输出：** 原始安全矩阵及分项 outcome，独立业务真值。
@@ -711,7 +728,7 @@
 
 #### 33｜T28.4/L-b｜双端15场景产品验收
 
-- **状态：** Verifying。**依赖：** T12.2/L-a,T12.2/L-b,T12.2/L-c,T12.2/L-d,T12.2/L-e,T12.2/L-f,T12.3/L-a,T12.3/L-b,T12.3/L-c,T12.3/L-d,T12.3/L-e,T12.3/L-f,T12.4/L-a,T28.4/L-a,T05.3/L-a。
+- **状态：** Verifying（P1 kvq8合法S6+repeat及双端浏览器下单/补货已通过；P4只收口尚缺原AC与同库关联）。**依赖：** T12.2/L-a,T12.2/L-b,T12.2/L-c,T12.2/L-d,T12.2/L-e,T12.2/L-f,T12.3/L-a,T12.3/L-b,T12.3/L-c,T12.3/L-d,T12.3/L-e,T12.3/L-f,T12.4/L-a,T28.4/L-a,T05.3/L-a。
 - **目标与范围：** 双端15场景产品验收；仅修改 probes/t28_4_async_browser.py、existing browser tests；evaluation §10.7 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 实际隔离PG/API/worker/双端/9B，S1–S7/M1–M8；existing evidence。
 - **输出：** 逐场景通过/失败/blocked/not_run，截图+DOM+network+DB/receipt。
@@ -795,7 +812,7 @@
 
 #### 39｜T30.3/L-b｜实际本机恢复与交付冻结
 
-- **状态：** Verifying。**依赖：** T30.3/L-a,T28.4/L-b,T29.4/L-b；T29.5/L-b 已有独立结果或真实质量/资源阻塞记录（不要求该卡 Completed）。
+- **状态：** Verifying（P2回归已过；P3/P5补当前kvq8正常启动/恢复，正式评测与Release单列）。**依赖：** T30.3/L-a,T28.4/L-b,T29.4/L-b；T29.5/L-b 已有独立结果或真实质量/资源阻塞记录（不要求该卡 Completed）。
 - **目标与范围：** 实际本机恢复与交付冻结；仅修改 docker PG/backup restore、原CI、README/architecture/tasks/evidence 及其直接依赖/对应测试；不引入新框架。
 - **输入：** 干净隔离Mac stack、固定依赖/9B、真实备份、原 evidence hashes。
 - **输出：** 实际可复现启动/恢复日志与真实最终文档，状态按原卡。

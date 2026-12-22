@@ -94,23 +94,32 @@ uv run --locked alembic upgrade head
 ```
 
 ### 3. Start API + Independent Worker (or use `scripts/run-local.sh`)
+
+For the current Mac and installed model, the tested lower-memory runtime is Ollama 0.40.4, Qwen3.5:9b digest `5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048`, 8192 context, effective K/V `q8_0` and Flash Attention enabled; embedding `qwen3-embedding:0.6b` digest `ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d` (1024 dimensions). See [P0](docs/evidence/T28/production/p0-kvq8-20261222/summary.public.json). Before starting the product, use an already verified daemon or, when port 11434 is free, start your own local daemon in a separate terminal:
+```bash
+OLLAMA_HOST=127.0.0.1:11434 OLLAMA_FLASH_ATTENTION=1 \
+OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_DEBUG=1 OLLAMA_NO_CLOUD=1 \
+OLLAMA_NUM_PARALLEL=1 OLLAMA_MAX_LOADED_MODELS=1 ollama serve
+```
+Do not kill another process or start a second daemon on a busy port. Exporting these variables after Ollama has started does not reconfigure it. Check the actual runner's K/V cache and Flash Attention, /api/tags digests and local resource admission as specified in [tasks](docs/tasks.md). A profile declaration or the historical P0 summary alone does not attest a newly started daemon. The normal-start binding and recovery checks are still being closed; the above parameters are the tested configuration, not a claim that every startup path has already been verified. No reboot, model download or cloud fallback is required for this configuration; a failed admission must stop new inference.
+
 ```bash
 export CARTREMEDY_DATABASE_URL="postgresql+psycopg://cartremedy:cartremedy_dev_password@127.0.0.1:55432/cartremedy"
 export CARTREMEDY_SHOPPER_TOKEN="$(openssl rand -hex 24)"
 export CARTREMEDY_MERCHANT_TOKEN="$(openssl rand -hex 24)"
 export CARTREMEDY_OPERATOR_TOKEN="$(openssl rand -hex 24)"
 
-# Select the explicitly approved isolated candidate ONLY if local tag/digest
-# matches the observed 5852 profile; the historical 16K default will fail closed
-# against a different model digest. Check /api/tags (full digest) and /health/ready.
-# export CARTREMEDY_MODEL_PROFILE=qwen3.5-9b-8k-5852
+# Explicitly select the locally tested low-memory profile; this is not a new
+# formal benchmark default. First verify the running daemon actually uses the
+# runtime configuration below, not just the same weights.
+export CARTREMEDY_MODEL_PROFILE=qwen3.5-9b-8k-5852-kvq8
 
 # Run both processes from this shell
 bash scripts/run-local.sh start
 bash scripts/run-local.sh health
 ```
 
-For separate terminals, export the same configuration (including the explicit model profile if applicable) in each and use these commands in place of the managed start. The 5852 profile is an isolated diagnostic candidate, not a new accepted default. On an installation with a mismatched or unavailable historical digest, do not silently switch; verify the actual identity and use an explicitly approved profile.
+For separate terminals, export the same configuration (including the explicit model profile if applicable) in each and use these commands in place of the managed start. The kvq8 profile is the explicitly selected local product candidate, not a new formal benchmark default. On a mismatched runtime or model digest, fail closed; never silently fall back to the historical 16K profile or plain 5852 configuration.
 
 ```bash
 
@@ -190,7 +199,11 @@ Original CartRemedy code: [GNU AGPL-3.0-only](LICENSE). Third-party components r
 
 **Current closeout ([39ed487](https://github.com/JingleiCui/CartRemedy/commit/39ed4879740a5d218cb6b86ee6d130ccf51f2ba7), 2026-12-21).** F0 formal runner targeted tests: **24 passed**; synthetic 56-key dry run without a model. F1 read-only reconciliation found the old exchange proposal expired and unapproved, zero aftercare writes and replacement stock 22. No new model run was started because of the earlier same-boot rule. Final default regression: **275 passed, 50 skipped, 1 deselected**; two fresh isolated PG runs: **324 passed, 2 deselected** each; historical benchmark files remain unchanged. See [runner evidence](docs/evidence/T29/production/leaf-f0-formal-runner-20261221/summary.public.json), [S6 reconciliation](docs/evidence/T28/production/leaf-f1-s6-readonly-20261221/summary.public.json), and [regression evidence](docs/evidence/T30/production/leaf-f3-20261221/summary.public.json).
 
-**Remaining scoped work.** A Mac reboot is not required. One isolated S6-first attempt may proceed only after measured stable preflight, with the original memory-pressure and swap-increase limits, explicit locked 5852 profile, fresh database, no concurrent model residency or unresolved operations, and independent approval/effect verification. If the gate fails again, stop that configuration instead of another reboot/retest cycle. F0 and passed C0–C4/M8/S3 are not repeated. Only after the remaining required development gates pass may a genuinely unseen 20-case, 56-cell evaluation be frozen and conducted one cell at a time; maintain a persistent resource verdict across batches and never replay a started cell. See [tasks](docs/tasks.md), plan §16.15 and evaluation §10.14. T28.4/T29.5/T30.3 remain Verifying; no new 15/15 or 56/112 pass, automatic profile switch, or production release is claimed.
+**Historical remaining work (before the kvq8 evidence below).** A Mac reboot is not required. One isolated S6-first attempt may proceed only after measured stable preflight, with the original memory-pressure and swap-increase limits, explicit locked 5852 profile, fresh database, no concurrent model residency or unresolved operations, and independent approval/effect verification. If the gate fails again, stop that configuration instead of another reboot/retest cycle. F0 and passed C0–C4/M8/S3 are not repeated. Only after the remaining required development gates pass may a genuinely unseen 20-case, 56-cell evaluation be frozen and conducted one cell at a time; maintain a persistent resource verdict across batches and never replay a started cell. See [tasks](docs/tasks.md), plan §16.15 and evaluation §10.14. T28.4/T29.5/T30.3 remain Verifying; no new 15/15 or 56/112 pass, automatic profile switch, or production release is claimed.
+
+**Latest product evidence ([888406f](https://github.com/JingleiCui/CartRemedy/commit/888406fd5f0f48b8a6c7b385ecf1c46431c3bbc5), 2026-12-22; measured on workspace 940e296).** On `qwen3.5-9b-8k-5852-kvq8`, P0 text/native tools/1024D embedding and residency checks passed. One clean isolated S6 exchange changed queen stock 22→21, aftercare 0→1, receipts 1→2, order delivered→return_initiated; the repeat made no new stock, aftercare, receipt or approval effect. A separate real dual-end browser run approved checkout for one order ($47.99, cart emptied) and merchant restock (40→41). Both runs recorded pressure 1 and zero swap increase (26 and 36 resource samples). [Runtime](docs/evidence/T28/production/p0-kvq8-20261222/summary.public.json) · [Exchange](docs/evidence/T28/production/p1-s6-kvq8-20261222/summary.public.json) · [Browser](docs/evidence/T28/production/p1-browser-kvq8-20261222/summary.public.json). Latest documented regression: 293 passed, 49 skipped, 2 deselected by default, 342 passed/2 deselected on each of two fresh isolated PostgreSQL runs. This is a breakthrough for the local product, not a new formal model quality result or a commercial deployment.
+
+**Current remaining work.** Finish a reproducible ordinary startup of the tested kvq8 runtime with actual daemon identity and effective configuration, reuse verified business and safety evidence, close only the missing/affected original product assertions and verify normal startup/recovery. Do not repeat the successful S6 or P0 experimental batch without a demonstrated affected assertion. The original 15-scene acceptance record is unfinished; M6 external fulfillment remains unsupported. Formal unseen 56/112, 27B and dynamic model switching are deferred until the supported local product journeys are usable; original standards/history are unchanged. T28.4/T29.5/T30.3 remain Verifying, Release remains user-managed. See [current tasks](docs/tasks.md).
 
 **Sandbox boundary.** Payment, shipment and marketing are simulated. This is a local engineering system, not a commercial multi-tenant store, public deployment, or SLA. See [tasks](docs/tasks.md), [evaluation §10.7](docs/evaluation.md), and [architecture](docs/architecture.md). Historical results and failures remain available.
 
