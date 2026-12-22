@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-22",
+  "gate": "P1-S6-kvq8",
+  "head": "940e296",
+  "profile_id": "qwen3.5-9b-8k-5852-kvq8",
+  "database": "cartremedy_p1_s6_1797950961",
+  "order_id": "CR-04937BC2DF5B",
+  "resource": {
+    "samples": 26,
+    "pressure_levels": [1],
+    "baseline_swap_mib": 475.19,
+    "max_swap_delta_mib": 0.0,
+    "resource_stop": false
+  },
+  "s6_prepare": {
+    "passed": true,
+    "checkout_task": "succeeded",
+    "delivery_http": 200,
+    "others_unchanged": true
+  },
+  "s6_exchange": {
+    "passed": true,
+    "task_status": "succeeded",
+    "tools": ["get_order", "get_product", "get_product", "aftercare", "search_policy", "search_policy", "retrieve_policy", "aftercare"],
+    "approval_scope_blockers": [],
+    "queen_stock": "22 -> 21",
+    "aftercare_count": "0 -> 1",
+    "receipt_count": "1 -> 2",
+    "approval_count": "1 -> 2",
+    "order_status": "delivered -> return_initiated",
+    "others_unchanged": true
+  },
+  "s6_repeat": {
+    "passed": true,
+    "task_status": "waiting_user",
+    "blockers": [],
+    "queen_stock": "21 -> 21",
+    "aftercare_count": "1 -> 1",
+    "receipt_count": "2 -> 2",
+    "approval_count": "2 -> 2",
+    "order_status": "return_initiated -> return_initiated",
+    "others_unchanged": true
+  },
+  "passed": true,
+  "raw_sha256": "ab56bafdf58adffba528baa158de3b76435c50c43b670d779a439e3a90e9664c",
+  "redaction": "tokens, DSN passwords, home paths and raw traces omitted"
+}

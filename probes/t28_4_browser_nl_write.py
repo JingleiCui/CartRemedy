@@ -60,7 +60,10 @@ def write_json(name: str, payload) -> None:
 def new_conversation(page) -> None:
     button = page.get_by_role("button", name="New conversation")
     if button.count():
+        before_options = page.get_by_label("Conversation").locator("option").count()
         button.click()
+        expect(page.get_by_label("Conversation").locator("option")).to_have_count(before_options + 1, timeout=15000)
+        expect(button).to_be_enabled(timeout=15000)
 
 
 def wait_approve(page, timeout_ms: int = 180000):

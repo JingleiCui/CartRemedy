@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-22",
+  "gate": "P0-kvq8",
+  "head": "940e296",
+  "profile_id": "qwen3.5-9b-8k-5852-kvq8",
+  "profile_digest": "0ba9c7f2ede2c1b46961da42b1475a3c3baa0b861ba2ce86e029b742ed5da976",
+  "model_tag": "qwen3.5:9b",
+  "model_digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+  "embedding_model": "qwen3-embedding:0.6b",
+  "embedding_digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+  "context_window": 8192,
+  "daemon_version": "0.40.4",
+  "old_effective_kv_cache": "f16 (default, no OLLAMA_KV_CACHE_TYPE/OLLAMA_FLASH_ATTENTION env on previous daemon)",
+  "observed_runtime": {
+    "kv_cache_type": "q8_0",
+    "flash_attention": true,
+    "fallback_warning": null,
+    "gen_runner_vram": "5.9 GiB",
+    "gen_kv_buffer_mib": 136.0,
+    "embed_runner_vram": "1.9 GiB",
+    "embed_kv_buffer_mib": 119.0
+  },
+  "l0": {
+    "admitted": true,
+    "samples": 3,
+    "span_s": 30.1,
+    "pressure_level": 1,
+    "baseline_swap_mib": 475.19,
+    "max_swap_delta_mib": 0.0,
+    "ollama_ps_before_load": []
+  },
+  "checks": {
+    "text_ok": true,
+    "native_tool_ok": true,
+    "native_tool_call": "lookup_sku(sku=AR-1301)",
+    "embed_ok": true,
+    "embed_dims": 1024,
+    "residency_mutex_ok": true
+  },
+  "passed": true,
+  "raw_sha256": "bc831bd97a6409a7702aea5c7083ba0244657c8b98741f7d390e7f42f2d577ae",
+  "redaction": "tokens, DSN passwords, home paths and raw daemon logs omitted"
+}

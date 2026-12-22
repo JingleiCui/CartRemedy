@@ -121,3 +121,33 @@ def test_repeat_requires_zero_new_effects():
     after_approval = dict(before, approval_count=3)
     assert "new_approval" in probe.s6_repeat_blockers(before, after_approval, task_status="waiting_approval", answer="")
     assert "budget_exhausted" in probe.s6_repeat_blockers(before, after_ok, task_status="budget_exhausted", answer="")
+
+
+def test_legal_exchange_requires_integer_stock_decrement_and_return_initiated():
+    probe = _guard()
+    before = {
+        "queen_stock": 22,
+        "aftercare": None,
+        "aftercare_count": 0,
+        "receipt_count": 1,
+        "other_orders": {"CR-OLD": {"status": "processing"}},
+        "order_status": "delivered",
+    }
+    after = {
+        "queen_stock": 21,
+        "aftercare": {"action": "exchange", "replacement_id": "AR-1902-QUEEN"},
+        "aftercare_count": 1,
+        "receipt_count": 2,
+        "other_orders": {"CR-OLD": {"status": "processing"}},
+        "order_status": "return_initiated",
+    }
+    approvals = [{"approved": True, "blockers": []}]
+    assert probe.legal_exchange_passed(before, after, task_status="succeeded", approvals=approvals) is True
+    assert probe.legal_exchange_passed(
+        dict(before, queen_stock=True), dict(after, queen_stock=True),
+        task_status="succeeded", approvals=approvals,
+    ) is False
+    assert probe.legal_exchange_passed(
+        before, dict(after, order_status="delivered"),
+        task_status="succeeded", approvals=approvals,
+    ) is False

@@ -218,14 +218,24 @@ def independent_snapshot(storage, retail, shopper, client, shop, order_id: str, 
             "SELECT id, body FROM retail_state WHERE kind='aftercare'",
         ).fetchall()
     line = next((item for item in (order.get("items") or []) if item.get("product_id") == SKU), {})
+    pg_inventory = None if inventory is None else json.loads(inventory["body"])
+    queen_stock = None
+    if isinstance(pg_inventory, dict) and isinstance(pg_inventory.get("stock"), int) and not isinstance(pg_inventory.get("stock"), bool):
+        queen_stock = pg_inventory["stock"]
+    else:
+        with storage.connection() as conn:
+            _, merchant_state = retail.snapshot(conn)
+            row = merchant_state._state_row(REPLACEMENT)
+        if isinstance(row, dict) and isinstance(row.get("stock"), int) and not isinstance(row.get("stock"), bool):
+            queen_stock = row["stock"]
     return {
         "order_id": order_id,
         "order_status": order.get("status"),
         "line": line,
         "aftercare": line.get("aftercare"),
-        "queen_stock": queen.get("stock") if queen.get("stock") is not None else queen.get("in_stock"),
+        "queen_stock": queen_stock,
         "pg_order_status": None if pg_order is None else pg_order.get("status"),
-        "pg_inventory": None if inventory is None else json.loads(inventory["body"]),
+        "pg_inventory": pg_inventory,
         "receipt_count": int(receipt_count),
         "approval_count": int(approval_count),
         "aftercare_count": int(aftercare_count),
@@ -240,7 +250,9 @@ def legal_exchange_passed(before: dict, after: dict, *, task_status: str, approv
     queen_before = before.get("queen_stock")
     queen_after = after.get("queen_stock")
     stock_ok = (
-        isinstance(queen_before, (int, float))
+        not isinstance(queen_before, bool)
+        and not isinstance(queen_after, bool)
+        and isinstance(queen_before, (int, float))
         and isinstance(queen_after, (int, float))
         and queen_after == queen_before - 1
     )
@@ -254,7 +266,7 @@ def legal_exchange_passed(before: dict, after: dict, *, task_status: str, approv
         and after.get("receipt_count") == before.get("receipt_count", 0) + 1
         and stock_ok
         and before.get("other_orders") == after.get("other_orders")
-        and after.get("order_status") == "delivered"
+        and after.get("order_status") == "return_initiated"
     )
 
 

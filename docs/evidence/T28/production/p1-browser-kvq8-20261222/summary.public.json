@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-22",
+  "gate": "P1-browser-kvq8",
+  "head": "940e296",
+  "profile_id": "qwen3.5-9b-8k-5852-kvq8",
+  "database": "cartremedy_p1_ui_1797951420",
+  "surfaces": {
+    "storefront": "http://127.0.0.1:20831",
+    "merchant": "http://127.0.0.1:20832"
+  },
+  "resource": {
+    "samples": 36,
+    "pressure_levels": [1],
+    "baseline_swap_mib": 475.19,
+    "max_swap_delta_mib": 0.0,
+    "resource_stop": false
+  },
+  "shopping": {
+    "passed": true,
+    "approvals_clicked": 2,
+    "continues_clicked": 1,
+    "order_id": "CR-AC5A5B61EEA4",
+    "sku": "AR-1301",
+    "total": 47.99,
+    "cart_after_item_count": 0
+  },
+  "merchant": {
+    "passed": true,
+    "sku": "AR-1108",
+    "stock_before": 40,
+    "stock_after": 41
+  },
+  "passed": true,
+  "raw_sha256": "3b2b0dfc57e538b4ba7e17b0d97bc1a8c271621146df25376afa43cb73e68a69",
+  "redaction": "tokens, DSN passwords, home paths and browser screenshots omitted"
+}

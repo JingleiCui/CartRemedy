@@ -37,6 +37,8 @@ class ModelProfile(Record):
     ollama_version: str | None = None
     quantization: str | None = None
     tool_protocol_revision: str = "ollama-native-v1"
+    kv_cache_type: Literal["f16", "q8_0", "q4_0"] | None = None
+    flash_attention: bool | None = None
 
     @model_validator(mode="after")
     def _validate_loopback(self):
@@ -47,6 +49,11 @@ class ModelProfile(Record):
     @property
     def profile_digest(self) -> str:
         payload = self.model_dump(mode="json")
+        # Keep historical profile digests identical when optional runtime KV fields are unset.
+        if payload.get("kv_cache_type") is None:
+            payload.pop("kv_cache_type", None)
+        if payload.get("flash_attention") is None:
+            payload.pop("flash_attention", None)
         canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
         return hashlib.sha256(canonical.encode()).hexdigest()
 
@@ -119,6 +126,21 @@ DEFAULT_MODEL_PROFILES = ModelProfileRegistry([
         context_window=8192,
         think_policy="retry_only",
         tool_protocol_revision="ollama-native-v1",
+        capabilities=ModelCapabilities(native_tool_calls=True, vision=True),
+    ),
+    # Isolated P0 lower-memory 8K candidate: same 5852 weights, effective KV-cache q8_0 + Flash Attention.
+    # Never replaces default or existing 5852 profile.
+    ModelProfile(
+        profile_id="qwen3.5-9b-8k-5852-kvq8",
+        model_tag="qwen3.5:9b",
+        expected_digest="5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+        ollama_version="0.40.4",
+        quantization="Q4_K_M",
+        context_window=8192,
+        think_policy="retry_only",
+        tool_protocol_revision="ollama-native-v1",
+        kv_cache_type="q8_0",
+        flash_attention=True,
         capabilities=ModelCapabilities(native_tool_calls=True, vision=True),
     ),
     ModelProfile(
