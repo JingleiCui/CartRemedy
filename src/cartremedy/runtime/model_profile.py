@@ -96,6 +96,8 @@ class ModelProfileRegistry:
         return sorted(self._profiles.keys())
 
 
+DEFAULT_PRODUCT_PROFILE_ID = "qwen3.5-9b-8k-5852-kvq8"
+
 DEFAULT_MODEL_PROFILES = ModelProfileRegistry([
     ModelProfile(
         profile_id="qwen3.5-9b-8k",

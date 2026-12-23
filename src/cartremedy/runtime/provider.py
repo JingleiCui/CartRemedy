@@ -83,10 +83,18 @@ class OllamaProvider:
     def verify_pinned_digest(self) -> dict | None:
         if self.profile is None:
             return None
+        from .daemon_identity import verify_ollama_runtime_evidence
         from .model_profile import verify_live_profile_digest
 
         meta = self.endpoint.metadata(self.profile.model_tag)
         verify_live_profile_digest(self.profile, meta)
+        if self.profile.kv_cache_type is not None or self.profile.flash_attention is not None:
+            attestation = verify_ollama_runtime_evidence(
+                self.url,
+                required_kv_cache_type=self.profile.kv_cache_type,
+                required_flash_attention=self.profile.flash_attention,
+            )
+            meta = {**meta, "runtime_attestation": attestation}
         return meta
 
     async def _post_once(self, payload: dict, request: ModelRequest) -> ModelResponse:

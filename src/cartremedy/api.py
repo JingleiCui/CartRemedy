@@ -222,8 +222,19 @@ def create_app(
                 checks["model_digest"] = meta.get("digest")
                 checks["daemon_version"] = meta.get("version")
                 checks["provider_kind"] = "ollama"
-            except Exception:
-                checks["provider"] = "unavailable"
+                if provider.profile is not None:
+                    checks["profile_id"] = provider.profile.profile_id
+                    checks["profile_digest"] = provider.profile.profile_digest
+                if isinstance(meta.get("runtime_attestation"), dict):
+                    att = meta["runtime_attestation"]
+                    checks["daemon_boot_id"] = att.get("daemon_boot_id")
+                    checks["runtime_attestation"] = {
+                        "observed_kv_cache_type": att.get("observed_kv_cache_type"),
+                        "observed_flash_attention": att.get("observed_flash_attention"),
+                        "engine_verified": att.get("engine_verified"),
+                    }
+            except Exception as exc:
+                checks["provider"] = getattr(exc, "code", None) or "unavailable"
                 ok = False
         elif isinstance(provider, MlxOpenAIProvider):
             try:

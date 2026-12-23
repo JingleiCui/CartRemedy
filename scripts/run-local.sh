@@ -24,7 +24,8 @@ fcntl.flock(lock, fcntl.LOCK_EX)
 action = sys.argv[1] if len(sys.argv) == 2 else ""
 run_id = secrets.token_hex(16)
 api_port = int(os.getenv("CARTREMEDY_API_PORT", "20830"))
-profile = os.environ.setdefault("CARTREMEDY_MODEL_PROFILE", "qwen3.5-9b-16k")
+profile = os.environ.setdefault("CARTREMEDY_MODEL_PROFILE", "qwen3.5-9b-8k-5852-kvq8")
+os.environ.setdefault("CARTREMEDY_MANAGE_RESIDENCY", "1")
 worker_id = "local-" + run_id
 created = {}
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -165,24 +166,43 @@ def heartbeat(pid, wid):
                                 (wid, pid)).fetchone())
 
 
-def spawn(name, args):
+def spawn(name, args, extra_env=None):
     env = dict(os.environ, CARTREMEDY_RUN_ID=run_id)
     if name in ("storefront", "merchant"):
         env = {key: value for key, value in env.items() if not key.startswith("CARTREMEDY_") or key == "CARTREMEDY_RUN_ID"}
+    if extra_env:
+        env.update(extra_env)
     with (state / f"{name}-{run_id}.log").open("x") as log:
         created[name] = subprocess.Popen(args, env=env, stdout=log, stderr=subprocess.STDOUT,
                                          stdin=subprocess.DEVNULL, start_new_session=True)
 
 
+def profile_spec(profile_id):
+    from cartremedy.runtime.model_profile import DEFAULT_MODEL_PROFILES
+    return DEFAULT_MODEL_PROFILES.resolve(profile_id)
+
+
+def ollama_ready():
+    with opener.open("http://127.0.0.1:11434/api/version", timeout=2) as response:
+        return response.status == 200
+
+
 def start(ui):
+    spec = None if ui else profile_spec(profile)
+    manage_ollama = bool(spec and spec.provider == "ollama" and (spec.kv_cache_type or spec.flash_attention is not None))
     ports = {"storefront": 20831, "merchant": 20832} if ui else {"api": api_port, "worker": None}
+    if manage_ollama:
+        ports["ollama"] = 11434
     for name, port in ports.items():
         if saved(name):
             raise SystemExit(name + " already running; no changes")
         if port:
             with socket.socket() as sock:
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-                sock.bind(("127.0.0.1", port))
+                try:
+                    sock.bind(("127.0.0.1", port))
+                except OSError as exc:
+                    raise SystemExit(f"port {port} ({name}) already occupied by another process; refusing to kill unmanaged process") from exc
     if ui:
         for name in ports:
             spawn(name, ["bash", "apps/web.sh", "start-" + name])
@@ -193,6 +213,31 @@ def start(ui):
         if os.getenv("CARTREMEDY_SKIP_COMPOSE") != "1":
             subprocess.run(["docker", "compose", "up", "-d", "--wait"], check=True)
         subprocess.run([".venv/bin/alembic", "upgrade", "head"], check=True)
+        if manage_ollama:
+            ollama_env = {
+                "OLLAMA_HOST": "127.0.0.1:11434",
+                "OLLAMA_DEBUG": "1",
+                "OLLAMA_NO_CLOUD": "1",
+                "OLLAMA_NUM_PARALLEL": "1",
+                "OLLAMA_MAX_LOADED_MODELS": "1",
+            }
+            if spec.kv_cache_type:
+                ollama_env["OLLAMA_KV_CACHE_TYPE"] = spec.kv_cache_type
+            if spec.flash_attention is not None:
+                ollama_env["OLLAMA_FLASH_ATTENTION"] = "1" if spec.flash_attention else "0"
+            spawn("ollama", ["ollama", "serve"], extra_env=ollama_env)
+            ollama_deadline = time.monotonic() + 15
+            while time.monotonic() < ollama_deadline:
+                if created["ollama"].poll() is not None:
+                    raise SystemExit("Managed ollama exited during startup. Inspect local run logs.")
+                try:
+                    if owns_port(created["ollama"].pid, 11434) and ollama_ready():
+                        break
+                except OSError:
+                    pass
+                time.sleep(0.3)
+            else:
+                raise SystemExit("Managed ollama readiness check timed out")
         spawn("api", [".venv/bin/cartremedy", "serve", "--storage", "postgres", "--external-worker",
                       "--port", str(api_port), "--model-profile", profile])
         spawn("worker", [".venv/bin/cartremedy", "worker", "--worker-id", worker_id,
@@ -227,7 +272,7 @@ def start(ui):
 
 
 if action == "stop":
-    leftover = [name for name in ("merchant", "storefront", "api", "worker") if not stop(name)]
+    leftover = [name for name in ("merchant", "storefront", "api", "worker", "ollama") if not stop(name)]
     if leftover:
         raise SystemExit("still draining: " + ", ".join(leftover) + "; retained identity for follow-up")
 elif action in ("start", "start-ui", "health"):
@@ -239,6 +284,10 @@ elif action in ("start", "start-ui", "health"):
             worker["pid"], "local-" + worker["run_id"]
         ):
             raise SystemExit("Local API or worker is not ready")
+        if (state / "ollama.json").is_file():
+            oll = saved("ollama")
+            if not oll or not owns_port(oll["pid"], 11434) or not ollama_ready():
+                raise SystemExit("Managed Ollama is not ready")
         print("ready")
     else:
         try:

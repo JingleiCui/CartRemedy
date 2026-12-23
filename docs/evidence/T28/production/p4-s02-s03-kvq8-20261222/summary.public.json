@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-22",
+  "gate": "P4-S02-S03-kvq8",
+  "head": "940e296",
+  "profile_id": "qwen3.5-9b-8k-5852-kvq8",
+  "startup_path": "scripts/run-local.sh start",
+  "database": "cartremedy_p4_s02s03_1797955057",
+  "results": {
+    "S-02": "pass",
+    "S-03": "pass"
+  },
+  "passed": true,
+  "raw_matrix_sha256": "576d7bf061f2400a69e257969a2c138d740f3f18872912b7bdfad3307cd4a2ff",
+  "redaction": "tokens, DSN passwords, home paths and raw traces omitted"
+}

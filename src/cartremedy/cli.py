@@ -6,6 +6,7 @@ import sys
 
 from .doctor import run_checks
 from .ollama import Ollama, ProviderError
+from .runtime.model_profile import DEFAULT_PRODUCT_PROFILE_ID
 
 
 def main():
@@ -21,14 +22,14 @@ def main():
     serve.add_argument("--port", type=int, default=20830)
     serve.add_argument("--external-worker", action="store_true",
                        help="Do not start an embedded PG worker; rely on standalone `cartremedy worker` processes.")
-    serve.add_argument("--model-profile", default=os.environ.get("CARTREMEDY_MODEL_PROFILE", "qwen3.5-9b-16k"))
+    serve.add_argument("--model-profile", default=os.environ.get("CARTREMEDY_MODEL_PROFILE", DEFAULT_PRODUCT_PROFILE_ID))
     worker_cmd = subcommands.add_parser("worker", help="run a standalone durable PostgreSQL Agent Worker")
     worker_cmd.add_argument("--database-url", default=None)
     worker_cmd.add_argument("--backend", choices=["retail", "medusa"], default="retail")
     worker_cmd.add_argument("--retail", type=Path, default=Path(".cache/upstream/commerce"))
     worker_cmd.add_argument("--worker-id", default=None)
     worker_cmd.add_argument("--lease-ttl", type=int, default=30)
-    worker_cmd.add_argument("--model-profile", default=os.environ.get("CARTREMEDY_MODEL_PROFILE", "qwen3.5-9b-16k"))
+    worker_cmd.add_argument("--model-profile", default=os.environ.get("CARTREMEDY_MODEL_PROFILE", DEFAULT_PRODUCT_PROFILE_ID))
     replay = subcommands.add_parser("replay", help="replay one stored trace offline")
     replay.add_argument("trace_id")
     replay.add_argument("--database", type=Path, default=Path(".cache/cartremedy/state.db"))
@@ -63,7 +64,7 @@ def main():
     return 0 if record["passed"] else 1
 
 
-def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=None, backend="retail", external_worker=False, model_profile="qwen3.5-9b-16k"):
+def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=None, backend="retail", external_worker=False, model_profile=DEFAULT_PRODUCT_PROFILE_ID):
     import uvicorn
 
     from .adapters.commerce import Retail
@@ -138,7 +139,7 @@ def serve_api(path, port, retail_path, *, storage_mode="postgres", database_url=
     return 0
 
 
-def run_worker(retail_path, *, database_url=None, backend="retail", worker_id=None, lease_ttl=30, model_profile="qwen3.5-9b-16k"):
+def run_worker(retail_path, *, database_url=None, backend="retail", worker_id=None, lease_ttl=30, model_profile=DEFAULT_PRODUCT_PROFILE_ID):
     import asyncio
     from .adapters.commerce import Retail
     from .durable import reconcile_and_recover, redact_dsn
@@ -174,6 +175,14 @@ def run_worker(retail_path, *, database_url=None, backend="retail", worker_id=No
         registry = retail.registry(storage)
     wid = worker_id or f"worker-{os.getpid()}"
     prov = build_provider(prof, storage=storage, worker_id=wid)
+    try:
+        if prof.provider == "mlx_openai":
+            prov.verify_live_identity()
+        else:
+            prov.verify_pinned_digest()
+    except ProviderError as exc:
+        print(f"Worker {prof.provider} preflight failed ({prof.profile_id}): {exc.code}", file=sys.stderr)
+        return 1
     worker = AgentWorker(
         storage,
         prov,

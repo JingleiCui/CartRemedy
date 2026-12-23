@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-22",
+  "gate": "P3-P4-P5-local-product-closure",
+  "head": "940e296",
+  "profile_id": "qwen3.5-9b-8k-5852-kvq8",
+  "startup_path": "scripts/run-local.sh start + start-ui + health + stop + start",
+  "database": "cartremedy_p45_closure_1797955225",
+  "p3_readiness": {
+    "status": "ready",
+    "profile_id": "qwen3.5-9b-8k-5852-kvq8",
+    "observed_kv_cache_type": "q8_0",
+    "observed_flash_attention": true,
+    "daemon_boot_id_bound": true
+  },
+  "p4_cross_end_browser": {
+    "sku": "AR-1108",
+    "merchant_restock": "40 -> 41 (guarded browser approval)",
+    "consumer_checkout": "41 -> 40 (guarded browser approvals, order CR-2505BECF129F, total $54.00, cart cleared)",
+    "merchant_order_readback_match": true,
+    "repeat_approval_zero_effect": true,
+    "pg_receipts": 3,
+    "resource_samples": 44,
+    "pressure_levels": [1],
+    "max_swap_delta_mib": 0.0,
+    "passed": true
+  },
+  "p5_restart_recovery_and_lab": {
+    "stopped_components": ["merchant", "storefront", "api", "worker", "ollama"],
+    "restarted_ready": true,
+    "daemon_boot_id_changed_after_restart": true,
+    "order_id": "CR-2505BECF129F",
+    "shop_order_status": "processing",
+    "merch_order_status": "processing",
+    "stock_after_restart": 40,
+    "receipts_before_and_after_restart": [3, 3],
+    "lab_trace_http": 200,
+    "lab_replay_http": 200,
+    "lab_cross_principal_404_http": 404,
+    "passed": true
+  },
+  "previous_resource_stop_preserved": {
+    "database": "cartremedy_p45_closure_1797954946",
+    "reason": "pressure_level=2 with dual simultaneous browser tabs (swap delta 0.0 MiB)",
+    "reconciled_side_effects": {"receipts": 0, "approved": 0, "retail_state": 0}
+  },
+  "raw_sha256": {
+    "p45_summary": "2663eb2c7aa84cf16465027fee4b1baa8e2d9d78e037f6a404d8fadb648641df",
+    "browser_summary": "fd3c2fc7e903815b030cf1a08afac3ea6243b1cc7e6de7e7cb9db0ff6eeafda9"
+  },
+  "redaction": "tokens, DSN passwords, home paths and browser screenshots omitted"
+}
